@@ -2659,9 +2659,9 @@ function renderTabs() {
   bar.addEventListener('contextmenu', e => { if (e.target.closest('.tab')) e.preventDefault(); });
   bar.addEventListener('click', e => { if (suppress) { e.stopImmediatePropagation(); e.preventDefault(); } }, true);
 })();
-// For now (Jadon and Derek only): a tab with the songs whose chord sheets were made by AI, to check them. Chord sheets
+// For now (Jadon, Derek and Brent only): a tab with the songs whose chord sheets were made by AI, to check them. Chord sheets
 // are only known to be AI-made once their text is on this device, so opening the tab fetches any it hasn't seen yet.
-function aiTabOk() { const u = curUser().toLowerCase(), n = (store.get('auth', {}).user || {}).name || ''; return u === 'jadon1676' || u === 'derek' || /^derek\b/i.test(n); }
+function aiTabOk() { const u = curUser().toLowerCase(), n = (store.get('auth', {}).user || {}).name || ''; return ['jadon1676', 'derek', 'brent'].includes(u) || /^(derek|brent)\b/i.test(n); }
 function hasAiChords(s) { return !!(s.chords && s.chords.some(aiChord)); }
 var aiScanning = false;
 async function aiChordScan() {
