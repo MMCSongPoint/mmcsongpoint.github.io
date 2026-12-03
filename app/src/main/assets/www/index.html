@@ -1493,6 +1493,7 @@
   <button class="act" id="buildLogBtn">Build Log</button>
   <button class="act" id="installBtn">Installers</button>
   <button class="act" id="checkUpdBtn" style="display:none">Check for Updates</button>
+  <button class="act" id="refreshSavedBtn" title="Get the latest of everything saved on this device (songs, sheet music, chord sheets, slide pictures) from the server">Refresh Saved Copies</button>
   <button class="act" id="bugBtn">Report a Problem</button>
 </div>
 
@@ -6020,6 +6021,44 @@ $('#dlPartBtn').onclick = () => {
   toast(n ? `Saving ${n} file${n === 1 ? '' : 's'}… you can keep using the app` : 'Already saved');
   closeSheet(); render();
 };
+// Settings › Refresh Saved Copies: everything this device keeps a copy of, fetched again: the song list, the chord sheets,
+// the slide pictures, and the songs / sheet music saved for offline (each old copy is kept until its new one has come).
+async function refreshSaved() {
+  if (!navigator.onLine) return toast('Connect to the internet first');
+  const b = $('#refreshSavedBtn'), label = b.textContent; b.disabled = true; b.textContent = 'Refreshing…';
+  let files = 0, failed = 0;
+  try {
+    await sync(true);
+    try { for (const k of Object.keys(localStorage)) if (k.startsWith('cho:')) localStorage.removeItem(k); } catch {}
+    chordText.clear(); aiChordMemo = null; chordIssues.clear();
+    for (const u of relayed.values()) URL.revokeObjectURL(u); relayed.clear();
+    try { if (window.caches) await caches.delete(SIMG_CACHE); } catch {}
+    // saved for offline in the browser (the service worker serves these): each one downloaded again
+    try {
+      if (window.caches) {
+        const c = await caches.open('songpoint-files-v1'), reqs = await c.keys(); let i = 0;
+        await Promise.all(Array.from({ length: 4 }, async () => {
+          while (i < reqs.length) {
+            const r = reqs[i++], old = await c.match(r);
+            await c.delete(r);   // so the request below goes to Drive, not to the saved copy
+            try { const res = await fetch(r.url, { cache: 'reload' }); if (!res.ok) throw 0; await c.put(r.url, res); files++; }
+            catch { if (old) await c.put(r.url, old); failed++; }
+            b.textContent = `Refreshing… ${files + failed} of ${reqs.length}`;
+          }
+        }));
+      }
+    } catch {}
+    // Android: the files saved on the phone, downloaded again (each replaces the old one when it arrives)
+    if (N && downloaded.size) {
+      const byId = new Map(songs.flatMap(songFiles).map(p => [p.id, p])), again = [...downloaded].map(id => byId.get(id)).filter(Boolean);
+      for (const p of again) downloaded.delete(p.id);
+      files += downloadTracks(again);
+    }
+    toast(`Refreshed from the server${files ? ` · ${files} saved file${files === 1 ? '' : 's'} downloaded again` : ''}${failed ? ` · ${failed} couldn't be (the old copies were kept)` : ''}`, 4500);
+    render(); if (viewing && $('#viewer').classList.contains('show')) openViewer(viewing, true);
+  } finally { b.disabled = false; b.textContent = label; }
+}
+$('#refreshSavedBtn').onclick = refreshSaved;
 $('#clearDlBtn').onclick = () => {
   if (!confirm('Remove all saved songs from this device?')) return;
   N.removeAll(); downloaded.clear();
