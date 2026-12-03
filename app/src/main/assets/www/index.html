@@ -269,6 +269,9 @@
   .cbar .cgrp { display: flex; align-items: center; gap: 0; border-radius: 8px; }
   .cbar .cgrp button { border-radius: 0; margin-left: -1px; } .cbar .cgrp button:first-child { border-radius: 8px 0 0 8px; margin-left: 0; } .cbar .cgrp button:last-child { border-radius: 0 8px 8px 0; }
   .cbar .ckey { min-width: 48px; height: 36px; display: grid; place-items: center; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); font-weight: 800; color: var(--accent-text); margin-left: -1px; }
+  .cissue { margin: 2px 0 6px; padding: 6px 10px; border-left: 3px solid #e05a4a; background: rgba(224,90,74,.10); border-radius: 6px; font-size: 13.5px; color: var(--text); }
+  .cissue small { color: var(--muted); margin-left: 4px; } .cissue button { float: right; background: none; border: 0; color: var(--muted); font-size: 17px; cursor: pointer; padding: 0 4px; line-height: 1; }
+  .cissue .cifix { margin-top: 4px; padding-top: 4px; border-top: 1px dashed var(--line); white-space: pre-wrap; }
   .caimark { margin: 2px 0 8px; padding: 6px 10px; border-left: 3px solid #d9a400; background: rgba(217,164,0,.12); border-radius: 6px; font-size: 13.5px; color: var(--text); }
   .cbar .ctog.on { background: var(--accent); color: #fff; border-color: var(--accent); }
   .ctitle { font-size: 1.25em; font-weight: 800; margin: 4px 0 2px; }
@@ -3552,6 +3555,7 @@ function drawChords() {
       ${L || G ? `<div class="cgrp seg">${L ? `<button class="${shownView === 'list' ? 'on' : ''}" data-c="list" title="The order for ${esc(L.listTitle || 'this song list')}">List</button>` : ''}${G ? `<button class="${shownView === 'arranged' ? 'on' : ''}" data-c="arranged" title="The song's usual order">Arranged</button>` : ''}<button class="${shownView === 'original' ? 'on' : ''}" data-c="original">Original</button></div>` : ''}
       <button data-c="arrange">${lEdit ? (L ? 'Edit List Order' : 'List Order') : G ? 'Edit Order' : 'Section Order'}</button>
       ${isLibAdmin() && chordFile ? '<button data-c="editsheet" title="Change the chords or words (for everyone)">Edit Sheet</button>' : ''}
+      ${chordFile && auth.token && !isGuest() ? '<button data-c="issue" title="Note a problem with this chord sheet (wrong chord, words, order…), for whoever fixes it">⚑ Note an Issue</button>' : ''}
       ${keyMoved ? '<button class="ctog on" data-c="savekey">Save Key</button>' : ''}
     </div>
     <div class="cbody${useArr && arr.note ? ' hasnote' : ''}">
@@ -3561,12 +3565,37 @@ function drawChords() {
     ${m.subtitle || m.artist ? `<div class="cmeta">${esc([m.subtitle, m.artist].filter(Boolean).join(' · '))}</div>` : ''}
     ${info ? `<div class="cmeta">${esc(info)}</div>` : ''}
     ${m.ai ? `<div class="caimark">✨ ${esc(m.aiNote || 'AI-generated chords. Please check before use.')}</div>` : ''}
+    ${chordIssuesHtml(chordFile)}
     <div class="cclear"></div>
     ${renderChordChart(ch, k.semis, k.table, simpleChords)}
     ${m.copyright || m.ccli ? `<div class="cmeta cfoot">${esc([m.copyright ? (/^©/.test(m.copyright) ? '' : '© ') + m.copyright : '', m.ccli ? 'CCLI Song # ' + m.ccli : ''].filter(Boolean).join(' · '))}</div>` : ''}
     </div>
   </div>`;
   perfAfterDraw();
+}
+// ⚑ Note an Issue: notes on problems with a chord sheet, kept on the server ("Chord Issues" tab) for whoever fixes it;
+// they show at the top of the sheet, with the fixer's notes under them.
+const chordIssues = new Map();   // chord file id -> [{id, note, by, when, fixNote}]
+function chordIssuesHtml(f) {
+  if (!f || !auth.token) return '';
+  if (!chordIssues.has(f.id)) { chordIssues.set(f.id, []); api('chordIssues', { fileId: f.id }).then(r => { if (r.ok) { chordIssues.set(f.id, r.issues); if (chordFile === f && r.issues.length) drawChords(); } }).catch(() => {}); return ''; }
+  const me = (auth.user || {}).name || curUser();
+  return chordIssues.get(f.id).map(x => `<div class="cissue"><b>⚑</b> ${esc(x.note)} <small>${esc(x.by)}${x.when ? ', ' + esc(shortDate(x.when)) : ''}</small>${x.by === me || isAdmin() ? `<button data-c="cidel" data-id="${esc(x.id)}" title="Remove this note" aria-label="Remove this note">×</button>` : ''}${x.fixNote ? `<div class="cifix">💬 ${esc(x.fixNote)}</div>` : ''}</div>`).join('');
+}
+async function chordIssueAdd(s, f) {
+  if (!s || !f) return;
+  const note = await flagAsk('Note an issue with this chord sheet', (s.number ? s.number + '. ' : '') + s.title);
+  if (note === null || !note.trim()) return;
+  try {
+    const r = await api('chordIssueAdd', { fileId: f.id, file: f.name, book: s.collection, song: (s.number ? s.number + ' ' : '') + s.title, note });
+    if (!r.ok) throw new Error(r.error);
+    chordIssues.set(f.id, r.issues); toast('Noted. Thanks!', 1500); drawChords();
+  } catch (e) { toast(e.message || 'Couldn\'t save the note. Check your connection.', 4000); }
+}
+async function chordIssueDel(f, id) {
+  if (!f || !id) return;
+  try { const r = await api('chordIssueDelete', { fileId: f.id, id }); if (!r.ok) throw new Error(r.error); chordIssues.set(f.id, r.issues); drawChords(); }
+  catch (e) { toast(e.message || 'Couldn\'t remove it.', 3000); }
 }
 function chordStep(d) {
   const s = viewing; if (!s || !chordChart) return;
@@ -3598,6 +3627,8 @@ $('#vPages').addEventListener('click', e => {
   else if (c === 'arranged' || c === 'original' || c === 'list') { chordView = c; if (c !== 'original') applyArrKey(viewing, viewArr(chordFile)); drawChords(); }
   else if (c === 'arrange') openArrange();
   else if (c === 'editsheet') chEditOpen(viewing, chordFile);
+  else if (c === 'issue') chordIssueAdd(viewing, chordFile);
+  else if (c === 'cidel') chordIssueDel(chordFile, b.dataset.id);
   else if (c === 'note') {   // phones: tap opens the whole note, tap again closes it. Wide screens show it all: tap edits.
     if (window.matchMedia('(min-width: 700px)').matches) return openArrange();
     noteOpen = !noteOpen; b.classList.toggle('open', noteOpen);

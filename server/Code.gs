@@ -66,7 +66,7 @@ function setUserChurch_(d) {
 }
 var ROUNDS = 2000;
 // A guest account (shared, e.g. for visiting musicians): views songs and follows presentations; nothing else.
-var GUEST_BLOCKED = ['changePassword', 'buildSlides', 'slidesExists', 'replaceSlides', 'finalizeSlides', 'chordUpload',
+var GUEST_BLOCKED = ['chordIssueAdd', 'chordIssueDelete', 'changePassword', 'buildSlides', 'slidesExists', 'replaceSlides', 'finalizeSlides', 'chordUpload',
   'listSave', 'listDelete', 'listShare', 'listsImport', 'setArrangement', 'deleteArrangement', 'perfHost', 'perfRemote', 'log', 'slideUpload', 'listPeople', 'favsSync', 'slideOffice'];
 // A visitor (joined by QR code, no account) can only follow the performance they joined.
 var VISITOR_OK = ['me', 'perfJoin', 'perfSend', 'perfPoll', 'perfState', 'file', 'slideDeck', 'deckFile', 'slideLive', 'getArrangements', 'slideSections',
@@ -259,7 +259,7 @@ function activityStats_() {
 }
 
 // ------------------------------------------------------------------ request handling
-function doGet() { return json_({ ok: true, app: 'MMC SongPoint server', version: 69 }); }
+function doGet() { return json_({ ok: true, app: 'MMC SongPoint server', version: 70 }); }
 
 function doPost(e) {
   var d;
@@ -343,6 +343,10 @@ function handle_(d) {
   if (a === 'setUserChurch') return me.super ? setUserChurch_(d) : { ok: false, error: 'Only the Super Admin can do that.' };
   if (a === 'getTuneMains') return { ok: true, mains: tuneMains_() };
   if (a === 'mp3IssueAdd') return mp3IssueAdd_(me, d);   // anyone signed in can flag a problem with a track (their name is saved with it)
+  // notes on problems with a chord sheet (anyone signed in; their own, or an admin, can remove one)
+  if (a === 'chordIssues') return { ok: true, issues: chordIssues_(d.fileId) };
+  if (a === 'chordIssueAdd') return chordIssueAdd_(me, d);
+  if (a === 'chordIssueDelete') return chordIssueDelete_(me, d);
   if (!me.admin && !me.super) return { ok: false, error: 'Only admins can do that.' };
   // usage records, the library check and MIDI review: the Super Admin only
   if (SUPER_ONLY.indexOf(a) >= 0 && !me.super) return { ok: false, error: 'Only the Super Admin can do that.' };
@@ -953,6 +957,37 @@ function mp3IssueDelete_(me, d) {
   } finally { lock.releaseLock(); }
   return { ok: true, issues: mp3Issues_() };
 }
+// Chord sheet issues ("the chorus chords are a beat late"): the "Chord Issues" tab, one row per note. Whoever fixes the
+// sheet (Claude) writes what was changed in "Fix notes"; it shows under the note on the chord sheet.
+var CHI = 'Chord Issues', CHEAD = ['ID', 'Chord file ID', 'Chord file', 'Book', 'Song', 'Note', 'Noted by', 'When', 'Fix notes'];
+function chordIssueRows_() {
+  var sh = tab_(CHI, CHEAD), n = sh.getLastRow() - 1; if (n < 1) return [];
+  return sh.getRange(2, 1, n, CHEAD.length).getValues().map(function (r, i) {
+    return { row: i + 2, id: String(r[0]), fileId: String(r[1]), file: String(r[2]), book: String(r[3]), song: String(r[4]), note: String(r[5]),
+      by: String(r[6]), when: r[7] ? new Date(r[7]).toISOString() : '', fixNote: String(r[8] || '') };
+  }).filter(function (x) { return x.id; });
+}
+function chordIssues_(fileId) { return chordIssueRows_().filter(function (x) { return !fileId || x.fileId === String(fileId); }).map(function (x) { delete x.row; return x; }); }
+function chordIssueAdd_(me, d) {
+  var fileId = String(d.fileId || ''), note = String(d.note || '').trim().slice(0, 1000);
+  if (!fileId || !note) return { ok: false, error: 'Write what\'s wrong first.' };
+  var lock = LockService.getScriptLock(); lock.waitLock(20000);
+  try { tab_(CHI, CHEAD).appendRow([Utilities.getUuid().slice(0, 8), fileId, String(d.file || ''), String(d.book || ''), String(d.song || ''), note, me.name || me.username, new Date(), '']); }
+  finally { lock.releaseLock(); }
+  return { ok: true, issues: chordIssues_(fileId) };
+}
+function chordIssueDelete_(me, d) {
+  var lock = LockService.getScriptLock(), fileId = ''; lock.waitLock(20000);
+  try {
+    var x = chordIssueRows_().filter(function (r) { return r.id === String(d.id || ''); })[0];
+    if (x) {
+      if (x.by !== (me.name || me.username) && !me.admin && !me.super) return { ok: false, error: 'Only the person who wrote it (or an admin) can remove it.' };
+      fileId = x.fileId; tab_(CHI, CHEAD).deleteRow(x.row);
+    }
+  } finally { lock.releaseLock(); }
+  return { ok: true, issues: chordIssues_(fileId || d.fileId) };
+}
+
 // MP3s that were listened to all the way through and sounded good (fileId -> the file's modified time when reviewed,
 // so a replaced file shows up for review again).
 var MP3R = 'MP3 Reviewed', RHEAD = ['MP3 file ID', 'MP3 file', 'Book', 'File modified', 'Reviewed by', 'When'];
