@@ -9048,14 +9048,24 @@ $('#sqNotify').addEventListener('click', async e => {
 });
 // The SongPoint Android app: Firebase pushes for the Super Admin (the phone's token goes to the server), and opening on
 // the Waiting for Claude screen from one of them.
+const mark = s => { try { window.Native && window.Native.mark && window.Native.mark(s); } catch {} };
+// the reason the app closed last time, if it crashed or Android stopped it: shown (whether signed in or not) so it can be reported
+setTimeout(() => {
+  try {
+    const c = window.Native && window.Native.lastCrash && window.Native.lastCrash(); mark('app open');
+    if (!c) return;
+    alert('SongPoint closed unexpectedly last time. Please send a screenshot of this to Jadon:\n\n' + c.slice(0, 900));
+    if (auth.token) api('logCrash', { text: c.slice(0, 3000), device: deviceName() }).catch(() => {});
+  } catch {}
+}, 1200);
 async function pushSetup() {
-  // the reason the app crashed last time, if it did: shown so it can be reported
-  try { const c = window.Native && window.Native.lastCrash && window.Native.lastCrash(); if (c) { console.warn(c); setTimeout(() => alert('SongPoint closed unexpectedly last time. Please send a screenshot of this to Jadon:\n\n' + c.slice(0, 900)), 1500); try { api('logCrash', { text: c.slice(0, 3000), device: deviceName() }); } catch {} return; } } catch {}
   if (!(window.Native && window.Native.pushToken) || !isSuper() || !navigator.onLine) return;
   if (store.get('pushOff', false)) return;
-  try { window.Native.pushPermission(); } catch {}
+  mark('push: start');
+  mark('push: permission'); try { window.Native.pushPermission(); } catch {} mark('push: permission asked');
   let tok = '';
-  for (let i = 0; i < 6 && !tok; i++) { tok = window.Native.pushToken() || ''; if (!tok) await new Promise(r => setTimeout(r, 2000)); }
+  for (let i = 0; i < 6 && !tok; i++) { mark('push: token ' + i); tok = window.Native.pushToken() || ''; if (!tok) await new Promise(r => setTimeout(r, 2000)); }
+  mark('push: token ' + (tok ? 'got' : 'none'));
   if (!tok || store.get('pushTok', '') === tok) return;
   try { const r = await api('pushRegister', { token: tok, device: deviceName() }); if (r.ok) store.set('pushTok', tok); } catch {}
 }
@@ -9571,7 +9581,7 @@ function startApp(fresh = false) {
     flushLog();
     if (fresh || !usage || Date.now() - (usage.fetched || 0) > 3600000) loadUsage();
     if (navigator.onLine && auth.token) loadTextDocs();
-    if (navigator.onLine && auth.token) { loadKnown(); loadVerseCounts(); syncFavs(); loadTunes(); loadFirstLines(); loadSettings(); loadShared(); loadSlideQueue(); pushSetup(); setTimeout(pushOpen, 1500); }
+    if (navigator.onLine && auth.token) { loadKnown(); loadVerseCounts(); syncFavs(); loadTunes(); loadFirstLines(); mark('signed in: loading'); loadSettings(); loadShared(); loadSlideQueue(); pushSetup(); setTimeout(pushOpen, 1500); }
     if (navigator.onLine && auth.token) { loadKeyChecks(); loadSlideSecs(); shareNewPictures(); }
     if (navigator.onLine && auth.token) { loadApproved(); loadSlidesApproved(); }
     if (navigator.onLine && auth.token) loadArrangements(true);

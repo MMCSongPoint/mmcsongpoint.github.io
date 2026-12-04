@@ -135,6 +135,18 @@ public class MainActivity extends Activity {
             }
         });
         web.setWebViewClient(new WebViewClient() {
+            // the page's engine crashed or was stopped: note it and start the page again (instead of the app closing)
+            @Override
+            public boolean onRenderProcessGone(WebView view, android.webkit.RenderProcessGoneDetail detail) {
+                try {
+                    String why = "The page engine " + (detail.didCrash() ? "crashed" : "was stopped by Android (low memory)") + ". Last steps: " + marks();
+                    getSharedPreferences("crash", MODE_PRIVATE).edit().putString("last", why).commit();
+                } catch (Throwable ignored) { }
+                try { ((android.view.ViewGroup) view.getParent()).removeView(view); view.destroy(); } catch (Throwable ignored) { }
+                recreate();
+                return true;
+            }
+
             @Override
             public boolean shouldOverrideUrlLoading(WebView view, WebResourceRequest req) {
                 Uri u = req.getUrl();
@@ -204,6 +216,14 @@ public class MainActivity extends Activity {
         super.onSaveInstanceState(out);
         web.saveState(out);
     }
+
+    @Override
+    protected void onPause() {
+        super.onPause();
+        try { getSharedPreferences("crash", MODE_PRIVATE).edit().putBoolean("running", false).apply(); } catch (Throwable ignored) { }
+    }
+
+    private String marks() { return getSharedPreferences("crash", MODE_PRIVATE).getString("marks", ""); }
 
     // Note: we deliberately don't pause the WebView in onPause(), so music keeps
     // playing when the screen is off or another app is open.
@@ -332,11 +352,22 @@ public class MainActivity extends Activity {
             } catch (Throwable ignored) { }
         }
 
+        /** A startup step, kept so that if the app dies the next launch can say where. */
+        @JavascriptInterface
+        public void mark(String step) {
+            android.content.SharedPreferences p = getSharedPreferences("crash", MODE_PRIVATE);
+            String m = p.getString("marks", ""); m = (m + " > " + step); if (m.length() > 600) m = m.substring(m.length() - 600);
+            p.edit().putString("marks", m).putBoolean("running", true).commit();
+        }
+
         /** The last crash's reason (once), or "". */
         @JavascriptInterface
         public String lastCrash() {
             android.content.SharedPreferences p = getSharedPreferences("crash", MODE_PRIVATE);
-            String c = p.getString("last", ""); if (!c.isEmpty()) p.edit().remove("last").apply();
+            String c = p.getString("last", "");
+            // the app was killed while in front (no clean pause): say where it got to
+            if (c.isEmpty() && p.getBoolean("running", false)) c = "The app was closed by Android while open. Last steps: " + p.getString("marks", "");
+            p.edit().remove("last").putString("marks", "").putBoolean("running", false).apply();
             return c;
         }
 
