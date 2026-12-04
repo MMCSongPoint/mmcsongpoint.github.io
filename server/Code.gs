@@ -259,7 +259,7 @@ function activityStats_() {
 }
 
 // ------------------------------------------------------------------ request handling
-function doGet() { return json_({ ok: true, app: 'MMC SongPoint server', version: 80 }); }
+function doGet() { return json_({ ok: true, app: 'MMC SongPoint server', version: 81 }); }
 
 function doPost(e) {
   var d;
@@ -2405,13 +2405,15 @@ function slideQueueAdd_(me, x) {
   else sh.appendRow([Utilities.getUuid(), new Date(), me.name || me.username, x.title, x.book, x.ccli ? "'" + x.ccli : '', x.key, x.chords, x.sheets.join(','), 'waiting', '', x.replace ? 'replaces the slides it had' : '']);
   if (!same) slidePush_('Slides needed: ' + x.title, x.title + (x.book ? ' (' + (x.book.indexOf(PRIVATE_PREFIX) === 0 ? 'My Songs of ' + x.book.slice(PRIVATE_PREFIX.length) : x.book) + ')' : '') + ' was imported by ' + (me.name || me.username) + ' and is waiting for its slides.');
 }
+var slidePushLast_ = '';
 function slidePush_(title, text) {
   var topic = PropertiesService.getScriptProperties().getProperty('NTFY_TOPIC'); if (!topic) return false;
   try {
     var r = UrlFetchApp.fetch('https://ntfy.sh/' + topic, { method: 'post', payload: text, muteHttpExceptions: true,
       headers: { Title: title.replace(/[^\x20-\x7e]/g, ''), Tags: 'musical_note', Priority: 'high', Click: 'https://mmcsongpoint.github.io/' } });   // high: the phone vibrates and pops it up
+    slidePushLast_ = r.getResponseCode() + ' ' + String(r.getContentText()).slice(0, 200);
     return r.getResponseCode() < 300;
-  } catch (e) { return false; }
+  } catch (e) { slidePushLast_ = String(e && e.message || e).slice(0, 200); return false; }
 }
 /** The queue, for the Super Admin. A waiting song whose slides now exist (its PowerPoint is in its book) is marked done. */
 function slideQueue_() {
@@ -2440,5 +2442,5 @@ function slideQueueNotify_(d) {
   if (d.on === true && !p.getProperty('NTFY_TOPIC')) p.setProperty('NTFY_TOPIC', 'songpoint-' + Utilities.getUuid().replace(/-/g, '').slice(0, 20));
   if (d.on === false) p.deleteProperty('NTFY_TOPIC');
   var sent = d.test ? slidePush_('SongPoint test', 'Notifications for songs waiting for slides and MIDI fixes are working.') : null;
-  var r = slideQueue_(); r.sent = sent; return r;
+  var r = slideQueue_(); r.sent = sent; if (d.test) r.sendInfo = slidePushLast_; return r;
 }
