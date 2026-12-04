@@ -9078,7 +9078,8 @@ async function pushSetup() {
   for (let i = 0; i < 6 && !tok; i++) { mark('push: token ' + i); tok = window.Native.pushToken() || ''; if (!tok) await new Promise(r => setTimeout(r, 2000)); }
   mark('push: token ' + (tok ? 'got' : 'none'));
   if (!tok || store.get('pushTok', '') === tok) return;
-  try { const r = await api('pushRegister', { pushToken: tok, device: deviceName() });   // (not "token": that's the sign-in) if (r.ok) store.set('pushTok', tok); } catch {}
+  // (sent as pushToken, not "token": that's the sign-in)
+  try { const r = await api('pushRegister', { pushToken: tok, device: deviceName() }); if (r.ok) store.set('pushTok', tok); } catch {}
 }
 function pushOpen() {
   try { if (window.Native && window.Native.takeOpen && window.Native.takeOpen() === 'claude' && isSuper()) { closeSheet(); openPanel('sqPanel'); renderSlideQueue(); loadSlideQueue().then(renderSlideQueue); } } catch {}
