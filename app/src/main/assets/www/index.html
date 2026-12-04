@@ -9059,12 +9059,11 @@ setTimeout(() => {
     if (window.Native && window.Native.diaryText) $('#lockVer').onclick = () => alert('What the app did lately (for Jadon):\n' + String(window.Native.diaryText()).slice(-1800));
   } catch {}
 }, 0);
-// the reason the app closed last time, if it crashed or Android stopped it: shown (whether signed in or not) so it can be reported
+// the reason the app closed last time, if it crashed or Android stopped it: recorded quietly on the server (App Crashes tab)
 setTimeout(() => {
   try {
     const c = window.Native && window.Native.lastCrash && window.Native.lastCrash(); mark('app open');
     if (!c) return;
-    alert('SongPoint closed unexpectedly last time. Please send a screenshot of this to Jadon:\n\n' + c.slice(0, 900));
     if (auth.token) api('logCrash', { text: c.slice(0, 3000), device: deviceName() }).catch(() => {});
   } catch {}
 }, 1200);
