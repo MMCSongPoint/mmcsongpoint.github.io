@@ -52,6 +52,7 @@ public class MainActivity extends Activity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         current = this;
+        if (getIntent() != null && getIntent().getStringExtra("open") != null) pendingOpen = getIntent().getStringExtra("open");
         boolean night = (getResources().getConfiguration().uiMode
                 & android.content.res.Configuration.UI_MODE_NIGHT_MASK) == android.content.res.Configuration.UI_MODE_NIGHT_YES;
         applyBars(night ? "#141013" : "#f7f2f4", !night);
@@ -286,8 +287,41 @@ public class MainActivity extends Activity {
         return org.json.JSONObject.quote(s);
     }
 
+    // a notification the app was opened from ("claude": the Waiting for Claude screen); the page asks for it once
+    static volatile String pendingOpen = "";
+
+    @Override
+    protected void onNewIntent(Intent intent) {
+        super.onNewIntent(intent);
+        if (intent != null && intent.getStringExtra("open") != null) pendingOpen = intent.getStringExtra("open");
+    }
+
     /** Methods callable from JavaScript as window.Native.* */
     class Bridge {
+        /** The phone's Firebase push token ("" until there is one, or when this build has no Firebase settings). */
+        @JavascriptInterface
+        public String pushToken() {
+            String t = getSharedPreferences(PushService.PREFS, MODE_PRIVATE).getString("token", "");
+            if (t.isEmpty()) {
+                try {
+                    com.google.firebase.messaging.FirebaseMessaging.getInstance().getToken().addOnSuccessListener(tok ->
+                            getSharedPreferences(PushService.PREFS, MODE_PRIVATE).edit().putString("token", tok).apply());
+                } catch (Throwable ignored) { }   // no Firebase in this build
+            }
+            return t;
+        }
+
+        /** Asks to show notifications (Android 13+) and makes the "Waiting for Claude" channel. */
+        @JavascriptInterface
+        public void pushPermission() {
+            PushService.channel(MainActivity.this);
+            if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED)
+                runOnUiThread(() -> requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, 1));
+        }
+
+        @JavascriptInterface
+        public String takeOpen() { String o = pendingOpen; pendingOpen = ""; return o; }
+
         @JavascriptInterface
         public boolean isAndroid() {
             return true;

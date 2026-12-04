@@ -8986,7 +8986,7 @@ function applySlideQueue(list, midi) {
   store.set('sqPrimed', true);
   renderSqBtn();
 }
-let sqPush = { on: false, topic: '' };
+let sqPush = { on: false, topic: '' }, sqFcm = { on: false, devices: [] };
 // a notification on this device (Android's Chrome only allows them through the service worker)
 async function sqNotice(body) {
   if (!('Notification' in window) || Notification.permission !== 'granted') return;
@@ -8996,7 +8996,7 @@ async function sqNotice(body) {
 }
 async function loadSlideQueue() {
   if (!isSuper() || !navigator.onLine) return;
-  try { const r = await api('slideQueue'); if (r.ok) { sqPush = { on: r.push, topic: r.topic }; applySlideQueue(r.queue || [], r.midi || []); } } catch {}
+  try { const r = await api('slideQueue'); if (r.ok) { sqPush = { on: r.push, topic: r.topic }; sqFcm = { on: !!r.fcm, devices: r.devices || [] }; applySlideQueue(r.queue || [], r.midi || []); } } catch {}
 }
 setInterval(() => { if (document.visibilityState === 'visible') loadSlideQueue(); }, 10 * 60000);
 const ssBookKey = (book, title) => book + '|' + normalize(title);
@@ -9021,7 +9021,8 @@ function renderSlideQueue() {
   const perm = 'Notification' in window ? Notification.permission : 'unsupported';
   $('#sqNotify').innerHTML = `
     <p class="m"><b>On this device:</b> ${perm === 'granted' ? 'on (while SongPoint is open).' : perm === 'denied' ? 'blocked in this browser\'s settings.' : perm === 'unsupported' ? 'not available here.' : '<button class="pbtn ghost" id="sqPerm">Turn On</button> (while SongPoint is open)'}</p>
-    <p class="m"><b>On your phone (even with SongPoint closed):</b> ${sqPush.on ? `on. In the free <b>ntfy</b> app (<a href="https://ntfy.sh/" target="_blank" rel="noopener">ntfy.sh</a>), tap ＋ and subscribe to <code style="user-select:all">${esc(sqPush.topic)}</code>. Keep that name private: anyone with it gets these notices.
+    <p class="m"><b>SongPoint Android app:</b> ${sqFcm.on ? (sqFcm.devices.length ? `on for ${sqFcm.devices.map(d => esc(d.device || 'a phone')).join(', ')}.` : 'set up; open the SongPoint app on your phone (signed in as you) to turn it on there.') : 'not set up yet (Firebase).'}</p>
+    <p class="m"><b>ntfy app (even with SongPoint closed):</b> ${sqPush.on ? `on. In the free <b>ntfy</b> app (<a href="https://ntfy.sh/" target="_blank" rel="noopener">ntfy.sh</a>), tap ＋ and subscribe to <code style="user-select:all">${esc(sqPush.topic)}</code>. Keep that name private: anyone with it gets these notices.
       <span style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px"><button class="pbtn ghost" id="sqTest">Send a Test</button><button class="pbtn ghost" id="sqOff">Turn Off</button></span>` : 'off. <button class="pbtn ghost" id="sqOn">Turn On</button>'}</p>`;
 }
 $('#sqBtn').onclick = async () => { closeSheet(); openPanel('sqPanel'); renderSlideQueue(); await loadSlideQueue(); renderSlideQueue(); };
@@ -9045,6 +9046,20 @@ $('#sqNotify').addEventListener('click', async e => {
     if (id === 'sqTest' && !r.relayed) toast(r.sent ? 'Sent: it should show on your phone in a few seconds' : 'Couldn\'t send it', 4000);
   } catch { toast('Connect to the internet first'); }
 });
+// The SongPoint Android app: Firebase pushes for the Super Admin (the phone's token goes to the server), and opening on
+// the Waiting for Claude screen from one of them.
+async function pushSetup() {
+  if (!(window.Native && window.Native.pushToken) || !isSuper() || !navigator.onLine) return;
+  try { window.Native.pushPermission(); } catch {}
+  let tok = '';
+  for (let i = 0; i < 6 && !tok; i++) { tok = window.Native.pushToken() || ''; if (!tok) await new Promise(r => setTimeout(r, 2000)); }
+  if (!tok || store.get('pushTok', '') === tok) return;
+  try { const r = await api('pushRegister', { token: tok, device: deviceName() }); if (r.ok) store.set('pushTok', tok); } catch {}
+}
+function pushOpen() {
+  try { if (window.Native && window.Native.takeOpen && window.Native.takeOpen() === 'claude' && isSuper()) { closeSheet(); openPanel('sqPanel'); renderSlideQueue(); loadSlideQueue().then(renderSlideQueue); } } catch {}
+}
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') pushOpen(); });
 // ------------------------------------------------------------------ sharing a song with someone
 // The other person sees it in Settings › Songs Shared with Me (and can open it even if it's in your private list), and can
 // copy it into their own list or their private list.
@@ -9553,7 +9568,7 @@ function startApp(fresh = false) {
     flushLog();
     if (fresh || !usage || Date.now() - (usage.fetched || 0) > 3600000) loadUsage();
     if (navigator.onLine && auth.token) loadTextDocs();
-    if (navigator.onLine && auth.token) { loadKnown(); loadVerseCounts(); syncFavs(); loadTunes(); loadFirstLines(); loadSettings(); loadShared(); loadSlideQueue(); }
+    if (navigator.onLine && auth.token) { loadKnown(); loadVerseCounts(); syncFavs(); loadTunes(); loadFirstLines(); loadSettings(); loadShared(); loadSlideQueue(); pushSetup(); setTimeout(pushOpen, 1500); }
     if (navigator.onLine && auth.token) { loadKeyChecks(); loadSlideSecs(); shareNewPictures(); }
     if (navigator.onLine && auth.token) { loadApproved(); loadSlidesApproved(); }
     if (navigator.onLine && auth.token) loadArrangements(true);

@@ -43,6 +43,12 @@ jobs:
             echo "::warning::No KEYSTORE_B64 secret set - signing with a temporary key. Phones won't be able to update over this build later."
           fi
 
+      - name: Firebase settings (push notifications)
+        env:
+          GOOGLE_SERVICES_JSON: ${{ secrets.GOOGLE_SERVICES_JSON }}
+        run: |
+          if [ -n "$GOOGLE_SERVICES_JSON" ]; then echo "$GOOGLE_SERVICES_JSON" > app/google-services.json; else echo "No GOOGLE_SERVICES_JSON secret: building without push notifications"; fi
+
       - name: Build
         env:
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}

@@ -41,3 +41,14 @@ android {
         targetCompatibility JavaVersion.VERSION_17
     }
 }
+
+dependencies {
+    // push notifications to the Super Admin's phone (Waiting for Claude); off until app/google-services.json is there
+    implementation platform('com.google.firebase:firebase-bom:33.5.1')
+    implementation 'com.google.firebase:firebase-messaging'
+}
+
+// The Firebase project's settings file comes from the GOOGLE_SERVICES_JSON secret at build time (see build.yml).
+if (file('google-services.json').exists()) {
+    apply plugin: 'com.google.gms.google-services'
+}

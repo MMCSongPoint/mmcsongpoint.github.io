@@ -259,7 +259,7 @@ function activityStats_() {
 }
 
 // ------------------------------------------------------------------ request handling
-function doGet() { return json_({ ok: true, app: 'MMC SongPoint server', version: 83 }); }
+function doGet() { return json_({ ok: true, app: 'MMC SongPoint server', version: 84 }); }
 
 function doPost(e) {
   var d;
@@ -358,6 +358,7 @@ function handle_(d) {
   if (a === 'sharedAdd') return sharedAdd_(me, d);
   if (a === 'sharedDismiss') return sharedDismiss_(me, d);
   if (a === 'mySongDelete') return mySongDelete_(me, d);
+  if (a === 'pushRegister') return pushRegister_(me, d);
   if (!me.admin && !me.super) return { ok: false, error: 'Only admins can do that.' };
   // usage records, the library check and MIDI review: the Super Admin only
   if (SUPER_ONLY.indexOf(a) >= 0 && !me.super) return { ok: false, error: 'Only the Super Admin can do that.' };
@@ -2411,6 +2412,7 @@ function slideQueueAdd_(me, x) {
 }
 var slidePushLast_ = '', slideNotify_ = [];
 function slidePush_(title, text) {
+  try { fcmSend_(title, text); } catch (e) {}   // the SongPoint Android app (Firebase), if set up
   var topic = PropertiesService.getScriptProperties().getProperty('NTFY_TOPIC'); if (!topic) return false;
   try {
     var r = UrlFetchApp.fetch('https://ntfy.sh/' + topic, { method: 'post', payload: text, muteHttpExceptions: true,
@@ -2433,7 +2435,8 @@ function slideQueue_() {
   var props = PropertiesService.getScriptProperties();
   // MIDI fixes waiting too: flags from MIDI Review with no fix notes yet
   var midi = mp3Issues_().filter(function (x) { return !x.fixNote; }).map(function (x) { return { id: x.id, song: x.song, book: x.book, part: x.part, time: x.time, note: x.note, by: x.by, when: x.when }; });
-  return { ok: true, queue: rows.map(function (r) { delete r.row; return r; }).reverse().slice(0, 200), midi: midi, push: !!props.getProperty('NTFY_TOPIC'), topic: props.getProperty('NTFY_TOPIC') || '' };
+  return { ok: true, queue: rows.map(function (r) { delete r.row; return r; }).reverse().slice(0, 200), midi: midi, push: !!props.getProperty('NTFY_TOPIC'), topic: props.getProperty('NTFY_TOPIC') || '',
+    fcm: !!props.getProperty('FCM_PROJECT'), devices: pushDevices_().map(function (x) { return { device: x.device, when: x.when }; }) };
 }
 function slideQueueSet_(d) {
   var x = slideQueueRows_().filter(function (r) { return r.id === String(d.id); })[0]; if (!x) return { ok: false, error: 'Not found.' };
@@ -2447,5 +2450,41 @@ function slideQueueNotify_(d) {
   if (d.on === true && !p.getProperty('NTFY_TOPIC')) p.setProperty('NTFY_TOPIC', 'songpoint-' + Utilities.getUuid().replace(/-/g, '').slice(0, 20));
   if (d.on === false) p.deleteProperty('NTFY_TOPIC');
   var sent = d.test ? slidePush_('SongPoint test', 'Notifications for songs waiting for slides and MIDI fixes are working.') : null;
-  var r = slideQueue_(); r.sent = sent; if (d.test) r.sendInfo = slidePushLast_; return r;
+  var r = slideQueue_(); r.sent = sent; if (d.test) { r.sendInfo = slidePushLast_; r.fcm = fcmLast_; } return r;
+}
+
+// ------------------------------------------------------------------ Firebase pushes to the SongPoint Android app
+// The Super Admin's phones register their Firebase token ("Push Devices" tab). Notices are sent through Firebase Cloud
+// Messaging as the worship team account (its own sign-in, with the firebase.messaging permission in appsscript.json):
+// no key is stored here. FCM_PROJECT (script property) is the Firebase project's ID; without it nothing is sent.
+var PUSHDEV = 'Push Devices', PDHEAD = ['Username', 'Token', 'Device', 'When'], fcmLast_ = '';
+function pushDevices_() {
+  var sh = tab_(PUSHDEV, PDHEAD), n = sh.getLastRow() - 1;
+  return n > 0 ? sh.getRange(2, 1, n, 4).getValues().map(function (r, i) { return { row: i + 2, username: String(r[0]), token: String(r[1]), device: String(r[2]), when: r[3] ? new Date(r[3]).toISOString() : '' }; }).filter(function (x) { return x.token; }) : [];
+}
+function pushRegister_(me, d) {
+  if (!me.super) return { ok: true, skipped: true };   // only the Super Admin gets these notices for now
+  var token = String(d.token || '').slice(0, 400); if (!/^[\w:\-.]{40,}$/.test(token)) return { ok: false, error: 'Bad token.' };
+  var lock = LockService.getScriptLock(); lock.waitLock(20000);
+  try {
+    var sh = tab_(PUSHDEV, PDHEAD), have = pushDevices_().filter(function (x) { return x.token === token; })[0];
+    if (have) sh.getRange(have.row, 1, 1, 4).setValues([[me.username, token, String(d.device || '').slice(0, 80), new Date()]]);
+    else sh.appendRow([me.username, token, String(d.device || '').slice(0, 80), new Date()]);
+  } finally { lock.releaseLock(); }
+  return { ok: true };
+}
+function fcmSend_(title, body) {
+  var project = PropertiesService.getScriptProperties().getProperty('FCM_PROJECT'); if (!project) { fcmLast_ = 'not set up'; return 0; }
+  var supers = users_().filter(function (u) { return u.super; }).map(function (u) { return u.username; });
+  var devs = pushDevices_().filter(function (x) { return supers.indexOf(x.username) >= 0; }); if (!devs.length) { fcmLast_ = 'no phones registered'; return 0; }
+  var token = ScriptApp.getOAuthToken(), sent = 0, gone = [];
+  devs.forEach(function (x) {
+    var r = UrlFetchApp.fetch('https://fcm.googleapis.com/v1/projects/' + project + '/messages:send', { method: 'post', contentType: 'application/json', muteHttpExceptions: true,
+      headers: { Authorization: 'Bearer ' + token, 'x-goog-user-project': project },
+      payload: JSON.stringify({ message: { token: x.token, data: { title: String(title), body: String(body), open: 'claude' }, android: { priority: 'HIGH' } } }) });
+    var c = r.getResponseCode(); fcmLast_ = c + ' ' + String(r.getContentText()).slice(0, 200);
+    if (c < 300) sent++; else if (c === 404 || /UNREGISTERED|INVALID_ARGUMENT/.test(r.getContentText())) gone.push(x.row);
+  });
+  if (gone.length) { var sh = tab_(PUSHDEV, PDHEAD); gone.sort(function (a, b) { return b - a; }).forEach(function (row) { sh.deleteRow(row); }); }
+  return sent;
 }
