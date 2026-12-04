@@ -52,6 +52,7 @@ public class MainActivity extends Activity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         current = this;
+        diary("create" + (savedInstanceState != null ? " (restored)" : ""));
         // a crash's reason is kept so the page can show it next time (the app has no other way to report one)
         final Thread.UncaughtExceptionHandler was = Thread.getDefaultUncaughtExceptionHandler();
         Thread.setDefaultUncaughtExceptionHandler((t, e) -> {
@@ -141,6 +142,7 @@ public class MainActivity extends Activity {
                 try {
                     String why = "The page engine " + (detail.didCrash() ? "crashed" : "was stopped by Android (low memory)") + ". Last steps: " + marks();
                     getSharedPreferences("crash", MODE_PRIVATE).edit().putString("last", why).commit();
+                    diary(why);
                 } catch (Throwable ignored) { }
                 try { ((android.view.ViewGroup) view.getParent()).removeView(view); view.destroy(); } catch (Throwable ignored) { }
                 recreate();
@@ -221,15 +223,37 @@ public class MainActivity extends Activity {
     protected void onPause() {
         super.onPause();
         try { getSharedPreferences("crash", MODE_PRIVATE).edit().putBoolean("running", false).apply(); } catch (Throwable ignored) { }
+        diary("pause" + (isFinishing() ? " (finishing)" : "") + (isChangingConfigurations() ? " (restarting for a config change)" : ""));
     }
 
     private String marks() { return getSharedPreferences("crash", MODE_PRIVATE).getString("marks", ""); }
+
+    // a short diary of what happened to the app (for finding problems; shown from the sign-in screen)
+    void diary(String what) {
+        try {
+            android.content.SharedPreferences p = getSharedPreferences("crash", MODE_PRIVATE);
+            String t = new java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.US).format(new java.util.Date());
+            String d = p.getString("diary", "") + "\n" + t + " " + what;
+            if (d.length() > 4000) d = d.substring(d.length() - 4000);
+            p.edit().putString("diary", d).commit();
+        } catch (Throwable ignored) { }
+    }
+
+    @Override
+    protected void onResume() { super.onResume(); diary("resume"); }
+
+    @Override
+    protected void onStop() { super.onStop(); diary("stop"); }
+
+    @Override
+    public void onConfigurationChanged(android.content.res.Configuration c) { super.onConfigurationChanged(c); diary("config change (handled)"); }
 
     // Note: we deliberately don't pause the WebView in onPause(), so music keeps
     // playing when the screen is off or another app is open.
 
     @Override
     protected void onDestroy() {
+        diary("destroy" + (isFinishing() ? " (finishing)" : "") + (isChangingConfigurations() ? " (config change)" : ""));
         if (current == this) current = null;
         stopService(new Intent(this, PlaybackService.class));
         web.destroy();
@@ -352,12 +376,16 @@ public class MainActivity extends Activity {
             } catch (Throwable ignored) { }
         }
 
+        @JavascriptInterface
+        public String diaryText() { return getSharedPreferences("crash", MODE_PRIVATE).getString("diary", ""); }
+
         /** A startup step, kept so that if the app dies the next launch can say where. */
         @JavascriptInterface
         public void mark(String step) {
             android.content.SharedPreferences p = getSharedPreferences("crash", MODE_PRIVATE);
             String m = p.getString("marks", ""); m = (m + " > " + step); if (m.length() > 600) m = m.substring(m.length() - 600);
             p.edit().putString("marks", m).putBoolean("running", true).commit();
+            diary("page: " + step);
         }
 
         /** The last crash's reason (once), or "". */

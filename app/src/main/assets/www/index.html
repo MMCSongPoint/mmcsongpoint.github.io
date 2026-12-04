@@ -6847,6 +6847,7 @@ function renderWelcome() {
   $('#shareSec').style.display = isAdmin() ? '' : 'none';   // the share links: admins only
 }
 function signOut(expired = false) {
+  try { mark('sign out' + (expired ? ' (server said sign in again)' : '')); } catch {}
   const visitor = !!(auth.user && auth.user.visitor);
   if (visitor) return visitorEnd('Performance Ended', 'Thanks for following along.');
   const me = auth.user && auth.user.username;
@@ -9056,6 +9057,7 @@ setTimeout(() => {
   try {
     const v = appVersion(), w = /^\d/.test(WEB_VERSION) ? WEB_VERSION.split('|')[0] : '';
     $('#lockVer').textContent = v ? `Android app ${v.name}` : `Web app${w ? ' ' + w : ''}${matchMedia('(display-mode: standalone)').matches ? ' (installed)' : ''}`;
+    if (window.Native && window.Native.diaryText) $('#lockVer').onclick = () => alert('What the app did lately (for Jadon):\n' + String(window.Native.diaryText()).slice(-1800));
   } catch {}
 }, 0);
 // the reason the app closed last time, if it crashed or Android stopped it: shown (whether signed in or not) so it can be reported
