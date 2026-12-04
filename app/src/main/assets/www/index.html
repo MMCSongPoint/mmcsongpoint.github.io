@@ -1642,6 +1642,7 @@ const bookOk = col => !churchBooks() || churchBooks().includes(col);   // a book
 const PRIVATE_PREFIX = 'Private · ', isPrivateBook = c => String(c || '').startsWith(PRIVATE_PREFIX);
 const myPrivate = () => PRIVATE_PREFIX + curUser();
 const bookLabel = c => { if (c === myPrivate()) return 'My Songs'; if (!isPrivateBook(c)) return c; const x = sharedSongs.find(y => y.book === c); return 'Shared by ' + (x ? x.fromName : c.slice(PRIVATE_PREFIX.length)); };
+const goneKeys = new Set();
 let sharedSongs = store.get('sharedSongs', []), sharedKeys = new Set(sharedSongs.map(x => x.song));
 function setChurch(c, rebuild = true) {
   const was = JSON.stringify(church); church = c || null; store.set('church', church);
@@ -2426,6 +2427,7 @@ function buildIndex() {
   songs = [...songIndex.values()];
   if (LISTEN) songs = songs.filter(s => s.parts.length && !isPrivateBook(s.collection));
   else songs = songs.filter(s => sharedKeys.has(s.key) || (isPrivateBook(s.collection) ? s.collection === myPrivate() : !churchBooks() || churchBooks().includes(s.collection)));   // only the books this church uses; private lists only for their owner (and songs shared with you)
+  if (goneKeys.size) songs = songs.filter(s => !goneKeys.has(s.key));   // just deleted from My Songs (gone before the server finishes)
   for (const [a, k] of aliases) if (!songIndex.has(a)) songIndex.set(a, songIndex.get(k));
 }
 
@@ -8953,13 +8955,14 @@ $('#ssBtn').onclick = () => openSongSelect();
 async function deleteMySong(s) {
   if (s.collection !== myPrivate()) return;
   if (!confirm(`Delete “${s.title}” from My Songs?\n\nThis cannot be undone.`)) return;
-  busy(true, 'Deleting…', s.title);
+  // done in the background: the song disappears now, the server trashes its files, then the library refreshes
+  goneKeys.add(s.key); buildIndex(); renderTabs(); search();
+  toast(`Deleted “${s.title}” from My Songs`);
   try {
     const r = await api('mySongDelete', { title: s.title, chords: s.chords.map(f => f.id), sheets: s.sheets.map(f => f.id), slides: s.slides.map(f => f.id) });
-    if (!r.ok) { busy(false); return toast(r.error || 'Couldn\'t delete it', 4000); }
-    await sync(true); busy(false);
-    toast(`Deleted “${s.title}” from My Songs`);
-  } catch { busy(false); toast('Connect to the internet to delete it'); }
+    if (!r.ok) { goneKeys.delete(s.key); buildIndex(); renderTabs(); search(); return toast(r.error || `Couldn't delete “${s.title}”`, 4000); }
+    sync(true);
+  } catch { goneKeys.delete(s.key); buildIndex(); renderTabs(); search(); toast(`Couldn't delete “${s.title}”. Check your internet connection.`, 4000); }
 }
 // ------------------------------------------------------------------ Super Admin: waiting for Claude
 // Songs imported from SongSelect waiting for their slides (the Slides Queue), and MIDI fixes flagged in MIDI Review that
