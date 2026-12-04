@@ -1,0 +1,30 @@
+{
+  "project_info": {
+    "project_number": "242946125629",
+    "firebase_url": "https://songpoint-default-rtdb.firebaseio.com",
+    "project_id": "songpoint",
+    "storage_bucket": "songpoint.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:242946125629:android:60cd781258cb3cedbf9f54",
+        "android_client_info": {
+          "package_name": "org.hymnaltracks.app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyCj0GIELw1lv7GR4ThXyMgapXXaFIEjHak"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

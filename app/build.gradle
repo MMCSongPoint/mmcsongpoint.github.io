@@ -48,7 +48,7 @@ dependencies {
     implementation 'com.google.firebase:firebase-messaging'
 }
 
-// The Firebase project's settings file comes from the GOOGLE_SERVICES_JSON secret at build time (see build.yml).
+// The Firebase project's settings file (app/google-services.json; Firebase's project "songpoint").
 if (file('google-services.json').exists()) {
     apply plugin: 'com.google.gms.google-services'
 }
