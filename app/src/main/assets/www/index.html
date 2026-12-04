@@ -1096,7 +1096,7 @@
     </div>
     <div style="display:flex;gap:8px;justify-content:flex-end;margin:6px 0 4px"><button class="pbtn ghost" id="ssClear">Clear</button><button class="pbtn" id="ssGo" disabled>Import</button></div>
     <div id="ssOut"></div>
-    <div id="ssInboxSec">
+    <div id="ssInboxSec" style="display:none">
     <h3 class="sshead">Drive Inbox</h3>
     <p class="m">Files saved to <b>SongPoint › SongSelect Inbox</b> on Google Drive are imported automatically within about 10 minutes (into Worship Team, or into the book named by a subfolder, like <i>SongSelect Inbox › Misc</i>). Imported files move to <i>Done</i>; files it couldn't use go to <i>Problems</i>.</p>
     <div id="ssInbox"><div class="vmsg" style="padding:16px">Loading…</div></div>
@@ -8744,7 +8744,8 @@ $('#ssBook').onchange = async () => {
 function openSongSelect(files) {
   closeSheet(); ssBooks(); openPanel('ssPanel'); ssRender();
   loadImportLists().then(ssBooks);
-  $('#ssInboxSec').style.display = isLibAdmin() ? '' : 'none'; if (isLibAdmin()) ssInboxLoad();
+  const SS_INBOX_UI = false;   // the Drive Inbox section is hidden for now (the server side still works)
+  $('#ssInboxSec').style.display = SS_INBOX_UI && isLibAdmin() ? '' : 'none'; if (SS_INBOX_UI && isLibAdmin()) ssInboxLoad();
   if (files && files.length) ssAdd(files);
 }
 const ssB64 = f => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result).split(',')[1] || ''); r.onerror = () => rej(r.error); r.readAsDataURL(f); });
@@ -8781,7 +8782,6 @@ $('#ssGo').onclick = async () => {
   await ssFinish(r.decks, known && !isPrivateBook(book));
   const n = (r.songs || []).filter(x => x.saved && x.saved.length).length;
   toast(n ? `Imported ${n} song${n === 1 ? '' : 's'}` : 'Nothing was imported', 3500);
-  if (isLibAdmin()) ssInboxLoad();
 };
 $('#ssClear').onclick = () => { ssPending = []; ssRender(); $('#ssOut').innerHTML = ''; };
 $('#ssFiles').onchange = e => { ssAdd([...e.target.files]); e.target.value = ''; };
