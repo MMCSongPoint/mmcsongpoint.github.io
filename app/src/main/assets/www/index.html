@@ -240,6 +240,9 @@
   .pages.fit { width: max-content !important; min-width: 100%; }
   .pages.fit img { width: auto; max-width: none; height: calc(var(--fit-h, 80vh) * var(--z, 1)); }
   .vmsg { padding: 60px 20px; text-align: center; color: var(--muted); }
+  .rmcode { margin: 0 auto; max-width: 360px; padding: 0 20px; text-align: center; color: var(--muted); font-size: 14.5px; }
+  .rmcode form { display: flex; gap: 8px; justify-content: center; margin-top: 10px; }
+  .rmcode input { width: 7.5em; text-align: center; font-size: 20px; letter-spacing: .15em; }
   .viewer.chordmode .vbody { background: var(--bg); }
   .viewer.chordmode .zoom, .viewer.chordmode #vDownload { display: none; }
   .viewer.chordmode .pages { width: 100% !important; }
@@ -7734,24 +7737,42 @@ new MutationObserver(() => { if (!$('#mp3Panel').classList.contains('show') && !
 
 // ---- remote control (phone side)
 let rm = null;   // { code, sid, es, st }
-function rmMsg(html) { $('#rmBody').innerHTML = `<div class="vmsg">${html}</div>`; }
-async function openRemote() {
+let rmCode = '';   // a code typed in: someone else's presentation (remembered until it ends)
+// the box for another person's code, shown under the messages
+const rmCodeForm = () => `<div class="rmcode"><p>Controlling someone else's presentation? Enter the code on their screen:</p>
+  <form id="rmCodeForm"><input id="rmCodeIn" inputmode="numeric" pattern="[0-9]*" maxlength="4" placeholder="Code" autocomplete="off" aria-label="Session code"><button class="pbtn" type="submit">Connect</button></form></div>`;
+function rmMsg(html, form) { $('#rmBody').innerHTML = `<div class="vmsg">${html}</div>${form ? rmCodeForm() : ''}`; }
+async function openRemote(code) {
+  code = typeof code === 'string' ? code : rmCode;
   if (perf && perf.role === 'guest') await perfLeave('Stopped following: this device is the remote now');   // a remote doesn't follow along too
-  closeDrawer(); openPanel('remotePanel'); rmMsg('Looking for your presentation…');
+  closeDrawer(); openPanel('remotePanel'); $('#rmHead').textContent = 'Remote Control';
+  rmMsg(code ? `Looking for presentation ${esc(code)}…` : 'Looking for your presentation…');
   try { rm && rm.es && rm.es.close(); } catch {}
   rm = null;
   if (!navigator.onLine) return rmMsg('Connect to the internet to use the remote.');
-  const r = await api('perfMine').catch(() => ({}));
-  const x = r.ok && r.session;
-  if (!x) return rmMsg('Nothing is being presented from your account right now.<br><br>Start <b>Present</b> on the computer, then tap ↻ above.');
-  if (!x.presenter) return rmMsg(`You're leading (code ${esc(x.code)}) on another device, but not presenting slides.<br><br>The remote works with <b>Present</b>.`);
+  let x = null, err = '';
+  if (code) {
+    const r = await api('perfRemoteCode', { code }).catch(() => ({}));
+    x = r.ok && r.session;
+    if (!x) { rmCode = ''; err = r.error || 'Couldn\'t reach the server. Check your internet connection.'; }
+  }
+  if (!x) { const r = await api('perfMine').catch(() => ({})); x = r.ok && r.session; }
+  if (!x) return rmMsg((err ? `<b>${esc(err)}</b><br><br>` : '') + 'Nothing is being presented from your account right now.<br><br>Start <b>Present</b> on the computer, then tap ↻ above.', true);
+  if (!x.presenter) return rmMsg(`${x.host ? esc(x.host) + ' is' : 'You\'re'} leading (code ${esc(x.code)}) on another device, but not presenting slides.<br><br>The remote works with <b>Present</b>.`, true);
+  rmCode = x.host ? x.code : rmCode;
   rm = { code: x.code, sid: x.sid || '', st: null };
   $('#rmHead').textContent = `Remote · ${x.code}`;
   if (!rtdbOn(rm)) return rmMsg('The remote needs the fast connection (Firebase), which isn\'t set up.');
   const me = rm, es = new EventSource(rtdbUrl(rm, '/state')); rm.es = es;
-  es.addEventListener('put', e => { try { const m = JSON.parse(e.data); if (rm !== me) return es.close(); if (m.path === '/') { if (!m.data) { rmMsg('The presentation has ended.'); return es.close(); } me.st = m.data; rmRender(); } } catch {} });
+  es.addEventListener('put', e => { try { const m = JSON.parse(e.data); if (rm !== me) return es.close(); if (m.path === '/') { if (!m.data) { if (rmCode === me.code) rmCode = ''; rmMsg('The presentation has ended.', true); return es.close(); } me.st = m.data; rmRender(); } } catch {} });
   es.onerror = () => { if (es.readyState === 2 && rm === me) setTimeout(() => { if (rm === me) openRemote(); }, 3000); };
 }
+$('#rmBody').addEventListener('submit', e => {
+  if (e.target.id !== 'rmCodeForm') return; e.preventDefault();
+  const c = $('#rmCodeIn').value.replace(/\D/g, '');
+  if (c.length !== 4) return toast('The code is the 4-digit number on the presenting screen');
+  openRemote(c);
+});
 const rmItem = key => !key ? null : key.startsWith('deck:') ? Object.assign(deckItem(key.slice(5).split('#')[0], ''), { split: +key.split('#')[1] || 0 }) : songIndex.get(key);
 const rmDeckKey = st => 'deck:' + st.deckId + (st.deckSplit > 1 ? '#' + st.deckSplit : '');
 // The phone draws only the slides it shows, small, instead of the whole deck at projector size.
@@ -7817,7 +7838,7 @@ async function rmSend(cmd) {
   if (navigator.vibrate) navigator.vibrate(12);
   let ok = false;
   if (rtdbOn(rm)) try { ok = (await fetch(rtdbUrl(rm, '/cmd'), { method: 'PUT', body: JSON.stringify(cmd) })).ok; } catch {}
-  if (!ok) { const r = await api('perfRemote', { code: rm.code, cmd }).catch(() => ({})); ok = !!r.ok; if (r.ended) return rmMsg('The presentation has ended.'); }
+  if (!ok) { const r = await api('perfRemote', { code: rm.code, cmd }).catch(() => ({})); ok = !!r.ok; if (r.ended) { rmCode = ''; return rmMsg('The presentation has ended.', true); } }
   if (!ok) toast('Couldn\'t reach the presentation. Check your connection.', 3000);
 }
 $('#rmBody').addEventListener('click', e => {

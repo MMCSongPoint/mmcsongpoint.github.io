@@ -67,7 +67,7 @@ function setUserChurch_(d) {
 var ROUNDS = 2000;
 // A guest account (shared, e.g. for visiting musicians): views songs and follows presentations; nothing else.
 var GUEST_BLOCKED = ['shareSong', 'sharedAdd', 'sharedDismiss', 'chordIssueAdd', 'chordIssueDelete', 'changePassword', 'buildSlides', 'slidesExists', 'replaceSlides', 'finalizeSlides', 'chordUpload',
-  'listSave', 'listDelete', 'listShare', 'listsImport', 'setArrangement', 'deleteArrangement', 'perfHost', 'perfRemote', 'log', 'slideUpload', 'listPeople', 'favsSync', 'slideOffice'];
+  'listSave', 'listDelete', 'listShare', 'listsImport', 'setArrangement', 'deleteArrangement', 'perfHost', 'perfRemote', 'perfRemoteCode', 'log', 'slideUpload', 'listPeople', 'favsSync', 'slideOffice'];
 // A visitor (joined by QR code, no account) can only follow the performance they joined.
 var VISITOR_OK = ['me', 'perfJoin', 'perfSend', 'perfPoll', 'perfState', 'file', 'slideDeck', 'deckFile', 'slideLive', 'getArrangements', 'slideSections',
   'slidesApproved', 'mp3Approved', 'getKnown', 'getTuneMains', 'getKeyChecks', 'getTextDocs', 'slideImagesIndex', 'slideChordsIndex', 'slideChordsGet'];
@@ -259,7 +259,7 @@ function activityStats_() {
 }
 
 // ------------------------------------------------------------------ request handling
-function doGet() { return json_({ ok: true, app: 'MMC SongPoint server', version: 87 }); }
+function doGet() { return json_({ ok: true, app: 'MMC SongPoint server', version: 88 }); }
 
 function doPost(e) {
   var d;
@@ -330,6 +330,7 @@ function handle_(d) {
   if (a === 'perfEnd') return perfEnd_(d);
   if (a === 'perfMine') return perfMine_(me);
   if (a === 'perfRemote') return perfRemote_(me, d);
+  if (a === 'perfRemoteCode') return perfRemoteCode_(d);
   if (a === 'slideImagesIndex') return slideImagesIndex_();
   if (a === 'slideChordsIndex') return { ok: true, index: slideChordsIndex_() };
   if (a === 'slideChordsGet') return slideChordsGet_(d);
@@ -1241,11 +1242,17 @@ function perfMine_(me) {
   var st = pc_().get('pst:' + code); st = st ? JSON.parse(st) : null;
   return { ok: true, session: { code: code, sid: s.sid || '', presenter: !!(s.presenter || (st && st.presenter)), song: st ? st.song || '' : '', list: st ? st.list || [] : [], at: s.at } };
 }
-// A command from the same person's other device (or an admin) to the host: { t: 'add', song, where: 'next'|'end' }
+// Someone else's session, found by the code on its screen, for controlling it from a phone (anyone signed in who has the code)
+function perfRemoteCode_(d) {
+  var code = String(d.code || '').replace(/\D/g, ''), s = code && perfSession_(code);
+  if (!s) return { ok: false, error: 'No presentation with that code. Check the number on the computer\'s screen.' };
+  var st = pc_().get('pst:' + code); st = st ? JSON.parse(st) : null;
+  return { ok: true, session: { code: code, sid: s.sid || '', host: s.host || '', presenter: !!(s.presenter || (st && st.presenter)), song: st ? st.song || '' : '', list: st ? st.list || [] : [], at: s.at } };
+}
+// A command to the host from a phone: the same person's, or anyone signed in who has the session's code: { t: 'add', song, where: 'next'|'end' }
 function perfRemote_(me, d) {
   var code = String(d.code || ''), s = perfSession_(code);
   if (!s) return { ok: false, ended: true, error: 'That session has ended.' };
-  if (s.user !== me.username && !me.admin) return { ok: false, error: 'Only the person running the session can change its list.' };
   var cmd = d.cmd || {};
   if (cmd.t === 'add' && cmd.song) return perfSend_({ code: code, to: s.hostPeer, msg: { type: 'remote', cmd: { t: 'add', song: String(cmd.song), where: cmd.where === 'end' ? 'end' : 'next', order: Array.isArray(cmd.order) ? cmd.order.slice(0, 40).map(function (o) { return { i: Number(o && o.i) || 0, label: String(o && o.label || '').slice(0, 60) }; }) : null }, by: me.name || me.username } });
   // remote control of a presentation from a phone: next / prev / blank / unblank / goto
