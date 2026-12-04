@@ -71,7 +71,7 @@ var GUEST_BLOCKED = ['chordIssueAdd', 'chordIssueDelete', 'changePassword', 'bui
 // A visitor (joined by QR code, no account) can only follow the performance they joined.
 var VISITOR_OK = ['me', 'perfJoin', 'perfSend', 'perfPoll', 'perfState', 'file', 'slideDeck', 'deckFile', 'slideLive', 'getArrangements', 'slideSections',
   'slidesApproved', 'mp3Approved', 'getKnown', 'getTuneMains', 'getKeyChecks', 'getTextDocs', 'slideImagesIndex', 'slideChordsIndex', 'slideChordsGet'];
-var SUPER_ONLY = ['archiveFiles', 'scoresIndex', 'activityStats', 'logRecords', 'deleteLog', 'mp3Issues', 'mp3Review', 'mp3IssueDelete', 'getIgnored', 'setIgnored', 'setTextDoc'];
+var SUPER_ONLY = ['restoreFiles', 'archiveFiles', 'scoresIndex', 'activityStats', 'logRecords', 'deleteLog', 'mp3Issues', 'mp3Review', 'mp3IssueDelete', 'getIgnored', 'setIgnored', 'setTextDoc'];
 var LIBRARY_ADMIN = ['setIgnored', 'setTextDoc', 'setSlidesApproved', 'setSlideSections', 'slideImagesRun', 'slideChordsSave', 'chordSave', 'slideImagesIndexBuild',
   'slideImagesShare', 'slideImagesStatus', 'verseCountsBuild', 'slideImagesDedupe', 'mp3Review', 'mp3IssueDelete', 'setTuneMain'];
 var CHORDS_FOLDER = '1ep5r5BFyVg9Wu9tZvkEKQwcZc4Lm2tGQ';   // Chord Pro (one subfolder per book): uploaded chord sheets go here
@@ -259,7 +259,7 @@ function activityStats_() {
 }
 
 // ------------------------------------------------------------------ request handling
-function doGet() { return json_({ ok: true, app: 'MMC SongPoint server', version: 72 }); }
+function doGet() { return json_({ ok: true, app: 'MMC SongPoint server', version: 73 }); }
 
 function doPost(e) {
   var d;
@@ -383,6 +383,7 @@ function handle_(d) {
   if (a === 'activityStats') return activityStats_();
   if (a === 'scoresIndex') return scoresIndex_(d);
   if (a === 'archiveFiles') return archiveFiles_(me, d);
+  if (a === 'restoreFiles') return restoreFiles_(d);
   if (a === 'deleteLog') return deleteLog_(me, d);
   return { ok: false, error: 'Unknown action' };
 }
@@ -1577,6 +1578,23 @@ function archiveFiles_(me, d) {
     if (lf.hasNext()) { var l = lf.next(); l.setContent(l.getBlob().getDataAsString() + csv); } else arch.createFile('_moved.csv', 'Name,From,From folder id\n' + csv, MimeType.CSV);
   }
   return { ok: true, moved: moved, extra: log.length - moved, failed: failed, folder: arch.getUrl() };
+}
+
+// ...and back: every file and folder in the archive whose name starts with one of d.names (song titles; case, spaces
+// and punctuation ignored) goes back to the folder it came from (from "_moved.csv").
+function restoreFiles_(d) {
+  var it = home_().getFoldersByName(String(d.archive || 'Archive')); if (!it.hasNext()) return { ok: false, error: 'No archive folder.' };
+  var arch = it.next(), lf = arch.getFilesByName('_moved.csv'); if (!lf.hasNext()) return { ok: false, error: 'No _moved.csv in the archive.' };
+  var key = function (s) { return String(s).toLowerCase().replace(/^misc_/, '').replace(/[^a-z0-9]+/g, ''); };
+  var want = (d.names || []).map(key).filter(String), from = {};
+  Utilities.parseCsv(lf.next().getBlob().getDataAsString()).slice(1).forEach(function (r) { if (r[0] && r[2]) from[r[0].replace(/\/$/, '')] = r[2]; });
+  var hit = function (name) { var k = key(name.replace(/\.[a-z0-9]+$/i, '')); return want.some(function (w) { return k.indexOf(w) === 0; }); };
+  var moved = [], failed = [];
+  (function walk(f) {
+    var fs = f.getFiles(); while (fs.hasNext()) { var x = fs.next(), n = x.getName(); if (n !== '_moved.csv' && hit(n) && from[n]) try { x.moveTo(DriveApp.getFolderById(from[n])); moved.push(n); } catch (e) { failed.push(n + ': ' + e.message); } }
+    var ds = f.getFolders(); while (ds.hasNext()) { var y = ds.next(), m = y.getName(); if (from[m] && hit(m)) { try { y.moveTo(DriveApp.getFolderById(from[m])); moved.push(m + '/'); } catch (e) { failed.push(m + ': ' + e.message); } } else walk(y); }
+  })(arch);
+  return { ok: true, moved: moved, failed: failed };
 }
 
 // Library check: which hymns have a score (SongPoint › Hymnal Scores › <book> › "NNN Title.mxl"), and the copyright list
