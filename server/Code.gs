@@ -259,7 +259,7 @@ function activityStats_() {
 }
 
 // ------------------------------------------------------------------ request handling
-function doGet() { return json_({ ok: true, app: 'MMC SongPoint server', version: 84 }); }
+function doGet() { return json_({ ok: true, app: 'MMC SongPoint server', version: 85 }); }
 
 function doPost(e) {
   var d;
@@ -2436,7 +2436,7 @@ function slideQueue_() {
   // MIDI fixes waiting too: flags from MIDI Review with no fix notes yet
   var midi = mp3Issues_().filter(function (x) { return !x.fixNote; }).map(function (x) { return { id: x.id, song: x.song, book: x.book, part: x.part, time: x.time, note: x.note, by: x.by, when: x.when }; });
   return { ok: true, queue: rows.map(function (r) { delete r.row; return r; }).reverse().slice(0, 200), midi: midi, push: !!props.getProperty('NTFY_TOPIC'), topic: props.getProperty('NTFY_TOPIC') || '',
-    fcm: !!props.getProperty('FCM_PROJECT'), devices: pushDevices_().map(function (x) { return { device: x.device, when: x.when }; }) };
+    fcm: !!(props.getProperty('FCM_PROJECT') || FCM_DEFAULT), devices: pushDevices_().map(function (x) { return { device: x.device, when: x.when }; }) };
 }
 function slideQueueSet_(d) {
   var x = slideQueueRows_().filter(function (r) { return r.id === String(d.id); })[0]; if (!x) return { ok: false, error: 'Not found.' };
@@ -2457,6 +2457,7 @@ function slideQueueNotify_(d) {
 // The Super Admin's phones register their Firebase token ("Push Devices" tab). Notices are sent through Firebase Cloud
 // Messaging as the worship team account (its own sign-in, with the firebase.messaging permission in appsscript.json):
 // no key is stored here. FCM_PROJECT (script property) is the Firebase project's ID; without it nothing is sent.
+var FCM_DEFAULT = 'songpoint';   // the Firebase project (Jadon's; the worship team account is an owner of it)
 var PUSHDEV = 'Push Devices', PDHEAD = ['Username', 'Token', 'Device', 'When'], fcmLast_ = '';
 function pushDevices_() {
   var sh = tab_(PUSHDEV, PDHEAD), n = sh.getLastRow() - 1;
@@ -2474,7 +2475,7 @@ function pushRegister_(me, d) {
   return { ok: true };
 }
 function fcmSend_(title, body) {
-  var project = PropertiesService.getScriptProperties().getProperty('FCM_PROJECT'); if (!project) { fcmLast_ = 'not set up'; return 0; }
+  var project = PropertiesService.getScriptProperties().getProperty('FCM_PROJECT') || FCM_DEFAULT; if (!project) { fcmLast_ = 'not set up'; return 0; }
   var supers = users_().filter(function (u) { return u.super; }).map(function (u) { return u.username; });
   var devs = pushDevices_().filter(function (x) { return supers.indexOf(x.username) >= 0; }); if (!devs.length) { fcmLast_ = 'no phones registered'; return 0; }
   var token = ScriptApp.getOAuthToken(), sent = 0, gone = [];
