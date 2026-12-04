@@ -6686,7 +6686,7 @@ async function api(action, data = {}) {
   if (Array.isArray(body.notify)) for (const n of body.notify) {
     if (!/^songpoint-[a-z0-9]+$/.test(n.topic || '')) continue;
     fetch('https://ntfy.sh/' + n.topic, { method: 'POST', body: String(n.text || ''),
-      headers: { Title: String(n.title || 'SongPoint').replace(/[^\x20-\x7e]/g, ''), Tags: 'musical_note', Priority: 'high', Click: 'https://mmcsongpoint.github.io/' } })
+      headers: { Title: String(n.title || 'SongPoint').replace(/[^\x20-\x7e]/g, ''), Tags: 'musical_note', Click: 'https://mmcsongpoint.github.io/' } })
       .then(r => { if (action === 'slideQueueNotify') toast(r.ok ? 'Sent: it should show on your phone in a few seconds' : 'Couldn\'t send it', 4000); }).catch(() => {});
     body.relayed = true;
   }

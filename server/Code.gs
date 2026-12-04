@@ -259,7 +259,7 @@ function activityStats_() {
 }
 
 // ------------------------------------------------------------------ request handling
-function doGet() { return json_({ ok: true, app: 'MMC SongPoint server', version: 82 }); }
+function doGet() { return json_({ ok: true, app: 'MMC SongPoint server', version: 83 }); }
 
 function doPost(e) {
   var d;
@@ -2414,7 +2414,7 @@ function slidePush_(title, text) {
   var topic = PropertiesService.getScriptProperties().getProperty('NTFY_TOPIC'); if (!topic) return false;
   try {
     var r = UrlFetchApp.fetch('https://ntfy.sh/' + topic, { method: 'post', payload: text, muteHttpExceptions: true,
-      headers: { Title: title.replace(/[^\x20-\x7e]/g, ''), Tags: 'musical_note', Priority: 'high', Click: 'https://mmcsongpoint.github.io/' } });   // high: the phone vibrates and pops it up
+      headers: { Title: title.replace(/[^\x20-\x7e]/g, ''), Tags: 'musical_note', Click: 'https://mmcsongpoint.github.io/' } });   // ntfy's default priority (add Priority: 'high' to pop up)
     slidePushLast_ = r.getResponseCode() + ' ' + String(r.getContentText()).slice(0, 200);
     if (r.getResponseCode() >= 300) slideNotify_.push({ topic: topic, title: title, text: text });
     return r.getResponseCode() < 300;
