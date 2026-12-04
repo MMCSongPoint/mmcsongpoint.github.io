@@ -259,7 +259,7 @@ function activityStats_() {
 }
 
 // ------------------------------------------------------------------ request handling
-function doGet() { return json_({ ok: true, app: 'MMC SongPoint server', version: 86 }); }
+function doGet() { return json_({ ok: true, app: 'MMC SongPoint server', version: 87 }); }
 
 function doPost(e) {
   var d;
@@ -2466,7 +2466,7 @@ function pushDevices_() {
 }
 function pushRegister_(me, d) {
   if (!me.super) return { ok: true, skipped: true };   // only the Super Admin gets these notices for now
-  var token = String(d.token || '').slice(0, 400); if (!/^[\w:\-.]{40,}$/.test(token)) return { ok: false, error: 'Bad token.' };
+  var token = String(d.pushToken || '').slice(0, 400);   // (d.token is the sign-in) if (!/^[\w:\-.]{40,}$/.test(token)) return { ok: false, error: 'Bad token.' };
   var lock = LockService.getScriptLock(); lock.waitLock(20000);
   try {
     var sh = tab_(PUSHDEV, PDHEAD), have = pushDevices_().filter(function (x) { return x.token === token; })[0];
