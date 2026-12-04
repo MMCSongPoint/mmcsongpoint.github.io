@@ -259,13 +259,17 @@ function activityStats_() {
 }
 
 // ------------------------------------------------------------------ request handling
-function doGet() { return json_({ ok: true, app: 'MMC SongPoint server', version: 81 }); }
+function doGet() { return json_({ ok: true, app: 'MMC SongPoint server', version: 82 }); }
 
 function doPost(e) {
   var d;
   try { d = JSON.parse(e.postData.contents); } catch (err) { return json_({ ok: false, error: 'Bad request' }); }
   try {
-    return json_(handle_(d));
+    slideNotify_ = [];
+    var out = handle_(d);
+    // pushes ntfy turned away (it limits by address, and Google's servers are shared): the app that asked sends them
+    if (slideNotify_.length && out && typeof out === 'object') out.notify = slideNotify_;
+    return json_(out);
   } catch (err) {
     return json_({ ok: false, error: String(err && err.message || err) });
   }
@@ -2405,15 +2409,16 @@ function slideQueueAdd_(me, x) {
   else sh.appendRow([Utilities.getUuid(), new Date(), me.name || me.username, x.title, x.book, x.ccli ? "'" + x.ccli : '', x.key, x.chords, x.sheets.join(','), 'waiting', '', x.replace ? 'replaces the slides it had' : '']);
   if (!same) slidePush_('Slides needed: ' + x.title, x.title + (x.book ? ' (' + (x.book.indexOf(PRIVATE_PREFIX) === 0 ? 'My Songs of ' + x.book.slice(PRIVATE_PREFIX.length) : x.book) + ')' : '') + ' was imported by ' + (me.name || me.username) + ' and is waiting for its slides.');
 }
-var slidePushLast_ = '';
+var slidePushLast_ = '', slideNotify_ = [];
 function slidePush_(title, text) {
   var topic = PropertiesService.getScriptProperties().getProperty('NTFY_TOPIC'); if (!topic) return false;
   try {
     var r = UrlFetchApp.fetch('https://ntfy.sh/' + topic, { method: 'post', payload: text, muteHttpExceptions: true,
       headers: { Title: title.replace(/[^\x20-\x7e]/g, ''), Tags: 'musical_note', Priority: 'high', Click: 'https://mmcsongpoint.github.io/' } });   // high: the phone vibrates and pops it up
     slidePushLast_ = r.getResponseCode() + ' ' + String(r.getContentText()).slice(0, 200);
+    if (r.getResponseCode() >= 300) slideNotify_.push({ topic: topic, title: title, text: text });
     return r.getResponseCode() < 300;
-  } catch (e) { slidePushLast_ = String(e && e.message || e).slice(0, 200); return false; }
+  } catch (e) { slidePushLast_ = String(e && e.message || e).slice(0, 200); slideNotify_.push({ topic: topic, title: title, text: text }); return false; }
 }
 /** The queue, for the Super Admin. A waiting song whose slides now exist (its PowerPoint is in its book) is marked done. */
 function slideQueue_() {
