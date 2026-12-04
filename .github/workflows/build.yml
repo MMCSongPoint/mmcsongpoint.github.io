@@ -18,7 +18,7 @@ jobs:
           fetch-depth: 0   # the whole history: the version number and build log come from it
 
       - name: Version and build log
-        # 1.<server version>.<commits since the server version changed>; the app shows the log in Settings › About
+        # <big release>.<server release>.<commits since the server version changed>; the app shows the log in Settings › About
         run: |
           v=$(python3 .github/scripts/version.py app/src/main/assets/www/buildlog.js)
           echo "APP_VERSION=$v" >> "$GITHUB_ENV"; echo "Version $v"
