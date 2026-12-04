@@ -717,6 +717,7 @@
   .ssopts { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; margin: 12px 0 6px; font-size: 14px; } .ssopts label { display: inline-flex; gap: 6px; align-items: center; } .ssopts select { font: inherit; padding: 6px 8px; border-radius: 8px; border: 1px solid var(--line); background: var(--panel); color: var(--text); }
   .ssres { border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; margin: 8px 0; background: var(--panel); font-size: 14px; } .ssres b { font-size: 15px; } .ssres .warn { color: #c0392b; } .ssres small { color: var(--muted); }
   .sshead { margin: 22px 0 4px; font-size: 16px; }
+  .lockver { margin-top: 14px; font-size: 12px; color: var(--muted); text-align: center; opacity: .8; }
   #menuBtn.sqdot { position: relative; } #menuBtn.sqdot::after { content: ''; position: absolute; top: 6px; right: 6px; width: 9px; height: 9px; border-radius: 50%; background: #e5484d; }
   .shslist label { display: flex; gap: 10px; align-items: center; padding: 9px 4px; border-bottom: 1px solid var(--line); font-size: 15px; cursor: pointer; } .shslist input { width: 18px; height: 18px; accent-color: var(--accent); }
   .ulistl { display: inline-flex; gap: 6px; align-items: center; margin-left: 6px; }
@@ -964,6 +965,7 @@
     <button type="button" class="link" id="lockAlt"></button>
     <div class="err" id="lockErr"></div>
     <div class="lockaccts" id="lockAccts"></div>
+    <div class="lockver" id="lockVer"></div>
   </form>
 </div>
 
@@ -9049,6 +9051,13 @@ $('#sqNotify').addEventListener('click', async e => {
 // The SongPoint Android app: Firebase pushes for the Super Admin (the phone's token goes to the server), and opening on
 // the Waiting for Claude screen from one of them.
 const mark = s => { try { window.Native && window.Native.mark && window.Native.mark(s); } catch {} };
+// which SongPoint this is, on the sign-in screen: the Android app's version, or the web app's
+setTimeout(() => {
+  try {
+    const v = appVersion(), w = /^\d/.test(WEB_VERSION) ? WEB_VERSION.split('|')[0] : '';
+    $('#lockVer').textContent = v ? `Android app ${v.name}` : `Web app${w ? ' ' + w : ''}${matchMedia('(display-mode: standalone)').matches ? ' (installed)' : ''}`;
+  } catch {}
+}, 0);
 // the reason the app closed last time, if it crashed or Android stopped it: shown (whether signed in or not) so it can be reported
 setTimeout(() => {
   try {
