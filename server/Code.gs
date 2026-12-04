@@ -259,7 +259,7 @@ function activityStats_() {
 }
 
 // ------------------------------------------------------------------ request handling
-function doGet() { return json_({ ok: true, app: 'MMC SongPoint server', version: 76 }); }
+function doGet() { return json_({ ok: true, app: 'MMC SongPoint server', version: 77 }); }
 
 function doPost(e) {
   var d;
@@ -1941,7 +1941,7 @@ function ssBuildDeck_(title, sections, foot, book, music) {
       var take = [music[i]], used = r * music[i].h / music[i].w;
       while (take.length < 3 && i + take.length < music.length) {
         var m = music[i + take.length], h = r * m.h / m.w;
-        if (used + gap + h > room) break;
+        if (used + gap + h > room / 0.85) break;   // (shrunk a little if need be: never below 85%)
         take.push(m); used += gap + h;
       }
       slides.push({ name: '', imgs: take }); i += take.length;
