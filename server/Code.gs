@@ -259,7 +259,7 @@ function activityStats_() {
 }
 
 // ------------------------------------------------------------------ request handling
-function doGet() { return json_({ ok: true, app: 'MMC SongPoint server', version: 71 }); }
+function doGet() { return json_({ ok: true, app: 'MMC SongPoint server', version: 72 }); }
 
 function doPost(e) {
   var d;
@@ -1562,6 +1562,15 @@ function archiveFiles_(me, d) {
       }
     } catch (e) { failed.push(String(id) + ': ' + e.message); }
   });
+  // by name too (d.names, lower case): the PowerPoints in "Song Slides/<book>" and the "Slide Chords" files ("<book>_<name>.json")
+  if (d.names && d.names.length && book) {
+    var want = {}; d.names.forEach(function (n) { want[String(n).toLowerCase()] = 1; });
+    var ss = bookFolder('Song Slides');
+    if (ss) { var fs = ss.getFiles(); while (fs.hasNext()) { var z = fs.next(), zb = z.getName().replace(/\.pptx?$/i, '').toLowerCase(); if (want[zb] && /\.pptx?$/i.test(z.getName())) { z.moveTo(sub('Song Slides')); moved++; log.push([z.getName(), 'Song Slides/' + book, ss.getId()]); } } }
+    var sc = home.getFoldersByName('Slide Chords');
+    if (sc.hasNext()) { var scf = sc.next(), cf = scf.getFiles(), pre = book.toLowerCase() + '_';
+      while (cf.hasNext()) { var w = cf.next(), wn = w.getName().toLowerCase(); if (wn.indexOf(pre) === 0 && want[wn.slice(pre.length).replace(/\.json$/, '')]) { var ta = arch.getFoldersByName('Slide Chords'); w.moveTo(ta.hasNext() ? ta.next() : arch.createFolder('Slide Chords')); moved++; log.push([w.getName(), 'Slide Chords', scf.getId()]); } } }
+  }
   if (log.length) {
     var csv = log.map(function (r) { return r.map(function (c) { return '"' + String(c).replace(/"/g, '""') + '"'; }).join(','); }).join('\n') + '\n';
     var lf = arch.getFilesByName('_moved.csv');
