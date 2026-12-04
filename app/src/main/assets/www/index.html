@@ -1655,8 +1655,10 @@ let sharedSongs = store.get('sharedSongs', []), sharedKeys = new Set(sharedSongs
 function setChurch(c, rebuild = true) {
   const was = JSON.stringify(church); church = c || null; store.set('church', church);
   try {   // each account signed in on this device remembers its church's colour (for the Switch buttons)
-    const a = church && auth.user && typeof accounts !== 'undefined' && accounts.find(x => x.user.username === auth.user.username);
-    if (a && a.accent !== church.accent) { a.accent = church.accent; store.set('accounts', accounts); }
+    // (only when it really is this person's church: at start-up the saved church can still be the last person's)
+    const acc = church && (church.accent || '#72173b');   // (no colour set = SongPoint's own)
+    const a = church && auth.user && church.id === (auth.user.church || HOME_CHURCH) && typeof accounts !== 'undefined' && accounts.find(x => x.user.username === auth.user.username);
+    if (a && (a.accent !== acc || a.accentFor !== church.id)) { a.accent = acc; a.accentFor = church.id; store.set('accounts', accounts); }
   } catch {}
   churchTheme(signedOut() ? NEUTRAL : church && church.accent);
   $('#appName').textContent = churchAppName(); document.title = churchAppName();
@@ -6800,7 +6802,7 @@ const saveAuth = () => {
   store.set('auth', auth);
   if (auth.token && auth.user && !auth.user.visitor) {
     const was = accounts.find(a => a.user.username === auth.user.username);   // (keeps its church colour)
-    accounts = [{ token: auth.token, user: auth.user, ...(was && was.accent ? { accent: was.accent } : {}) }, ...accounts.filter(a => a.user.username !== auth.user.username)];
+    accounts = [{ token: auth.token, user: auth.user, ...(was && was.accent ? { accent: was.accent, accentFor: was.accentFor } : {}) }, ...accounts.filter(a => a.user.username !== auth.user.username)];
     store.set('accounts', accounts);
   }
 };
@@ -6816,12 +6818,19 @@ function addAccount() {
   closeSheet(); closeDrawer();
   $('#lockUser').value = ''; showLock('signin', 'Sign in with another account. Switch between accounts by tapping your name.');
 }
+// an account's church colour: its own (learned when it was last used), or any other account's in the same church
+function acctColor(a) {
+  const id = a.user.church || HOME_CHURCH;
+  if (church && church.id === id) return church.accent || '#72173b';
+  const k = accounts.find(x => (x.user.church || HOME_CHURCH) === id && x.accentFor === id && x.accent);
+  return k ? k.accent : id === HOME_CHURCH ? '#72173b' : '';   // (Martindale uses SongPoint's own colour)
+}
 // tap your name (top of the song list): switch, add someone, or sign out
 async function accountMenu() {
   if (!auth.user || isVisitor()) return;
   const others = otherAccounts();
   const c = await choose(auth.user.name, `Signed in as ${auth.user.username}${others.length ? '. Also signed in on this device: ' + others.map(a => a.user.name).join(', ') + '.' : ''}`,
-    [...others.map(a => ({ label: `Switch to ${a.user.name}`, value: 'u:' + a.user.username, primary: true, color: a.accent || '' })),
+    [...others.map(a => ({ label: `Switch to ${a.user.name}`, value: 'u:' + a.user.username, primary: true, color: acctColor(a) })),
      { label: 'Add Another Account', value: 'add', primary: !others.length }, { label: `Sign Out ${auth.user.name}`, value: 'out' }]);
   if (c.startsWith('u:')) return switchUser(c.slice(2));
   if (c === 'add') return addAccount();
