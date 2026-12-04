@@ -9049,7 +9049,10 @@ $('#sqNotify').addEventListener('click', async e => {
 // The SongPoint Android app: Firebase pushes for the Super Admin (the phone's token goes to the server), and opening on
 // the Waiting for Claude screen from one of them.
 async function pushSetup() {
+  // the reason the app crashed last time, if it did: shown so it can be reported
+  try { const c = window.Native && window.Native.lastCrash && window.Native.lastCrash(); if (c) { console.warn(c); setTimeout(() => alert('SongPoint closed unexpectedly last time. Please send a screenshot of this to Jadon:\n\n' + c.slice(0, 900)), 1500); try { api('logCrash', { text: c.slice(0, 3000), device: deviceName() }); } catch {} return; } } catch {}
   if (!(window.Native && window.Native.pushToken) || !isSuper() || !navigator.onLine) return;
+  if (store.get('pushOff', false)) return;
   try { window.Native.pushPermission(); } catch {}
   let tok = '';
   for (let i = 0; i < 6 && !tok; i++) { tok = window.Native.pushToken() || ''; if (!tok) await new Promise(r => setTimeout(r, 2000)); }

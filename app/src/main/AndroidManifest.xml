@@ -40,6 +40,9 @@
             android:exported="false"
             android:grantUriPermissions="true" />
 
+        <!-- Firebase only starts when the Super Admin's app asks for a push token -->
+        <meta-data android:name="firebase_messaging_auto_init_enabled" android:value="false" />
+        <meta-data android:name="firebase_analytics_collection_enabled" android:value="false" />
         <!-- Firebase pushes: "Waiting for Claude" notices for the Super Admin -->
         <service
             android:name=".PushService"

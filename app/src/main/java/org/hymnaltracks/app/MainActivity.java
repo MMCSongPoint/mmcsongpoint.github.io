@@ -52,6 +52,15 @@ public class MainActivity extends Activity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         current = this;
+        // a crash's reason is kept so the page can show it next time (the app has no other way to report one)
+        final Thread.UncaughtExceptionHandler was = Thread.getDefaultUncaughtExceptionHandler();
+        Thread.setDefaultUncaughtExceptionHandler((t, e) -> {
+            try {
+                java.io.StringWriter sw = new java.io.StringWriter(); e.printStackTrace(new java.io.PrintWriter(sw));
+                getSharedPreferences("crash", MODE_PRIVATE).edit().putString("last", t.getName() + ": " + sw.toString().substring(0, Math.min(3000, sw.toString().length()))).commit();
+            } catch (Throwable ignored) { }
+            if (was != null) was.uncaughtException(t, e);
+        });
         if (getIntent() != null && getIntent().getStringExtra("open") != null) pendingOpen = getIntent().getStringExtra("open");
         boolean night = (getResources().getConfiguration().uiMode
                 & android.content.res.Configuration.UI_MODE_NIGHT_MASK) == android.content.res.Configuration.UI_MODE_NIGHT_YES;
@@ -304,8 +313,10 @@ public class MainActivity extends Activity {
             String t = getSharedPreferences(PushService.PREFS, MODE_PRIVATE).getString("token", "");
             if (t.isEmpty()) {
                 try {
-                    com.google.firebase.messaging.FirebaseMessaging.getInstance().getToken().addOnSuccessListener(tok ->
-                            getSharedPreferences(PushService.PREFS, MODE_PRIVATE).edit().putString("token", tok).apply());
+                    com.google.firebase.messaging.FirebaseMessaging.getInstance().getToken().addOnCompleteListener(task -> {
+                        try { if (task.isSuccessful() && task.getResult() != null) getSharedPreferences(PushService.PREFS, MODE_PRIVATE).edit().putString("token", task.getResult()).apply(); }
+                        catch (Throwable ignored) { }
+                    });
                 } catch (Throwable ignored) { }   // no Firebase in this build
             }
             return t;
@@ -314,9 +325,19 @@ public class MainActivity extends Activity {
         /** Asks to show notifications (Android 13+) and makes the "Waiting for Claude" channel. */
         @JavascriptInterface
         public void pushPermission() {
-            PushService.channel(MainActivity.this);
-            if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED)
-                runOnUiThread(() -> requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, 1));
+            try { PushService.channel(MainActivity.this); } catch (Throwable ignored) { }
+            try {
+                if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED)
+                    runOnUiThread(() -> { try { requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, 1); } catch (Throwable ignored) { } });
+            } catch (Throwable ignored) { }
+        }
+
+        /** The last crash's reason (once), or "". */
+        @JavascriptInterface
+        public String lastCrash() {
+            android.content.SharedPreferences p = getSharedPreferences("crash", MODE_PRIVATE);
+            String c = p.getString("last", ""); if (!c.isEmpty()) p.edit().remove("last").apply();
+            return c;
         }
 
         @JavascriptInterface

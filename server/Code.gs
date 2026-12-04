@@ -259,7 +259,7 @@ function activityStats_() {
 }
 
 // ------------------------------------------------------------------ request handling
-function doGet() { return json_({ ok: true, app: 'MMC SongPoint server', version: 85 }); }
+function doGet() { return json_({ ok: true, app: 'MMC SongPoint server', version: 86 }); }
 
 function doPost(e) {
   var d;
@@ -359,6 +359,7 @@ function handle_(d) {
   if (a === 'sharedDismiss') return sharedDismiss_(me, d);
   if (a === 'mySongDelete') return mySongDelete_(me, d);
   if (a === 'pushRegister') return pushRegister_(me, d);
+  if (a === 'logCrash') { tab_('App Crashes', ['When', 'User', 'Device', 'Crash']).appendRow([new Date(), me.username, String(d.device || '').slice(0, 80), String(d.text || '').slice(0, 3000)]); return { ok: true }; }
   if (!me.admin && !me.super) return { ok: false, error: 'Only admins can do that.' };
   // usage records, the library check and MIDI review: the Super Admin only
   if (SUPER_ONLY.indexOf(a) >= 0 && !me.super) return { ok: false, error: 'Only the Super Admin can do that.' };
