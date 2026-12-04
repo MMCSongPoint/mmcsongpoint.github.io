@@ -1619,10 +1619,10 @@ const NEUTRAL = '#555555', signedOut = () => !church && !curUser();
 const churchAppName = () => signedOut() ? 'SongPoint' : (church && church.appName) || CFG.appName;
 const churchBooks = () => (church && Array.isArray(church.books) ? church.books : null);   // null = every book; [] = none
 const bookOk = col => !churchBooks() || churchBooks().includes(col);   // a book this church uses
-// private import lists: "Private · username", shown only to that person ("My Private List"), and songs shared with you
+// private import lists: "Private · username", shown only to that person ("My Songs"), and songs shared with you
 const PRIVATE_PREFIX = 'Private · ', isPrivateBook = c => String(c || '').startsWith(PRIVATE_PREFIX);
 const myPrivate = () => PRIVATE_PREFIX + curUser();
-const bookLabel = c => { if (c === myPrivate()) return 'My Private List'; if (!isPrivateBook(c)) return c; const x = sharedSongs.find(y => y.book === c); return 'Shared by ' + (x ? x.fromName : c.slice(PRIVATE_PREFIX.length)); };
+const bookLabel = c => { if (c === myPrivate()) return 'My Songs'; if (!isPrivateBook(c)) return c; const x = sharedSongs.find(y => y.book === c); return 'Shared by ' + (x ? x.fromName : c.slice(PRIVATE_PREFIX.length)); };
 let sharedSongs = store.get('sharedSongs', []), sharedKeys = new Set(sharedSongs.map(x => x.song));
 function setChurch(c, rebuild = true) {
   const was = JSON.stringify(church); church = c || null; store.set('church', church);
@@ -2773,7 +2773,7 @@ function songRow(s, i, words = [], fuzzy = false, inPanel = false, tuneOf = null
     <div class="info"${audioLess && hasMusic(s) ? ' data-act="sheet"' : ''}>
       <div class="title">${s.number ? `<span class="num">${highlight(s.number, words)}</span>` : ''}${highlight(s.title, words)}${fuzzy ? '<span class="badge">close match</span>' : ''}${tuneOf ? `<span class="badge" title="Same melody as ${esc(tuneOf.title)}">same tune</span>` : ''}</div>
       ${lyric && s.firstLine ? `<div class="sub fline">“${highlight(s.firstLine, words)}…”</div>` : ''}
-      <div class="sub">${picking ? highlight(s.collection, words) + fileChips(s) + tuneLine(s) : `${highlight(s.collection, words)}${s.subfolder ? ' / ' + esc(s.subfolder) : ''}${fileChips(s)}${tuneLine(s)}${usageMap[s.key] ? ` · <span class="used">used ${shortDate(usageMap[s.key].last)}</span>` : ''}${mine.duration ? ' · ' + fmt(mine.duration) : ''}`}</div>
+      <div class="sub">${picking ? highlight(bookLabel(s.collection), words) + fileChips(s) + tuneLine(s) : `${highlight(bookLabel(s.collection), words)}${s.subfolder ? ' / ' + esc(s.subfolder) : ''}${fileChips(s)}${tuneLine(s)}${usageMap[s.key] ? ` · <span class="used">used ${shortDate(usageMap[s.key].last)}</span>` : ''}${mine.duration ? ' · ' + fmt(mine.duration) : ''}`}</div>
     </div>
     <div class="acts">${keyButton(s)}${picking ? `<button class="dl pick${picking.songs.some(x => x.key === s.key) ? ' on' : ''}" data-act="pick" aria-label="Add to song list">${picking.songs.some(x => x.key === s.key) ? '✓' : '+'}</button>` : ''}${hasMusic(s) ? `<button class="dl sm" data-act="sheet" aria-label="Sheet Music">${ICON_MUSIC}</button>` : ''}<button class="dl more${isFav(s) ? ' fav' : ''}${busy ? ' busy' : ''}" data-act="more" aria-label="More options"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="19" r="2"/></svg></button></div>
     ${showParts ? `<div class="parts">${s.parts.map(p =>
@@ -5732,7 +5732,7 @@ function openViewer(s, keepOpen = false, list = null, mode = null) {
   viewing = s;
   $('#vTitle').textContent = (s.number ? s.number + '. ' : '') + s.title;
   const pos = viewerList ? viewerList.indexOf(s) : -1;
-  $('#vSub').textContent = (pos >= 0 ? `${pos + 1} of ${viewerList.length} · ` : '') + s.collection + (s.musicKey ? ` · Key of ${s.musicKey}` : '') + (s.keyChange ? ` · ${s.keyChange}` : '');
+  $('#vSub').textContent = (pos >= 0 ? `${pos + 1} of ${viewerList.length} · ` : '') + bookLabel(s.collection) + (s.musicKey ? ` · Key of ${s.musicKey}` : '') + (s.keyChange ? ` · ${s.keyChange}` : '');
   $('#vPlay').innerHTML = s.parts.length ? (now && s.parts.includes(now.part) && !audio.paused ? BIG_PAUSE : BIG_PLAY).replace(/26/g, '22') : '';
   $('#vPlay').style.visibility = s.parts.length ? '' : 'hidden';
   renderViewerKey();
@@ -6943,13 +6943,13 @@ $('#nuCreate').onclick = async () => {
 function userListOpts(u) {
   const lists = ((importInfo && importInfo.lists) || []).filter(x => x.church === u.church).map(x => x.name), priv = PRIVATE_PREFIX + u.username;
   const cur = u.list || lists[0] || priv;
-  return [...lists.map(n => [n, n]), [priv, 'Their Private List']].map(([v, l]) => `<option value="${esc(v)}"${v === cur ? ' selected' : ''}>${esc(l)}</option>`).join('');
+  return [...lists.map(n => [n, n]), [priv, 'Their Own Songs (Private)']].map(([v, l]) => `<option value="${esc(v)}"${v === cur ? ' selected' : ''}>${esc(l)}</option>`).join('');
 }
 $('#usersList').addEventListener('change', async e => {
   const ls = e.target.closest('select.ulist');
   if (ls) {
     const username = ls.closest('[data-u]').dataset.u;
-    try { const r = await api('setUserList', { username, list: ls.value }); toast(r.ok ? `${r.user.name}'s list: ${bookLabel(r.linked).replace('My Private List', 'their private list')}` : r.error || 'Couldn\'t change that'); if (!r.ok) loadUsers(); else if (username === curUser()) loadImportLists(); }
+    try { const r = await api('setUserList', { username, list: ls.value }); toast(r.ok ? `${r.user.name}'s list: ${bookLabel(r.linked).replace('My Songs', 'their own private songs')}` : r.error || 'Couldn\'t change that'); if (!r.ok) loadUsers(); else if (username === curUser()) loadImportLists(); }
     catch { toast('Connect to the internet to change that'); loadUsers(); }
     return;
   }
@@ -8217,6 +8217,7 @@ function openRowMenu(s, btn) {
     + (isLibAdmin() ? `<button data-m="chords"><span class="ic">♪</span>${s.chords.length ? 'Replace Chord Sheet (Upload a File)' : 'Upload a Chord Sheet'}</button>` : '')
     + (isAdmin() ? `<button data-m="savedkey"><span class="ic">♯</span>Change Saved Key${s.musicKey ? ` (${esc(s.musicKey.replace('b', '♭').replace('#', '♯'))})` : ''}</button>` : '')
     + (isAdmin() ? `<button data-m="known"><span class="ic known">▍</span>${isKnown(s) ? 'Not a Song We Know' : 'Mark as a Song We Know'}</button>` : '')
+    + (s.collection === myPrivate() && auth.token && !isVisitor() ? `<button data-m="mydel"><span class="ic">🗑</span>Delete from My Songs</button>` : '')
     + (auth.token && !isGuest() && !isVisitor() && (s.chords.length || s.sheets.length || s.slides.length) ? `<button data-m="share"><span class="ic">⇪</span>Share with Someone…</button>` : '')
     + (tuneMates(s) ? `<button data-m="tune"><span class="ic">♫</span>Same Tune As… (${tuneMates(s).length - 1})</button>` : '')
     + (tuneMates(s) && isLibAdmin() ? `<button data-m="tunemain"><span class="ic star">${tuneMains[s.key] === true ? '★' : '☆'}</span>${tuneMains[s.key] === true ? 'Not the Main Tune' : 'Make This the Main Tune'}</button>` : '')
@@ -8267,6 +8268,7 @@ $('#rowMenu').addEventListener('click', e => {
   else if (b.dataset.m === 'known') setKnownSong(s, !isKnown(s));
   else if (b.dataset.m === 'tune') showTuneMates(s);
   else if (b.dataset.m === 'share') openShareSong(s);
+  else if (b.dataset.m === 'mydel') deleteMySong(s);
   else if (b.dataset.m === 'tunemain') setTuneMain(s, tuneMains[s.key] !== true);
   else if (b.dataset.m === 'editchords') chEditOpen(s, s.chords[0] || null);
   else if (b.dataset.m === 'savedkey') openKeyPick(s);
@@ -8812,7 +8814,7 @@ function ssBooks() {
   const r = importInfo; if (!r) { $('#ssBook').innerHTML = '<option>Loading…</option>'; return; }
   const was = $('#ssBook').value && $('#ssBook').value !== '__new' ? $('#ssBook').value : store.get('ssBook', '') || r.linked;
   const multi = new Set(r.lists.map(x => x.church)).size > 1;
-  const opts = [...r.lists.map(x => [x.name, multi ? `${x.name} (${x.churchName})` : x.name]), [r.private, 'My Private List']];
+  const opts = [...r.lists.map(x => [x.name, multi ? `${x.name} (${x.churchName})` : x.name]), [r.private, 'My Songs (Private)']];
   const pick = opts.some(o => o[0] === was) ? was : r.linked;
   $('#ssBook').innerHTML = opts.map(([v, l]) => `<option value="${esc(v)}"${v === pick ? ' selected' : ''}>${esc(l)}${v === r.linked ? ' · your list' : ''}</option>`).join('') + '<option value="__new">＋ New List…</option>';
 }
@@ -8917,6 +8919,20 @@ async function ssInboxLoad(run = false) {
 }
 $('#ssBtn').onclick = () => openSongSelect();
 
+
+// a song in your own private list ("My Songs"): its files go to the Drive trash (recoverable there for 30 days)
+async function deleteMySong(s) {
+  if (s.collection !== myPrivate()) return;
+  const what = [s.chords.length && 'chord sheet', s.sheets.length && 'sheet music', s.slides.length && 'slides'].filter(Boolean).join(', ');
+  if (!confirm(`Delete “${s.title}” from My Songs?\n\nIts ${what || 'files'} will be removed. (They go to the Google Drive trash, so they can be brought back for 30 days.)`)) return;
+  busy(true, 'Deleting…', s.title);
+  try {
+    const r = await api('mySongDelete', { title: s.title, chords: s.chords.map(f => f.id), sheets: s.sheets.map(f => f.id), slides: s.slides.map(f => f.id) });
+    if (!r.ok) { busy(false); return toast(r.error || 'Couldn\'t delete it', 4000); }
+    await sync(true); busy(false);
+    toast(`Deleted “${s.title}” from My Songs`);
+  } catch { busy(false); toast('Connect to the internet to delete it'); }
+}
 // ------------------------------------------------------------------ sharing a song with someone
 // The other person sees it in Settings › Songs Shared with Me (and can open it even if it's in your private list), and can
 // copy it into their own list or their private list.
@@ -8968,7 +8984,7 @@ function renderShared() {
     return `<div class="ssres" data-id="${esc(x.id)}"><b>${esc(x.title)}</b> <small>from ${esc(x.fromName)} · ${esc(bookLabel(x.book))}${x.at ? ' · ' + esc(new Date(x.at).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })) : ''}</small>
       <div><small>${esc(what)}${x.status === 'added' ? ` · added to ${esc(bookLabel(x.added))}` : ''}</small></div>
       <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">${s ? '<button class="pbtn ghost" data-x="open">Open</button>' : '<small class="m">Not in the song list yet: pull down to refresh.</small>'}
-        ${x.status === 'added' ? '' : `${linked && linked !== priv && linked !== x.book ? `<button class="pbtn" data-x="add" data-l="${esc(linked)}">Add to ${esc(bookLabel(linked))}</button>` : ''}${x.book !== priv ? `<button class="pbtn${linked === priv ? '' : ' ghost'}" data-x="add" data-l="${esc(priv)}">Add to My Private List</button>` : ''}`}
+        ${x.status === 'added' ? '' : `${linked && linked !== priv && linked !== x.book ? `<button class="pbtn" data-x="add" data-l="${esc(linked)}">Add to ${esc(bookLabel(linked))}</button>` : ''}${x.book !== priv ? `<button class="pbtn${linked === priv ? '' : ' ghost'}" data-x="add" data-l="${esc(priv)}">Add to My Songs</button>` : ''}`}
         <button class="pbtn ghost" data-x="dismiss">${x.status === 'added' ? 'Remove from This List' : 'Dismiss'}</button></div></div>`;
   }).join('') : '<div class="vmsg">Nothing has been shared with you.</div>';
 }

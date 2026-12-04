@@ -259,7 +259,7 @@ function activityStats_() {
 }
 
 // ------------------------------------------------------------------ request handling
-function doGet() { return json_({ ok: true, app: 'MMC SongPoint server', version: 77 }); }
+function doGet() { return json_({ ok: true, app: 'MMC SongPoint server', version: 78 }); }
 
 function doPost(e) {
   var d;
@@ -353,6 +353,7 @@ function handle_(d) {
   if (a === 'sharedSongs') return { ok: true, shared: sharedFor_(me) };
   if (a === 'sharedAdd') return sharedAdd_(me, d);
   if (a === 'sharedDismiss') return sharedDismiss_(me, d);
+  if (a === 'mySongDelete') return mySongDelete_(me, d);
   if (!me.admin && !me.super) return { ok: false, error: 'Only admins can do that.' };
   // usage records, the library check and MIDI review: the Super Admin only
   if (SUPER_ONLY.indexOf(a) >= 0 && !me.super) return { ok: false, error: 'Only the Super Admin can do that.' };
@@ -2356,4 +2357,22 @@ function sharedAdd_(me, d) {
   if (!copied.length && !skipped.length) return { ok: false, error: 'The song\'s files aren\'t in the library any more.' };
   var sh = tab_(SHARES, SHHEAD); sh.getRange(x.row, 10, 1, 2).setValues([['added', list]]);
   return { ok: true, list: list, copied: copied, skipped: skipped, shared: sharedFor_(me) };
+}
+
+/** Deletes a song from the person's own private list ("My Songs"): its chord sheet, sheet music, PowerPoint and slide
+ *  pictures go to the Drive trash. Only files in that person's private book folders are touched. */
+function mySongDelete_(me, d) {
+  var book = privateList_(me), gone = 0;
+  var clean = function (a) { return [].concat(a || []).map(String).filter(function (x) { return /^[\w-]{10,}$/.test(x); }).slice(0, 20); };
+  clean(d.chords).forEach(function (id) { var o = libFile_(id, CHORDS_FOLDER); if (o && o.book === book) { o.file.setTrashed(true); gone++; } });
+  clean(d.sheets).forEach(function (id) { var o = libFile_(id, SHEETS_FOLDER); if (o && o.book === book) { o.file.setTrashed(true); gone++; } });
+  clean(d.slides).forEach(function (id) {
+    var o = libFolder_(id); if (!o || o.book !== book) return;
+    var j = o.folder.getFilesByName('slides.json');
+    if (j.hasNext()) { try { var info = JSON.parse(j.next().getBlob().getDataAsString()), p = libFile_(info.source, SLIDES_SRC); if (p && p.book === book) { p.file.setTrashed(true); gone++; } } catch (e) {} }
+    o.folder.setTrashed(true); gone++;
+  });
+  if (!gone) return { ok: false, error: 'Nothing to delete: only songs in your own private list can be deleted here.' };
+  var it = folder_(SIMG).getFilesByName('_sources.json'); while (it.hasNext()) it.next().setTrashed(true);
+  return { ok: true, deleted: gone };
 }
