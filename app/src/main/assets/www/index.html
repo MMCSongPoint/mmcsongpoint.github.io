@@ -1654,6 +1654,10 @@ const goneKeys = new Set();
 let sharedSongs = store.get('sharedSongs', []), sharedKeys = new Set(sharedSongs.map(x => x.song));
 function setChurch(c, rebuild = true) {
   const was = JSON.stringify(church); church = c || null; store.set('church', church);
+  try {   // each account signed in on this device remembers its church's colour (for the Switch buttons)
+    const a = church && auth.user && typeof accounts !== 'undefined' && accounts.find(x => x.user.username === auth.user.username);
+    if (a && a.accent !== church.accent) { a.accent = church.accent; store.set('accounts', accounts); }
+  } catch {}
   churchTheme(signedOut() ? NEUTRAL : church && church.accent);
   $('#appName').textContent = churchAppName(); document.title = churchAppName();
   if ($('#lockTitle')) $('#lockTitle').textContent = churchAppName();
@@ -6795,7 +6799,8 @@ if (!accounts) { accounts = auth.token && auth.user && !auth.user.visitor ? [{ t
 const saveAuth = () => {
   store.set('auth', auth);
   if (auth.token && auth.user && !auth.user.visitor) {
-    accounts = [{ token: auth.token, user: auth.user }, ...accounts.filter(a => a.user.username !== auth.user.username)];
+    const was = accounts.find(a => a.user.username === auth.user.username);   // (keeps its church colour)
+    accounts = [{ token: auth.token, user: auth.user, ...(was && was.accent ? { accent: was.accent } : {}) }, ...accounts.filter(a => a.user.username !== auth.user.username)];
     store.set('accounts', accounts);
   }
 };
@@ -6816,7 +6821,7 @@ async function accountMenu() {
   if (!auth.user || isVisitor()) return;
   const others = otherAccounts();
   const c = await choose(auth.user.name, `Signed in as ${auth.user.username}${others.length ? '. Also signed in on this device: ' + others.map(a => a.user.name).join(', ') + '.' : ''}`,
-    [...others.map(a => ({ label: `Switch to ${a.user.name}`, value: 'u:' + a.user.username, primary: true })),
+    [...others.map(a => ({ label: `Switch to ${a.user.name}`, value: 'u:' + a.user.username, primary: true, color: a.accent || '' })),
      { label: 'Add Another Account', value: 'add', primary: !others.length }, { label: `Sign Out ${auth.user.name}`, value: 'out' }]);
   if (c.startsWith('u:')) return switchUser(c.slice(2));
   if (c === 'add') return addAccount();
@@ -9562,7 +9567,7 @@ function choose(title, text, buttons, opts = {}) {
     // opts.checks: tick boxes above the buttons; what's ticked is left in choose.checked
     const ck = $('#choiceChecks'); ck.hidden = !opts.checks; choose.checked = null;
     ck.innerHTML = (opts.checks || []).map((c, i) => `<label><input type="checkbox" data-ci="${i}"${c.checked === false ? '' : ' checked'}> ${esc(c.label)}</label>`).join('');
-    $('#choiceBtns').innerHTML = buttons.map((b, i) => `<button class="pbtn${b.primary ? '' : ' ghost'}" data-i="${i}">${esc(b.label)}</button>`).join('');
+    $('#choiceBtns').innerHTML = buttons.map((b, i) => `<button class="pbtn${b.primary ? '' : ' ghost'}" data-i="${i}"${b.color && /^#[0-9a-f]{3,8}$/i.test(b.color) ? ` style="background:${b.color};border-color:${b.color}"` : ''}>${esc(b.label)}</button>`).join('');
     const done = v => { if (opts.checks) choose.checked = [...ck.querySelectorAll('input:checked')].map(x => opts.checks[+x.dataset.ci].value); clearInterval(timer); bar.hidden = true; $('#choiceBox').classList.remove('show'); choose.pending = null; res(v); };
     choose.pending = () => done('cancel');
     $('#choiceBtns').onclick = e => { const b = e.target.closest('[data-i]'); if (b) done(buttons[+b.dataset.i].value); };
