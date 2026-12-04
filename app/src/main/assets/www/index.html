@@ -717,6 +717,7 @@
   .ssopts { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; margin: 12px 0 6px; font-size: 14px; } .ssopts label { display: inline-flex; gap: 6px; align-items: center; } .ssopts select { font: inherit; padding: 6px 8px; border-radius: 8px; border: 1px solid var(--line); background: var(--panel); color: var(--text); }
   .ssres { border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; margin: 8px 0; background: var(--panel); font-size: 14px; } .ssres b { font-size: 15px; } .ssres .warn { color: #c0392b; } .ssres small { color: var(--muted); }
   .sshead { margin: 22px 0 4px; font-size: 16px; }
+  #menuBtn.sqdot { position: relative; } #menuBtn.sqdot::after { content: ''; position: absolute; top: 6px; right: 6px; width: 9px; height: 9px; border-radius: 50%; background: #e5484d; }
   .shslist label { display: flex; gap: 10px; align-items: center; padding: 9px 4px; border-bottom: 1px solid var(--line); font-size: 15px; cursor: pointer; } .shslist input { width: 18px; height: 18px; accent-color: var(--accent); }
   .ulistl { display: inline-flex; gap: 6px; align-items: center; margin-left: 6px; }
   .usesum { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px; margin-bottom: 12px; }
@@ -1058,6 +1059,21 @@
   </div>
 </div>
 
+<!-- Super Admin: what's waiting for Claude (slides for SongSelect imports, MIDI fixes) -->
+<div class="panel" id="sqPanel">
+  <div class="phead">
+    <button class="icon" data-close="sqPanel" aria-label="Back"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M15 5l-7 7 7 7"/></svg></button>
+    <h2>Waiting for Claude</h2>
+    <button class="icon" id="sqReload" aria-label="Check again" title="Check again" style="margin-left:auto"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M20 12a8 8 0 1 1-2.3-5.6M20 4v5h-5"/></svg></button>
+  </div>
+  <div class="pbody">
+    <p class="m" style="margin-top:0">Songs imported from SongSelect wait here for their slides, and MIDI Review flags wait for their fixes. Ask Claude to make the slides (each song is marked done by itself once its PowerPoint is in its book) or to fix the flagged MIDI files.</p>
+    <div id="sqList"><div class="vmsg">Loading…</div></div>
+    <h3 class="sshead">Notifications</h3>
+    <div id="sqNotify"></div>
+  </div>
+</div>
+
 <!-- Share a song with someone; songs shared with me -->
 <div class="panel" id="shareSongPanel">
   <div class="phead">
@@ -1086,7 +1102,7 @@
     <h2>Import from SongSelect</h2>
   </div>
   <div class="pbody">
-    <p class="m" style="margin-top:0">On <a href="https://songselect.ccli.com/" target="_blank" rel="noopener">SongSelect</a>, find the song and download its <b>ChordPro</b> chord sheet, the <b>Vocal Sheet</b> PDF and the <b>Lyrics</b>. Drop the files here (several songs at once is fine). The chord sheet and sheet music are filed, slides are made from the vocal sheet's music (or from the words, without one) with the CCLI details, and the song appears in the app. New slides start <b>not approved</b>: check them before they go on the wall.</p>
+    <p class="m" style="margin-top:0">On <a href="https://songselect.ccli.com/" target="_blank" rel="noopener">SongSelect</a>, find the song and download its <b>ChordPro</b> chord sheet, the <b>Vocal Sheet</b> PDF and the <b>Lyrics</b>. Drop the files here (several songs at once is fine). The chord sheet and sheet music are filed, and the song appears in the app. Its slides are made afterwards (the music, a verse at a time, like the Worship Team slides) and show up once they're ready; they start <b>not approved</b>, so check them before they go on the wall.</p>
     <label class="ssdrop" id="ssDrop"><input type="file" id="ssFiles" multiple accept=".txt,.cho,.chordpro,.chopro,.pro,.pdf" hidden><b>Drop SongSelect files here</b><small>or tap to choose them</small></label>
     <div id="ssList"></div>
     <div class="ssopts">
@@ -1524,6 +1540,7 @@
   <button class="act" id="recordsBtn">Usage Records (Delete Entries)</button>
   <button class="act" id="ssBtn" style="display:none">Import from SongSelect</button>
   <button class="act" id="sharedBtn" style="display:none">Songs Shared with Me</button>
+  <button class="act" id="sqBtn" style="display:none">Waiting for Claude</button>
   <button class="act" id="checkBtn">Library Check (Missing Files)</button>
   <button class="act" id="midiBtn">MIDI Review (Flag Problems)</button>
   <div class="act" id="ccliRow" style="display:none;align-items:center;gap:10px;justify-content:space-between"><span>CCLI Licence Number</span><span id="ccliIn" class="ccliin" contenteditable="true" role="textbox" aria-label="CCLI Licence Number" inputmode="numeric" spellcheck="false"></span></div>
@@ -6816,7 +6833,7 @@ function renderWelcome() {
   $('#recordsBtn').style.display = isSuper() ? '' : 'none';
   $('#appUseBtn').style.display = isSuper() ? '' : 'none';
   $('#ssBtn').style.display = isAdmin() ? '' : 'none';
-  renderSharedBtn();
+  renderSharedBtn(); renderSqBtn();
   $('#shareSec').style.display = isAdmin() ? '' : 'none';   // the share links: admins only
 }
 function signOut(expired = false) {
@@ -8788,6 +8805,7 @@ $('#appUseBtn').onclick = () => { closeSheet(); openPanel('appUsePanel'); loadUs
 // The ChordPro, Vocal Sheet PDF and Lyrics downloads become a song: the server files them and makes the slides (ssImport),
 // then the slide pictures (ssImages); the app then refreshes the library. The Drive Inbox does the same on a timer.
 let ssPending = [];
+const SS_CUT_MUSIC = false;   // slides from SongSelect imports are made by Claude (the Slides Queue); ssMusicSystems is kept for later
 const SS_OK = /\.(txt|cho|chordpro|chopro|pro|pdf)$/i;
 function ssKind(n) { return /\.pdf$/i.test(n) ? (/lead/i.test(n) ? 'Lead sheet' : /chord/i.test(n) ? 'Chord chart PDF' : 'Vocal sheet') : /lyric/i.test(n) ? 'Lyrics' : /chord|\.(cho|chordpro|chopro|pro)$/i.test(n) ? 'Chord sheet' : 'Text'; }
 function ssRender() {
@@ -8864,7 +8882,7 @@ $('#ssGo').onclick = async () => {
     for (const f of ssPending) {
       const item = { name: f.name, data: await ssB64(f) };
       // sheet music: cut into its lines of music for the slides (the server uses the vocal sheet's, if there's one)
-      if (/\.pdf$/i.test(f.name)) {
+      if (SS_CUT_MUSIC && /\.pdf$/i.test(f.name)) {
         busy(true, 'Reading the sheet music…', f.name);
         try { const m = await ssMusicSystems(await f.arrayBuffer()); if (m.systems.length) item.music = m.systems.map(x => ({ data: x.data, w: x.w, h: x.h })); else noMusic.push(f.name); }
         catch { noMusic.push(f.name); }
@@ -8933,6 +8951,85 @@ async function deleteMySong(s) {
     toast(`Deleted “${s.title}” from My Songs`);
   } catch { busy(false); toast('Connect to the internet to delete it'); }
 }
+// ------------------------------------------------------------------ Super Admin: waiting for Claude
+// Songs imported from SongSelect waiting for their slides (the Slides Queue), and MIDI fixes flagged in MIDI Review that
+// have no fix notes yet. A dot on the menu while anything waits, a notification on this device when something new comes
+// in while the app is open, and (optional) a push to the phone through the ntfy app.
+let slideQueue = store.get('slideQueue', []), midiPending = store.get('midiPending', []);
+const sqWaiting = () => slideQueue.filter(x => x.status === 'waiting');
+function renderSqBtn() {
+  const n = isSuper() ? sqWaiting().length + midiPending.length : 0, b = $('#sqBtn');
+  if (b) { b.style.display = isSuper() ? '' : 'none'; b.textContent = n ? `Waiting for Claude (${n})` : 'Waiting for Claude'; }
+  $('#menuBtn').classList.toggle('sqdot', n > 0);
+}
+function applySlideQueue(list, midi) {
+  const seen = new Set(store.get('sqSeen', [])), fresh = list.filter(x => x.status === 'waiting' && !seen.has(x.id)), freshM = (midi || []).filter(x => !seen.has('m' + x.id));
+  slideQueue = list; store.set('slideQueue', list);
+  if (midi) { midiPending = midi; store.set('midiPending', midi); }
+  if (fresh.length || freshM.length) {
+    store.set('sqSeen', [...seen, ...fresh.map(x => x.id), ...freshM.map(x => 'm' + x.id)].slice(-800));
+    if (store.get('sqPrimed', false)) {
+      const bits = [fresh.length === 1 ? `“${fresh[0].title}” is waiting for slides` : fresh.length ? `${fresh.length} songs are waiting for slides` : '',
+        freshM.length === 1 ? `a MIDI fix is needed in “${freshM[0].song}”` : freshM.length ? `${freshM.length} MIDI fixes are needed` : ''].filter(Boolean);
+      const msg = bits.join('; '); toast(msg.charAt(0).toUpperCase() + msg.slice(1) + ' (Settings › Waiting for Claude)', 5000);
+      try { if ('Notification' in window && Notification.permission === 'granted') new Notification('SongPoint', { body: msg.charAt(0).toUpperCase() + msg.slice(1), tag: 'songpoint-claude' }); } catch {}
+    }
+  }
+  store.set('sqPrimed', true);
+  renderSqBtn();
+}
+let sqPush = { on: false, topic: '' };
+async function loadSlideQueue() {
+  if (!isSuper() || !navigator.onLine) return;
+  try { const r = await api('slideQueue'); if (r.ok) { sqPush = { on: r.push, topic: r.topic }; applySlideQueue(r.queue || [], r.midi || []); } } catch {}
+}
+setInterval(() => { if (document.visibilityState === 'visible') loadSlideQueue(); }, 10 * 60000);
+const ssBookKey = (book, title) => book + '|' + normalize(title);
+function renderSlideQueue() {
+  const when = t => { const d = new Date(t); return isNaN(d) ? '' : d.toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }); };
+  const row = x => {
+    const s = songIndex.get(ssBookKey(x.book, x.title));
+    return `<div class="ssres" data-id="${esc(x.id)}"><b>${esc(x.title)}</b> <small>${esc(bookLabel(x.book))}${x.key ? ' · key of ' + esc(x.key) : ''}${x.ccli ? ' · CCLI ' + esc(x.ccli) : ''}</small>
+      <div><small>Imported by ${esc(x.by)} · ${esc(when(x.at))}${x.status === 'done' ? ' · slides done ' + esc(when(x.done)) : ''}${x.note ? ' · ' + esc(x.note) : ''}</small></div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">${s ? '<button class="pbtn ghost" data-x="open">Open</button>' : ''}
+        ${x.status === 'waiting' ? '<button class="pbtn ghost" data-x="done">Mark Done</button><button class="pbtn ghost" data-x="remove">Remove</button>' : '<button class="pbtn ghost" data-x="waiting">Needs Slides Again</button>'}</div></div>`;
+  };
+  const w = sqWaiting(), d = slideQueue.filter(x => x.status === 'done').slice(0, 15);
+  const bySong = {}; midiPending.forEach(x => { const k = (x.book ? x.book + ' ' : '') + x.song; (bySong[k] = bySong[k] || []).push(x); });
+  $('#sqList').innerHTML = '<h3 class="sshead" style="margin-top:4px">Slides</h3>'
+    + (w.length ? w.map(row).join('') : '<div class="vmsg" style="padding:12px">No songs are waiting for slides.</div>')
+    + '<h3 class="sshead">MIDI Fixes</h3>'
+    + (midiPending.length ? Object.entries(bySong).map(([k, l]) => `<div class="ssres"><b>${esc(k)}</b> <small>${l.length} flag${l.length === 1 ? '' : 's'}</small>${l.slice(0, 4).map(x => `<div><small>${esc(x.part ? x.part + ' · ' : '')}${esc(x.time)} · ${esc(x.note)} <span class="m">(${esc(x.by)})</span></small></div>`).join('')}${l.length > 4 ? `<div><small>… and ${l.length - 4} more</small></div>` : ''}</div>`).join('')
+        + '<div style="margin:6px 0"><button class="pbtn ghost" id="sqMidi">Open MIDI Review</button></div>'
+      : '<div class="vmsg" style="padding:12px">No MIDI fixes are waiting.</div>')
+    + (d.length ? '<h3 class="sshead">Slides Done Lately</h3>' + d.map(row).join('') : '');
+  const perm = 'Notification' in window ? Notification.permission : 'unsupported';
+  $('#sqNotify').innerHTML = `
+    <p class="m"><b>On this device:</b> ${perm === 'granted' ? 'on (while SongPoint is open).' : perm === 'denied' ? 'blocked in this browser\'s settings.' : perm === 'unsupported' ? 'not available here.' : '<button class="pbtn ghost" id="sqPerm">Turn On</button> (while SongPoint is open)'}</p>
+    <p class="m"><b>On your phone (even with SongPoint closed):</b> ${sqPush.on ? `on. In the free <b>ntfy</b> app (<a href="https://ntfy.sh/" target="_blank" rel="noopener">ntfy.sh</a>), tap ＋ and subscribe to <code style="user-select:all">${esc(sqPush.topic)}</code>. Keep that name private: anyone with it gets these notices.
+      <span style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px"><button class="pbtn ghost" id="sqTest">Send a Test</button><button class="pbtn ghost" id="sqOff">Turn Off</button></span>` : 'off. <button class="pbtn ghost" id="sqOn">Turn On</button>'}</p>`;
+}
+$('#sqBtn').onclick = async () => { closeSheet(); openPanel('sqPanel'); renderSlideQueue(); await loadSlideQueue(); renderSlideQueue(); };
+$('#sqReload').onclick = async () => { await loadSlideQueue(); renderSlideQueue(); toast('Checked'); };
+$('#sqList').addEventListener('click', async e => {
+  if (e.target.id === 'sqMidi') { closePanel('sqPanel'); $('#midiBtn').click(); return; }
+  const b = e.target.closest('[data-x]'), card = e.target.closest('[data-id]'); if (!b || !card) return;
+  const x = slideQueue.find(y => y.id === card.dataset.id); if (!x) return;
+  if (b.dataset.x === 'open') { const s = songIndex.get(ssBookKey(x.book, x.title)); if (s) { closePanel('sqPanel'); openViewer(s); } return; }
+  try { const r = await api('slideQueueSet', { id: x.id, status: b.dataset.x }); if (r.ok) { applySlideQueue(r.queue || [], r.midi); renderSlideQueue(); } else toast(r.error || 'Couldn\'t do that'); }
+  catch { toast('Connect to the internet first'); }
+});
+$('#sqNotify').addEventListener('click', async e => {
+  const id = e.target.id;
+  if (id === 'sqPerm') { try { await Notification.requestPermission(); } catch {} renderSlideQueue(); return; }
+  if (!/^sq(On|Off|Test)$/.test(id)) return;
+  try {
+    const r = await api('slideQueueNotify', id === 'sqOn' ? { on: true } : id === 'sqOff' ? { on: false } : { test: true });
+    if (!r.ok) return toast(r.error || 'Couldn\'t do that');
+    sqPush = { on: r.push, topic: r.topic }; renderSlideQueue();
+    if (id === 'sqTest') toast(r.sent ? 'Sent: it should show on your phone in a few seconds' : 'Couldn\'t send it', 4000);
+  } catch { toast('Connect to the internet first'); }
+});
 // ------------------------------------------------------------------ sharing a song with someone
 // The other person sees it in Settings › Songs Shared with Me (and can open it even if it's in your private list), and can
 // copy it into their own list or their private list.
@@ -9441,7 +9538,7 @@ function startApp(fresh = false) {
     flushLog();
     if (fresh || !usage || Date.now() - (usage.fetched || 0) > 3600000) loadUsage();
     if (navigator.onLine && auth.token) loadTextDocs();
-    if (navigator.onLine && auth.token) { loadKnown(); loadVerseCounts(); syncFavs(); loadTunes(); loadFirstLines(); loadSettings(); loadShared(); }
+    if (navigator.onLine && auth.token) { loadKnown(); loadVerseCounts(); syncFavs(); loadTunes(); loadFirstLines(); loadSettings(); loadShared(); loadSlideQueue(); }
     if (navigator.onLine && auth.token) { loadKeyChecks(); loadSlideSecs(); shareNewPictures(); }
     if (navigator.onLine && auth.token) { loadApproved(); loadSlidesApproved(); }
     if (navigator.onLine && auth.token) loadArrangements(true);

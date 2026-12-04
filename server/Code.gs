@@ -71,7 +71,7 @@ var GUEST_BLOCKED = ['shareSong', 'sharedAdd', 'sharedDismiss', 'chordIssueAdd',
 // A visitor (joined by QR code, no account) can only follow the performance they joined.
 var VISITOR_OK = ['me', 'perfJoin', 'perfSend', 'perfPoll', 'perfState', 'file', 'slideDeck', 'deckFile', 'slideLive', 'getArrangements', 'slideSections',
   'slidesApproved', 'mp3Approved', 'getKnown', 'getTuneMains', 'getKeyChecks', 'getTextDocs', 'slideImagesIndex', 'slideChordsIndex', 'slideChordsGet'];
-var SUPER_ONLY = ['restoreFiles', 'archiveFiles', 'scoresIndex', 'activityStats', 'logRecords', 'deleteLog', 'mp3Issues', 'mp3Review', 'mp3IssueDelete', 'getIgnored', 'setIgnored', 'setTextDoc'];
+var SUPER_ONLY = ['slideQueue', 'slideQueueSet', 'slideQueueNotify', 'restoreFiles', 'archiveFiles', 'scoresIndex', 'activityStats', 'logRecords', 'deleteLog', 'mp3Issues', 'mp3Review', 'mp3IssueDelete', 'getIgnored', 'setIgnored', 'setTextDoc'];
 var LIBRARY_ADMIN = ['ssInbox', 'setIgnored', 'setTextDoc', 'setSlidesApproved', 'setSlideSections', 'slideImagesRun', 'slideChordsSave', 'chordSave', 'slideImagesIndexBuild',
   'slideImagesShare', 'slideImagesStatus', 'verseCountsBuild', 'slideImagesDedupe', 'mp3Review', 'mp3IssueDelete', 'setTuneMain'];
 var CHORDS_FOLDER = '1ep5r5BFyVg9Wu9tZvkEKQwcZc4Lm2tGQ';   // Chord Pro (one subfolder per book): uploaded chord sheets go here
@@ -259,7 +259,7 @@ function activityStats_() {
 }
 
 // ------------------------------------------------------------------ request handling
-function doGet() { return json_({ ok: true, app: 'MMC SongPoint server', version: 78 }); }
+function doGet() { return json_({ ok: true, app: 'MMC SongPoint server', version: 79 }); }
 
 function doPost(e) {
   var d;
@@ -394,6 +394,9 @@ function handle_(d) {
   if (a === 'logRecords') return logRecords_(me);
   if (a === 'activityStats') return activityStats_();
   if (a === 'scoresIndex') return scoresIndex_(d);
+  if (a === 'slideQueue') return slideQueue_();
+  if (a === 'slideQueueSet') return slideQueueSet_(d);
+  if (a === 'slideQueueNotify') return slideQueueNotify_(d);
   if (a === 'archiveFiles') return archiveFiles_(me, d);
   if (a === 'restoreFiles') return restoreFiles_(d);
   if (a === 'deleteLog') return deleteLog_(me, d);
@@ -961,6 +964,7 @@ function mp3IssueAdd_(me, d) {
       t, mmss_(t), String(d.note || '').slice(0, 1000), me.name || me.username, new Date(), '']);
     mp3IssueFiles_(fileId, String(d.file || ''), String(d.book || ''));
   } finally { lock.releaseLock(); }
+  slidePush_('MIDI fix needed: ' + String(d.song || d.file || ''), (d.part ? d.part + ' at ' : 'At ') + mmss_(t) + ': ' + String(d.note || '').slice(0, 200) + ' (flagged by ' + (me.name || me.username) + ')');
   return { ok: true, issues: mp3Issues_() };
 }
 function mp3IssueDelete_(me, d) {
@@ -2082,7 +2086,7 @@ function ssProcess_(me, items, opts) {
       if (s.cho) {
         var cf = ssSubfolder_(CHORDS_FOLDER, book), name = title + (key ? ' - ' + key : '') + '.chordpro';
         var f = ssSave_(cf, name, Utilities.newBlob(s.choText, 'text/plain'), opts.replace, ssExisting_(cf, title, /\.(cho|chordpro|chopro|pro|txt|crd|onsong)$/i));
-        if (f) { try { f.setDescription('Imported from SongSelect in SongPoint by ' + (me.name || me.username) + ' on ' + new Date().toDateString()); } catch (e) {} r.chords = name; r.saved.push('chord sheet'); }
+        if (f) { try { f.setDescription('Imported from SongSelect in SongPoint by ' + (me.name || me.username) + ' on ' + new Date().toDateString()); } catch (e) {} r.chords = name; r.chordId = f.getId(); r.saved.push('chord sheet'); }
         else r.problems.push('It already has a chord sheet (kept it; choose Replace to use the new one).');
       }
       // sheet music: <sheets> › <book> › "Title-vocal-Key.pdf"
@@ -2092,7 +2096,7 @@ function ssProcess_(me, items, opts) {
         for (var n = 2; used[name]; n++) name = base + ' ' + n + '.pdf';   // two PDFs of the same kind and key
         used[name] = 1;
         var f = ssSave_(sf, name, p.it.blob.setContentType('application/pdf'), opts.replace, null);
-        if (f) { r.sheets = (r.sheets ? r.sheets + ', ' : '') + name; if (r.saved.indexOf('sheet music') < 0) r.saved.push('sheet music'); }
+        if (f) { r.sheets = (r.sheets ? r.sheets + ', ' : '') + name; (r.sheetIds = r.sheetIds || []).push(f.getId()); if (r.saved.indexOf('sheet music') < 0) r.saved.push('sheet music'); }
         else r.problems.push(name + ' is already there (kept it; choose Replace to use the new one).');
       });
       // slides: the music from the vocal sheet if the app cut it into systems; otherwise words from the lyrics download
@@ -2102,7 +2106,12 @@ function ssProcess_(me, items, opts) {
         if (music) return;
         s.pdfs.forEach(function (p) { if (!music && p.info.kind === kind && p.it.music && p.it.music.length) music = p.it.music; });
       });
-      if (music || (words && words.sections.length)) {
+      if (SS_SLIDES === 'queue') {
+        // slides are made by Claude (re-engraved, verse by verse, like the Worship Team decks): the song waits in the queue
+        var have = ssExisting_(ssSubfolder_(SLIDES_SRC, book), title, /\.pptx?$/i);
+        if (have && !opts.replace) r.problems.push('It already has slides (kept them).');
+        else if (r.saved.length || s.pdfs.length) { slideQueueAdd_(me, { title: title, book: book, ccli: s.ccli, key: key, chords: r.chordId || '', sheets: r.sheetIds || [], replace: !!have }); r.queued = true; r.saved.push('slides requested'); }
+      } else if (music || (words && words.sections.length)) {
         var lf = ssSubfolder_(SLIDES_SRC, book), old = ssExisting_(lf, title, /\.pptx?$/i);
         if (old && !opts.replace) r.problems.push('It already has slides (kept them; choose Replace to make new ones).');
         else {
@@ -2375,4 +2384,61 @@ function mySongDelete_(me, d) {
   if (!gone) return { ok: false, error: 'Nothing to delete: only songs in your own private list can be deleted here.' };
   var it = folder_(SIMG).getFilesByName('_sources.json'); while (it.hasNext()) it.next().setTrashed(true);
   return { ok: true, deleted: gone };
+}
+
+// ------------------------------------------------------------------ slides queue
+// SongSelect imports don't make slides themselves (SS_SLIDES = 'queue'): each song waits here until Claude makes its
+// slides the way the Worship Team decks are made (the music re-engraved, one verse at a time). The Super Admin sees a
+// badge in the app and, optionally, a push notification on their phone through ntfy (the topic is a secret name kept
+// in the script's properties; anyone who knows it gets the notices, so it's never shown to anyone but the Super Admin).
+var SS_SLIDES = 'queue', SQ = 'Slides Queue', SQHEAD = ['ID', 'When', 'By', 'Title', 'Book', 'CCLI #', 'Key', 'Chord sheet ID', 'Sheet music IDs', 'Status', 'Done', 'Note'];
+function slideQueueRows_() {
+  var sh = tab_(SQ, SQHEAD), n = sh.getLastRow() - 1;
+  return n > 0 ? sh.getRange(2, 1, n, SQHEAD.length).getValues().map(function (r, i) {
+    return { row: i + 2, id: String(r[0]), at: r[1] ? new Date(r[1]).toISOString() : '', by: String(r[2]), title: String(r[3]), book: String(r[4]), ccli: String(r[5]),
+      key: String(r[6]), chords: String(r[7]), sheets: String(r[8]).split(',').filter(String), status: String(r[9] || 'waiting'), done: r[10] ? new Date(r[10]).toISOString() : '', note: String(r[11] || '') };
+  }) : [];
+}
+function slideQueueAdd_(me, x) {
+  var rows = slideQueueRows_(), same = rows.filter(function (r) { return r.status === 'waiting' && r.book === x.book && ssNorm_(r.title) === ssNorm_(x.title); })[0], sh = tab_(SQ, SQHEAD);
+  if (same) sh.getRange(same.row, 2, 1, 8).setValues([[new Date(), me.name || me.username, x.title, x.book, x.ccli ? "'" + x.ccli : '', x.key, x.chords, x.sheets.join(',')]]);
+  else sh.appendRow([Utilities.getUuid(), new Date(), me.name || me.username, x.title, x.book, x.ccli ? "'" + x.ccli : '', x.key, x.chords, x.sheets.join(','), 'waiting', '', x.replace ? 'replaces the slides it had' : '']);
+  if (!same) slidePush_('Slides needed: ' + x.title, x.title + (x.book ? ' (' + (x.book.indexOf(PRIVATE_PREFIX) === 0 ? 'My Songs of ' + x.book.slice(PRIVATE_PREFIX.length) : x.book) + ')' : '') + ' was imported by ' + (me.name || me.username) + ' and is waiting for its slides.');
+}
+function slidePush_(title, text) {
+  var topic = PropertiesService.getScriptProperties().getProperty('NTFY_TOPIC'); if (!topic) return false;
+  try {
+    var r = UrlFetchApp.fetch('https://ntfy.sh/' + topic, { method: 'post', payload: text, muteHttpExceptions: true,
+      headers: { Title: title.replace(/[^\x20-\x7e]/g, ''), Tags: 'musical_note', Click: 'https://mmcsongpoint.github.io/' } });
+    return r.getResponseCode() < 300;
+  } catch (e) { return false; }
+}
+/** The queue, for the Super Admin. A waiting song whose slides now exist (its PowerPoint is in its book) is marked done. */
+function slideQueue_() {
+  var rows = slideQueueRows_(), sh = tab_(SQ, SQHEAD), folders = {};
+  rows.forEach(function (r) {
+    if (r.status !== 'waiting') return;
+    try {
+      var f = folders[r.book] || (folders[r.book] = ssSubfolder_(SLIDES_SRC, r.book)), have = ssExisting_(f, r.title, /\.pptx?$/i);
+      if (have && have.getLastUpdated().getTime() > new Date(r.at).getTime()) { r.status = 'done'; r.done = new Date().toISOString(); sh.getRange(r.row, 10, 1, 2).setValues([['done', new Date()]]); }
+    } catch (e) {}
+  });
+  var props = PropertiesService.getScriptProperties();
+  // MIDI fixes waiting too: flags from MIDI Review with no fix notes yet
+  var midi = mp3Issues_().filter(function (x) { return !x.fixNote; }).map(function (x) { return { id: x.id, song: x.song, book: x.book, part: x.part, time: x.time, note: x.note, by: x.by, when: x.when }; });
+  return { ok: true, queue: rows.map(function (r) { delete r.row; return r; }).reverse().slice(0, 200), midi: midi, push: !!props.getProperty('NTFY_TOPIC'), topic: props.getProperty('NTFY_TOPIC') || '' };
+}
+function slideQueueSet_(d) {
+  var x = slideQueueRows_().filter(function (r) { return r.id === String(d.id); })[0]; if (!x) return { ok: false, error: 'Not found.' };
+  var st = { done: 'done', remove: 'removed', waiting: 'waiting' }[d.status]; if (!st) return { ok: false, error: 'Bad status.' };
+  tab_(SQ, SQHEAD).getRange(x.row, 10, 1, 2).setValues([[st, st === 'waiting' ? '' : new Date()]]);
+  return slideQueue_();
+}
+/** Push notifications: { on: true } makes a secret ntfy topic (or keeps it), { on: false } stops them, { test: true } sends one. */
+function slideQueueNotify_(d) {
+  var p = PropertiesService.getScriptProperties();
+  if (d.on === true && !p.getProperty('NTFY_TOPIC')) p.setProperty('NTFY_TOPIC', 'songpoint-' + Utilities.getUuid().replace(/-/g, '').slice(0, 20));
+  if (d.on === false) p.deleteProperty('NTFY_TOPIC');
+  var sent = d.test ? slidePush_('SongPoint test', 'Notifications for songs waiting for slides and MIDI fixes are working.') : null;
+  var r = slideQueue_(); r.sent = sent; return r;
 }
