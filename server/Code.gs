@@ -72,7 +72,7 @@ var GUEST_BLOCKED = ['chordIssueAdd', 'chordIssueDelete', 'changePassword', 'bui
 var VISITOR_OK = ['me', 'perfJoin', 'perfSend', 'perfPoll', 'perfState', 'file', 'slideDeck', 'deckFile', 'slideLive', 'getArrangements', 'slideSections',
   'slidesApproved', 'mp3Approved', 'getKnown', 'getTuneMains', 'getKeyChecks', 'getTextDocs', 'slideImagesIndex', 'slideChordsIndex', 'slideChordsGet'];
 var SUPER_ONLY = ['restoreFiles', 'archiveFiles', 'scoresIndex', 'activityStats', 'logRecords', 'deleteLog', 'mp3Issues', 'mp3Review', 'mp3IssueDelete', 'getIgnored', 'setIgnored', 'setTextDoc'];
-var LIBRARY_ADMIN = ['setIgnored', 'setTextDoc', 'setSlidesApproved', 'setSlideSections', 'slideImagesRun', 'slideChordsSave', 'chordSave', 'slideImagesIndexBuild',
+var LIBRARY_ADMIN = ['ssImport', 'ssImages', 'ssInbox', 'setIgnored', 'setTextDoc', 'setSlidesApproved', 'setSlideSections', 'slideImagesRun', 'slideChordsSave', 'chordSave', 'slideImagesIndexBuild',
   'slideImagesShare', 'slideImagesStatus', 'verseCountsBuild', 'slideImagesDedupe', 'mp3Review', 'mp3IssueDelete', 'setTuneMain'];
 var CHORDS_FOLDER = '1ep5r5BFyVg9Wu9tZvkEKQwcZc4Lm2tGQ';   // Chord Pro (one subfolder per book): uploaded chord sheets go here
 var SHARED_SLIDES_FOLDER = '1A_h83VBsar3VD4j2LQ2js8sbdrBAIGQc';   // built PowerPoints are saved here (PowerPoint Presentations)
@@ -259,7 +259,7 @@ function activityStats_() {
 }
 
 // ------------------------------------------------------------------ request handling
-function doGet() { return json_({ ok: true, app: 'MMC SongPoint server', version: 73 }); }
+function doGet() { return json_({ ok: true, app: 'MMC SongPoint server', version: 74 }); }
 
 function doPost(e) {
   var d;
@@ -367,6 +367,9 @@ function handle_(d) {
   if (a === 'setKeyCheck') return setKeyCheck_(me, d);
   if (a === 'setSlidesApproved') return setSlidesApproved_(me, d);
   if (a === 'setSlideSections') return setSlideSections_(me, d);
+  if (a === 'ssImport') return ssImport_(me, d);   // SongSelect downloads -> chord sheet, sheet music and slides
+  if (a === 'ssImages') return ssImages_(d);
+  if (a === 'ssInbox') return ssInbox_(me, d);
   if (a === 'slideImagesRun') return slideImagesRun_(Number(d.seconds) || 240, Number(d.part) || 0, Number(d.of) || 1);
   if (a === 'slideChordsSave') return slideChordsSave_(me, d);
   if (a === 'chordSave') return chordSave_(me, d);
@@ -1406,14 +1409,14 @@ function slideSourcesCached_(base) {
   } finally { lock.releaseLock(); }
 }
 // part / of: several runs at once each take every of-th PowerPoint, so they don't collide
-function slideImagesRun_(seconds, part, of) {
+function slideImagesRun_(seconds, part, of, only) {
   var t0 = Date.now(), limit = Math.min(seconds, 330) * 1000;
   part = part || 0; of = of || 1;
   var lock = LockService.getScriptLock();
   {
     var sh = tab_(SIMG, SIHEAD), v = sh.getDataRange().getValues(), done = {};
     for (var i = 1; i < v.length; i++) done[v[i][0]] = { row: i + 1, updated: Number(v[i][1]), folder: v[i][2], problem: v[i][6] };
-    var base = folder_(SIMG), list = slideSourcesCached_(base), made = 0, failed = 0, left = 0;
+    var base = folder_(SIMG), list = only || slideSourcesCached_(base), made = 0, failed = 0, left = 0, folders = {};   // only: just these PowerPoints (a new import)
     for (var k = 0; k < list.length; k++) {
       if (k % of !== part) continue;
       var f = list[k], d = done[f.id];
@@ -1440,7 +1443,7 @@ function slideImagesRun_(seconds, part, of) {
           seen[h] = png.getName(); order.push(png.getName()); folder.createFile(png);
         }
         folder.createFile('slides.json', JSON.stringify({ source: f.id, name: title, book: f.book, updated: f.updated, count: info.ids.length, order: order, texts: info.texts, notes: info.notes }), 'application/json');
-        row[2] = folder.getId(); row[4] = info.ids.length; made++;
+        row[2] = folder.getId(); row[4] = info.ids.length; made++; folders[f.id] = folder.getId();
       } catch (e) { row[6] = String(e.message || e).slice(0, 300); failed++; }
       lock.waitLock(30000);
       try {
@@ -1449,7 +1452,7 @@ function slideImagesRun_(seconds, part, of) {
         SpreadsheetApp.flush();
       } finally { lock.releaseLock(); }
     }
-    return { ok: true, made: made, failed: failed, left: left, total: list.length };
+    return { ok: true, made: made, failed: failed, left: left, total: list.length, folders: folders };
   }
 }
 // Tidy-up: in each song's Slide Images folder, a picture that's the same as an earlier one (the chorus again) goes to the
@@ -1811,3 +1814,359 @@ function renameUser_(me, d) {
 
 /** Run once from the editor: phones load the slide pictures straight from Drive (view-only, by link, like Song Slides). */
 function shareSlideImages() { var f = folder_(SIMG); f.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW); Logger.log(f.getSharingAccess() + ' ' + f.getSharingPermission()); }
+
+// ------------------------------------------------------------------ SongSelect import
+// Files downloaded from SongSelect (the ChordPro chord sheet, the vocal sheet PDF, the lyrics .txt) become a song in the
+// library: the chord sheet goes to Chord Pro › <book>, the PDF to the sheet music folder, and slides are made from the
+// words (one part per slide group, the CCLI song number, copyright and licence number on the first and last slide) and
+// saved to Song Slides › <book>, then turned into slide pictures. New slides start unapproved, so an admin checks them
+// before they go on the wall. Files come from the app (ssImport) or are dropped in SongPoint › SongSelect Inbox (a
+// subfolder named after a book files them there), which is checked every 10 minutes. Each import is listed in the
+// "SongSelect Imports" tab.
+var SHEETS_FOLDER = '1l_7KwdxcOQdNoQGOBykE-FU1yvYZjhRe', SS_INBOX = 'SongSelect Inbox', SS_DEFAULT_BOOK = 'Worship Team';
+var SSLOG = 'SongSelect Imports', SSLHEAD = ['When', 'By', 'Title', 'Book', 'CCLI #', 'Key', 'Chord sheet', 'Sheet music', 'Slides', 'Known', 'Problems', 'Slides file ID'];
+var SS_SEC = /^(verse|chorus|pre-?chorus|post-?chorus|bridge|tag|ending|intro|outro|interlude|refrain|vamp|instrumental|turnaround|misc(?:ellaneous)?|coda|channel|breakdown|spontaneous)(\s*\d+[a-z]?)?\s*:?$/i;
+var SS_NOWORDS = /^(intro|outro|interlude|instrumental|turnaround)/i;
+var SS_FOOT = /^(ccli song|ccli licen[cs]e|©|\(c\)|copyright|for use solely|all rights reserved|www\.ccli|words and music|words & music|music by|words by)/i;
+
+function ssFold_(s) { return String(s || '').normalize('NFKD').replace(/[̀-ͯ]/g, '').replace(/['’]/g, '').toLowerCase(); }
+function ssNorm_(s) { return ssFold_(s).replace(/[^\p{L}\p{N}\s]/gu, ' ').replace(/\s+/g, ' ').trim(); }
+function ssSafe_(s) { return String(s || '').replace(/[\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 100); }
+// the app's song key for a title in a book (the same rules as the app: a leading number is a hymn number)
+function ssSongKey_(book, title) { var m = String(title).match(/^#?(\d{1,5})([a-z]?)(?:\s*[-.):]\s*|\s+)(?=\S)/i); return book + '|' + (m ? '#' + parseInt(m[1], 10) + m[2].toLowerCase() : ssNorm_(title)); }
+// one line of words: chords, "(1.)" markers and "(To Chorus)" notes out; "ar - rived" (split by a chord) joined again
+function ssLine_(t) {
+  t = String(t || '').replace(/\[[^\]]*\]/g, '').replace(/\|/g, ' ')
+    .replace(/^\s*\(\d+\.?\)\s*/, '')
+    .replace(/\(\s*(?:to|repeat|go to|back to|optional|x\s*\d|\d+\s*x)\b[^)]*\)/gi, '')
+    .replace(/(\S)\s+-\s+(?=\S)/g, '$1').replace(/\s+-\s*$/, '')
+    .replace(/\s+/g, ' ').trim();
+  return /[\p{L}]/u.test(t) ? t : '';
+}
+function ssAddSection_(out, name) { out.sections.push({ name: name.replace(/\s*:$/, '').replace(/\s+/g, ' ').trim(), lines: [] }); }
+function ssAddLine_(out, line) {
+  var t = ssLine_(line); if (!t) return;
+  if (!out.sections.length) ssAddSection_(out, 'Verse 1');
+  var sec = out.sections[out.sections.length - 1];
+  if (sec.lines[sec.lines.length - 1] !== t) sec.lines.push(t);   // "(1.) … (2.) …" alternatives that read the same: once
+}
+function ssTidy_(out) {
+  out.sections = out.sections.filter(function (s) { return s.lines.length && !(SS_NOWORDS.test(s.name) && !s.lines.length); });
+  return out;
+}
+/** A ChordPro chord sheet (SongSelect's "ChordPro" download). */
+function ssParseCho_(text) {
+  var out = { kind: 'cho', title: '', artist: '', key: '', ccli: '', copyright: '', license: '', sections: [] };
+  String(text).replace(/\r/g, '').split('\n').forEach(function (line) {
+    var s = line.trim(), m = s.match(/^\{\s*([a-z_]+)\s*(?::\s*(.*?))?\s*\}$/i);
+    if (m) {
+      var k = m[1].toLowerCase(), v = (m[2] || '').trim();
+      if (k === 'title' || k === 't') out.title = out.title || v;
+      else if (k === 'artist') out.artist = out.artist || v;
+      else if (k === 'key') out.key = out.key || v;
+      else if (k === 'ccli') out.ccli = out.ccli || v.replace(/\D/g, '');
+      else if (k === 'ccli_license') out.license = out.license || v.replace(/\D/g, '');
+      else if (k === 'copyright') out.copyright = out.copyright || v;
+      else if (/^(c|comment|ci|comment_italic|cb|comment_box)$/.test(k) && v) ssAddSection_(out, v);
+      else if (/^(soc|start_of_chorus)$/.test(k)) ssAddSection_(out, v || 'Chorus');
+      else if (/^(sov|start_of_verse)$/.test(k)) ssAddSection_(out, v || 'Verse');
+      else if (/^(sob|start_of_bridge)$/.test(k)) ssAddSection_(out, v || 'Bridge');
+      return;
+    }
+    if (!s || s.charAt(0) === '#') return;
+    if (SS_SEC.test(s)) return ssAddSection_(out, s);
+    if (SS_FOOT.test(s)) return;
+    ssAddLine_(out, s);
+  });
+  return ssTidy_(out);
+}
+/** SongSelect's lyrics download (.txt): title, then parts ("Verse 1", "Chorus"…), then the CCLI lines. */
+function ssParseLyrics_(text) {
+  var out = { kind: 'lyrics', title: '', artist: '', key: '', ccli: '', copyright: '', license: '', sections: [] }, started = false;
+  String(text).replace(/\r/g, '').split('\n').forEach(function (line) {
+    var s = line.trim(), m;
+    if (!s) return;
+    if ((m = s.match(/CCLI\s+Song\s*(?:#|No\.?|Number)?\s*:?\s*(\d+)/i))) { out.ccli = out.ccli || m[1]; return; }
+    if ((m = s.match(/CCLI\s+Licen[cs]e\s*(?:#|No\.?|Number)?\s*:?\s*(\d+)/i))) { out.license = out.license || m[1]; return; }
+    if (/^(©|\(c\)|copyright)/i.test(s)) { out.copyright = out.copyright || s.replace(/^(©|\(c\)|copyright)\s*/i, ''); return; }
+    if (SS_FOOT.test(s)) return;
+    if (!out.title) { out.title = s; return; }
+    if (SS_SEC.test(s)) { started = true; return ssAddSection_(out, s); }
+    if (!started && !out.artist && (/[|,]/.test(s) || out.sections.length === 0)) { out.artist = s.replace(/\s*\|\s*/g, ', '); return; }
+    ssAddLine_(out, s);
+  });
+  return ssTidy_(out);
+}
+// a PDF's kind and key from its file name: "Goodness-Of-God-Vocal-Sheet-G.pdf"
+function ssPdfInfo_(name) {
+  var stem = name.replace(/\.pdf$/i, ''), low = stem.toLowerCase(), m = stem.match(/(?:^|[-_\s(])([A-G](?:b|#)?m?)\)?$/);
+  var kind = /lead/.test(low) ? 'lead' : /choral|satb|choir/.test(low) ? 'choral' : /piano/.test(low) ? 'piano' : /chord/.test(low) ? 'chords' : 'vocal';
+  return { kind: kind, key: m ? m[1] : '', stem: stem };
+}
+// lines of one part shared out over slides (at most 4 lines a slide, fewer when the lines are long)
+function ssChunks_(lines) {
+  var n = lines.length; if (!n) return [];
+  var weight = lines.reduce(function (a, l) { return a + Math.max(1, Math.ceil(l.length / 34)); }, 0);
+  var k = Math.max(Math.ceil(n / 4), Math.ceil(weight / 5)), per = Math.ceil(n / k), out = [];
+  for (var i = 0; i < n; i += per) out.push(lines.slice(i, i + per));
+  return out;
+}
+/** Slides in the library's lyric style (white, the title top left, the words big and centred, the part in the speaker
+ *  notes), as a PowerPoint blob. The page size and theme come from one of the book's own PowerPoints (so an import looks
+ *  like the rest: 4:3), or a plain new presentation if the book has none. */
+function ssTemplate_(book) {
+  var root = DriveApp.getFolderById(SLIDES_SRC), names = [book, SS_DEFAULT_BOOK];
+  for (var i = 0; i < names.length; i++) {
+    var it = root.getFoldersByName(names[i]); if (!it.hasNext()) continue;
+    var files = it.next().getFiles();
+    while (files.hasNext()) { var f = files.next(); if (/\.pptx$/i.test(f.getName())) { try { return converted_(f.getId()); } catch (e) {} } }
+  }
+  return null;
+}
+function ssBuildDeck_(title, sections, foot, book) {
+  var slides = [];
+  sections.forEach(function (sec) { ssChunks_(sec.lines).forEach(function (ch) { slides.push({ name: sec.name, lines: ch }); }); });
+  if (!slides.length) throw new Error('No words found for the slides.');
+  var tpl = null; try { tpl = ssTemplate_(book); } catch (e) {}
+  var work = folder_('SongPoint slide cache'), id;
+  if (tpl) id = DriveApp.getFileById(tpl).makeCopy(title + ' (SongPoint import)', work).getId();
+  else id = Slides.Presentations.create({ title: title + ' (SongPoint import)' }).presentationId;
+  try {
+    var pres = Slides.Presentations.get(id), W = pres.pageSize.width.magnitude, H = pres.pageSize.height.magnitude;
+    var sx = W / 9144000, sy = H / 6858000, old = (pres.slides || []).map(function (x) { return x.objectId; });
+    var layouts = pres.layouts || [], blank = null;
+    layouts.forEach(function (l) { var p = l.layoutProperties || {}; if (!blank && (/blank/i.test(p.name || '') || /blank/i.test(p.displayName || ''))) blank = l.objectId; });
+    if (!blank && pres.slides && pres.slides[0] && pres.slides[0].slideProperties) blank = pres.slides[0].slideProperties.layoutObjectId;
+    var reqs = [];
+    slides.forEach(function (s, i) {
+      var c = { objectId: 'ss_' + i, insertionIndex: i };
+      if (blank) c.slideLayoutReference = { layoutId: blank }; else c.slideLayoutReference = { predefinedLayout: 'BLANK' };
+      reqs.push({ createSlide: c });
+    });
+    old.forEach(function (o) { reqs.push({ deleteObject: { objectId: o } }); });
+    Slides.Presentations.batchUpdate({ requests: reqs }, id);
+    // empty placeholders the layout brought along: out
+    reqs = [];
+    (Slides.Presentations.get(id).slides || []).forEach(function (sl) { (sl.pageElements || []).forEach(function (el) { reqs.push({ deleteObject: { objectId: el.objectId } }); }); });
+    var black = { opaqueColor: { rgbColor: { red: 0, green: 0, blue: 0 } } };
+    var box = function (oid, page, x, y, w, h, text, font, size, bold, align, middle) {
+      reqs.push({ createShape: { objectId: oid, shapeType: 'TEXT_BOX', elementProperties: { pageObjectId: page,
+        size: { width: { magnitude: Math.round(w * sx), unit: 'EMU' }, height: { magnitude: Math.round(h * sy), unit: 'EMU' } },
+        transform: { scaleX: 1, scaleY: 1, translateX: Math.round(x * sx), translateY: Math.round(y * sy), unit: 'EMU' } } } });
+      reqs.push({ insertText: { objectId: oid, text: text } });
+      reqs.push({ updateTextStyle: { objectId: oid, textRange: { type: 'ALL' }, fields: 'fontFamily,fontSize,bold,foregroundColor',
+        style: { fontFamily: font, fontSize: { magnitude: size, unit: 'PT' }, bold: bold, foregroundColor: black } } });
+      reqs.push({ updateParagraphStyle: { objectId: oid, textRange: { type: 'ALL' }, fields: 'alignment', style: { alignment: align } } });
+      if (middle) reqs.push({ updateShapeProperties: { objectId: oid, fields: 'contentAlignment', shapeProperties: { contentAlignment: 'MIDDLE' } } });
+    };
+    slides.forEach(function (s, i) {
+      var sid = 'ss_' + i, longest = Math.max.apply(null, s.lines.map(function (l) { return l.length; }));
+      var size = longest > 38 || s.lines.length > 4 ? 28 : longest > 30 ? 32 : 36;
+      reqs.push({ updatePageProperties: { objectId: sid, fields: 'pageBackgroundFill', pageProperties: { pageBackgroundFill: { solidFill: { color: { rgbColor: { red: 1, green: 1, blue: 1 } } } } } } });
+      box('st_' + i, sid, 76320, 76320, 6000000, 459720, title, 'Times New Roman', 24, true, 'START', false);
+      box('sl_' + i, sid, 457200, 1100000, 8229600, 4658000, s.lines.join('\n'), 'Arial', size, true, 'CENTER', true);
+      if (foot && (i === 0 || i === slides.length - 1)) box('sf_' + i, sid, 457200, 6000000, 8229600, 760000, foot, 'Times New Roman', 12, false, 'CENTER', false);
+    });
+    Slides.Presentations.batchUpdate({ requests: reqs }, id);
+    var p = SlidesApp.openById(id);
+    p.getSlides().forEach(function (sl, i) { try { sl.getNotesPage().getSpeakerNotesShape().getText().setText(slides[i].name); } catch (e) {} });
+    p.saveAndClose();
+    var r = UrlFetchApp.fetch('https://docs.google.com/presentation/d/' + id + '/export/pptx', { headers: auth_(), muteHttpExceptions: true });
+    if (r.getResponseCode() !== 200) throw new Error('Making the PowerPoint failed (' + r.getResponseCode() + ').');
+    return { blob: r.getBlob(), count: slides.length };
+  } finally { try { DriveApp.getFileById(id).setTrashed(true); } catch (e) {} }
+}
+function ssSubfolder_(rootId, name) {
+  var root = DriveApp.getFolderById(rootId), it = root.getFoldersByName(name);
+  return it.hasNext() ? it.next() : root.createFolder(name);
+}
+// a file in the folder whose name (without the key and extension) is this title
+function ssExisting_(folder, title, re) {
+  var want = ssNorm_(title), it = folder.getFiles();
+  while (it.hasNext()) {
+    var f = it.next(), n = f.getName();
+    if (!re.test(n)) continue;
+    var stem = n.replace(/\.[^.]+$/, '').replace(/\s+-\s*[A-G][#b]?m?$/, '').replace(/-(vocal|lead|piano|choral|satb|chords?)-[A-G][#b]?m?$/i, '');
+    if (ssNorm_(stem) === want) return f;
+  }
+  return null;
+}
+function ssSave_(folder, name, blob, replace, existing) {
+  if (existing) { if (!replace) return null; existing.setTrashed(true); }
+  var same = folder.getFilesByName(name); while (same.hasNext()) { var g = same.next(); if (!replace) return null; g.setTrashed(true); }
+  return folder.createFile(blob.setName(name));
+}
+/** The import itself. items: [{ name, blob }]; opts: { book, known, replace }. */
+function ssProcess_(me, items, opts) {
+  var book = ssSafe_(opts.book || SS_DEFAULT_BOOK) || SS_DEFAULT_BOOK, songs = [], problems = [];
+  var find = function (ccli, title) {
+    for (var i = 0; i < songs.length; i++) {
+      if (ccli && songs[i].ccli && songs[i].ccli === ccli) return songs[i];
+      if (title && ssNorm_(songs[i].title) === ssNorm_(title) && (!ccli || !songs[i].ccli)) return songs[i];
+    }
+    var s = { ccli: ccli || '', title: title || '', cho: null, choText: '', lyr: null, pdfs: [], items: [] }; songs.push(s); return s;
+  };
+  var pdfs = [];
+  items.forEach(function (it) {
+    var name = String(it.name || ''), ext = (name.match(/\.([a-z0-9]+)$/i) || [, ''])[1].toLowerCase();
+    if (ext === 'pdf') return pdfs.push(it);
+    if (!/^(txt|cho|chordpro|chopro|pro|crd|onsong)$/.test(ext)) { problems.push(name + ': not a SongSelect file (use the ChordPro, PDF or lyrics downloads).'); it.bad = true; return; }
+    var text = it.blob.getDataAsString('UTF-8').replace(/^﻿/, '');
+    if (!text.trim()) { problems.push(name + ': the file is empty.'); it.bad = true; return; }
+    var isCho = /\{\s*(title|t)\s*:/i.test(text) || /\[[A-G][^\]\n]{0,10}\]/.test(text);
+    var p = isCho ? ssParseCho_(text) : ssParseLyrics_(text);
+    if (!p.title) p.title = name.replace(/\.[^.]+$/, '').replace(/[-_]+(chord-?pro|lyrics)([-_]+[A-G][#b]?m?)?$/i, '').replace(/[-_]+/g, ' ');
+    var s = find(p.ccli, p.title);
+    if (!s.title || (isCho && s.title !== p.title)) s.title = p.title;
+    if (isCho) { s.cho = p; s.choText = text; } else s.lyr = p;
+    if (!s.ccli) s.ccli = p.ccli;
+    s.items.push(it);
+  });
+  pdfs.forEach(function (it) {
+    var info = ssPdfInfo_(it.name), low = ssNorm_(info.stem.replace(/[-_]+/g, ' ')), hit = null;
+    songs.forEach(function (s) { if (s.ccli && it.name.indexOf(s.ccli) >= 0) hit = s; });
+    if (!hit) {
+      var best = 0;
+      songs.forEach(function (s) { var t = ssNorm_(s.title); if (t && (' ' + low + ' ').indexOf(' ' + t + ' ') >= 0 && t.length > best) { best = t.length; hit = s; } });
+    }
+    if (!hit && songs.length === 1) hit = songs[0];
+    if (!hit && !songs.length) {   // a PDF on its own: its name is the title
+      var title = info.stem.replace(/[-_]+(vocal|lead|piano|choral|satb|chords?|chord-chart|sheet|music)\b.*$/i, '').replace(/[-_]+/g, ' ').trim();
+      hit = find('', title.replace(/\b\w/g, function (c) { return c.toUpperCase(); }));
+    }
+    if (!hit) { problems.push(it.name + ': couldn\'t tell which song this PDF is for. Import it with that song\'s other files.'); it.bad = true; return; }
+    hit.pdfs.push({ it: it, info: info }); hit.items.push(it);
+  });
+  var license = '', results = [], decks = [];
+  try { license = settings_(me).ccli || ''; } catch (e) {}
+  songs.forEach(function (s) {
+    var title = ssSafe_(s.title), key = (s.cho && s.cho.key) || '', r = { title: title, book: book, ccli: s.ccli, key: key, saved: [], problems: [], known: false };
+    try {
+      if (!title) throw new Error('No song title found.');
+      // chord sheet: Chord Pro › <book> › "Title - Key.chordpro"
+      if (s.cho) {
+        var cf = ssSubfolder_(CHORDS_FOLDER, book), name = title + (key ? ' - ' + key : '') + '.chordpro';
+        var f = ssSave_(cf, name, Utilities.newBlob(s.choText, 'text/plain'), opts.replace, ssExisting_(cf, title, /\.(cho|chordpro|chopro|pro|txt|crd|onsong)$/i));
+        if (f) { try { f.setDescription('Imported from SongSelect in SongPoint by ' + (me.name || me.username) + ' on ' + new Date().toDateString()); } catch (e) {} r.chords = name; r.saved.push('chord sheet'); }
+        else r.problems.push('It already has a chord sheet (kept it; choose Replace to use the new one).');
+      }
+      // sheet music: <sheets> › <book> › "Title-vocal-Key.pdf"
+      var sf = s.pdfs.length ? ssSubfolder_(SHEETS_FOLDER, book) : null, used = {};
+      s.pdfs.forEach(function (p) {
+        var k = p.info.key || key, base = title + (k ? '-' + p.info.kind + '-' + k : ''), name = base + '.pdf';
+        for (var n = 2; used[name]; n++) name = base + ' ' + n + '.pdf';   // two PDFs of the same kind and key
+        used[name] = 1;
+        var f = ssSave_(sf, name, p.it.blob.setContentType('application/pdf'), opts.replace, null);
+        if (f) { r.sheets = (r.sheets ? r.sheets + ', ' : '') + name; if (r.saved.indexOf('sheet music') < 0) r.saved.push('sheet music'); }
+        else r.problems.push(name + ' is already there (kept it; choose Replace to use the new one).');
+      });
+      // slides: from the lyrics download if there is one (cleaner lines), otherwise from the chord sheet
+      var words = s.lyr && s.lyr.sections.length ? s.lyr : s.cho;
+      if (words && words.sections.length) {
+        var lf = ssSubfolder_(SLIDES_SRC, book), old = ssExisting_(lf, title, /\.pptx?$/i);
+        if (old && !opts.replace) r.problems.push('It already has slides (kept them; choose Replace to make new ones).');
+        else {
+          var c = (s.cho && s.cho.copyright) || (s.lyr && s.lyr.copyright) || '', authors = (s.cho && s.cho.artist) || (s.lyr && s.lyr.artist) || '';
+          var lic = license || (s.cho && s.cho.license) || (s.lyr && s.lyr.license) || '';
+          var foot = [authors ? 'Words & Music: ' + authors : '', c ? '© ' + c.replace(/^©\s*/, '') : '',
+            [s.ccli ? 'CCLI Song # ' + s.ccli : '', lic ? 'CCLI License # ' + lic : ''].filter(String).join('   ')].filter(String).join('\n');
+          var deck = ssBuildDeck_(title, words.sections, foot, book), pname = title + '.pptx';
+          var pf = ssSave_(lf, pname, deck.blob.setContentType('application/vnd.openxmlformats-officedocument.presentationml.presentation'), true, old);
+          try { pf.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW); } catch (e) {}
+          r.slides = deck.count; r.deckId = pf.getId(); r.saved.push(deck.count + ' slides');
+          decks.push({ id: pf.getId(), name: pname, book: book, updated: pf.getLastUpdated().getTime() });
+        }
+      } else if (!s.pdfs.length || s.cho || s.lyr) r.problems.push('No words found, so no slides were made.');
+      if (opts.known && r.saved.length) { setKnown_(me, { key: ssSongKey_(book, title), known: true, title: title, book: book }); r.known = true; }
+    } catch (e) { r.problems.push(String(e && e.message || e)); }
+    if (!r.saved.length) s.items.forEach(function (it) { it.bad = true; });   // nothing came of these files
+    results.push(r);
+  });
+  if (decks.length) { var it = folder_(SIMG).getFilesByName('_sources.json'); while (it.hasNext()) it.next().setTrashed(true); }   // the timer's list of PowerPoints: make it again
+  try {
+    var sh = tab_(SSLOG, SSLHEAD);
+    results.forEach(function (r) { sh.appendRow([new Date(), me.name || me.username, r.title, r.book, r.ccli ? "'" + r.ccli : '', r.key, r.chords || '', r.sheets || '', r.slides || '', r.known ? 'Yes' : '', r.problems.join(' '), r.deckId || '']); });
+    problems.forEach(function (p) { sh.appendRow([new Date(), me.name || me.username, '', book, '', '', '', '', '', '', p, '']); });
+  } catch (e) {}
+  return { ok: true, songs: results, problems: problems, decks: decks };
+}
+/** From the app: { files: [{ name, data (base64) }], book, known, replace }. Slide pictures are made by ssImages next. */
+function ssImport_(me, d) {
+  var files = (d.files || []).filter(function (f) { return f && f.name && f.data; });
+  if (!files.length) return { ok: false, error: 'No files given.' };
+  if (files.length > 40) return { ok: false, error: 'That\'s too many files at once (40 at most).' };
+  var items = files.map(function (f) { return { name: String(f.name).slice(0, 200), blob: Utilities.newBlob(Utilities.base64Decode(String(f.data)), 'application/octet-stream', String(f.name)) }; });
+  var r = ssProcess_(me, items, { book: d.book, known: !!d.known, replace: !!d.replace });
+  ssEnsureTimer_();
+  return r;
+}
+/** The slide pictures for just-imported PowerPoints (decks: [{ id, name, book, updated }]). */
+function ssImages_(d) {
+  var decks = (d.decks || []).filter(function (x) { return x && x.id; }).slice(0, 20);
+  if (!decks.length) return { ok: true, made: 0 };
+  var r = slideImagesRun_(240, 0, 1, decks.map(function (x) { return { id: String(x.id), name: String(x.name), book: String(x.book || ''), updated: Number(x.updated) || 0 }; }));
+  return r;
+}
+/** The Inbox folder: files settle for 3 minutes (Drive for desktop may still be uploading), then each book's files are
+ *  imported together; done files move to Inbox › Done, files that couldn't be used to Inbox › Problems. */
+function ssInboxRun_(force) {
+  var inbox = folder_(SS_INBOX), groups = [], newest = 0, count = 0;
+  var gather = function (folder, book) {
+    var files = [], it = folder.getFiles();
+    while (it.hasNext()) { var f = it.next(); if (f.getName() === 'desktop.ini' || /^\./.test(f.getName())) continue; files.push(f); newest = Math.max(newest, f.getLastUpdated().getTime(), f.getDateCreated().getTime()); }
+    if (files.length) { groups.push({ book: book, files: files }); count += files.length; }
+  };
+  gather(inbox, SS_DEFAULT_BOOK);
+  var subs = inbox.getFolders();
+  while (subs.hasNext()) { var b = subs.next(); if (!/^(done|problems)$/i.test(b.getName())) gather(b, b.getName()); }
+  if (!count) return { ok: true, waiting: 0, imported: [], url: inbox.getUrl() };
+  if (!force && Date.now() - newest < 3 * 60000) return { ok: true, waiting: count, imported: [], url: inbox.getUrl() };
+  var cache = CacheService.getScriptCache(); if (cache.get('ssInboxBusy')) return { ok: true, waiting: count, busy: true, imported: [], url: inbox.getUrl() };
+  cache.put('ssInboxBusy', '1', 360);   // one Inbox run at a time (the timer and the app's "Import Now")
+  var imported = [], problems = [], decks = [];
+  try {
+    var sub = function (name) { var it = inbox.getFoldersByName(name); return it.hasNext() ? it.next() : inbox.createFolder(name); };
+    var me = { name: 'SongSelect Inbox', username: 'inbox', church: HOME_CHURCH };
+    groups.forEach(function (g) {
+      var items = g.files.map(function (f) { return { name: f.getName(), blob: f.getBlob(), file: f }; });
+      var r = ssProcess_(me, items, { book: g.book });
+      imported = imported.concat(r.songs); problems = problems.concat(r.problems); decks = decks.concat(r.decks);
+      var day = Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy-MM-dd'), done = sub('Done'), dit = done.getFoldersByName(day);
+      var doneDay = dit.hasNext() ? dit.next() : done.createFolder(day);
+      items.forEach(function (it) { try { it.file.moveTo(it.bad ? sub('Problems') : doneDay); } catch (e) {} });
+    });
+  } finally { cache.remove('ssInboxBusy'); }
+  if (decks.length) try { slideImagesRun_(200, 0, 1, decks); } catch (e) {}
+  return { ok: true, waiting: 0, imported: imported, problems: problems, url: inbox.getUrl() };
+}
+function ssInboxTimer() { return JSON.stringify(ssInboxRun_(false)); }
+// the 10-minute Inbox check (made once, the first time someone imports or opens the Inbox in the app)
+function ssEnsureTimer_() {
+  try {
+    if (ScriptApp.getProjectTriggers().some(function (t) { return t.getHandlerFunction() === 'ssInboxTimer'; })) return true;
+    ScriptApp.newTrigger('ssInboxTimer').timeBased().everyMinutes(10).create(); return true;
+  } catch (e) { return false; }
+}
+/** The app's Inbox section: what's waiting, the folder link, and the latest imports. run: import what's there now. */
+function ssInbox_(me, d) {
+  var timer = ssEnsureTimer_(), r = d.run ? ssInboxRun_(true) : ssInboxRun_(false);
+  if (!d.run && r.waiting) r.note = 'Files arrived in the last few minutes; they\'ll be imported shortly.';
+  r.timer = timer;
+  var sh = tab_(SSLOG, SSLHEAD), n = sh.getLastRow() - 1, recent = [];
+  if (n > 0) sh.getRange(Math.max(2, n - 28), 1, Math.min(n, 30), SSLHEAD.length).getValues().reverse().forEach(function (x) {
+    recent.push({ at: x[0] ? new Date(x[0]).toISOString() : '', by: String(x[1]), title: String(x[2]), book: String(x[3]), ccli: String(x[4]), chords: String(x[6]), sheets: String(x[7]), slides: String(x[8]), known: String(x[9]), problems: String(x[10]) });
+  });
+  r.recent = recent;
+  return r;
+}
+/** Editor test: a deck from a sample SongSelect chord sheet, saved as "zz SongSelect test.pptx" in the slide cache folder
+ *  (the last one is thrown away first). Nothing in the library changes. */
+function testSsDeck() {
+  var text = '{title: Test Song}\n{artist: A Writer, B Writer}\n{key: G}\n{ccli: 1234567}\n{copyright: 2020 Test Music}\n\n{comment: Verse 1}\nI love You [G]Lord oh Your [C]mercy never [G]fails me\nAll my [Em7]days I\'ve been [C]held in Your [D]hands\nFrom the moment that I [Em7]wake up until I lay my head\nI will [C]sing of the [D]goodness of [G]God\n\n{comment: Chorus}\nAll my life You have been [G]faithful\nAll my life You have been [G]so so [D]good\nWith every breath that I am [G]able\n(1.) I will [C2]sing of the goodness of [G]God\n(2.) I will [C2]sing of the goodness of [Em7]God  (To Tag)\n';
+  var p = ssParseCho_(text), work = folder_('SongPoint slide cache'), old = work.getFilesByName('zz SongSelect test.pptx');
+  while (old.hasNext()) old.next().setTrashed(true);
+  var deck = ssBuildDeck_(p.title, p.sections, 'Words & Music: ' + p.artist + '\n© ' + p.copyright + '\nCCLI Song # ' + p.ccli + '   CCLI License # 665602', SS_DEFAULT_BOOK);
+  var f = work.createFile(deck.blob.setName('zz SongSelect test.pptx'));
+  Logger.log('%s slides, %s bytes, %s', deck.count, f.getSize(), f.getUrl());
+  return f.getUrl();
+}

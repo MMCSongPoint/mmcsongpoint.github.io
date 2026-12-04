@@ -711,6 +711,12 @@
   .tab.tabdrag { background: var(--row); border-radius: 10px; box-shadow: 0 4px 14px rgba(0,0,0,.25); transform: scale(1.06); position: relative; z-index: 2; }
   #tabs.reordering { overflow-x: hidden; }
   .tab { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+  .ssdrop { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 26px 14px; border: 2px dashed var(--line); border-radius: 14px; cursor: pointer; text-align: center; background: var(--panel); }
+  .ssdrop small { color: var(--muted); } .ssdrop.over, html.ssover .ssdrop { border-color: var(--accent); background: var(--row); }
+  .ssfile { display: flex; gap: 8px; align-items: center; padding: 6px 2px; border-bottom: 1px solid var(--line); font-size: 14px; } .ssfile span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .ssfile small { color: var(--muted); } .ssfile button { background: none; border: 0; color: var(--muted); font-size: 16px; cursor: pointer; }
+  .ssopts { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; margin: 12px 0 6px; font-size: 14px; } .ssopts label { display: inline-flex; gap: 6px; align-items: center; } .ssopts select { font: inherit; padding: 6px 8px; border-radius: 8px; border: 1px solid var(--line); background: var(--panel); color: var(--text); }
+  .ssres { border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; margin: 8px 0; background: var(--panel); font-size: 14px; } .ssres b { font-size: 15px; } .ssres .warn { color: #c0392b; } .ssres small { color: var(--muted); }
+  .sshead { margin: 22px 0 4px; font-size: 16px; }
   .usesum { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px; margin-bottom: 12px; }
   .usesum div { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 8px 12px; } .usesum b { display: block; font-size: 22px; } .usesum small { color: var(--muted); font-size: 12.5px; }
   .usechart { display: flex; align-items: flex-end; gap: 3px; height: 90px; padding: 6px 8px 0; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; }
@@ -1047,6 +1053,29 @@
     <input id="recQ" type="search" placeholder="Filter by title, leader or song" style="width:100%;box-sizing:border-box;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--text);font:inherit;margin-bottom:8px">
     <div class="recbar"><label><input type="checkbox" id="recAll"> Select all shown</label><span id="recCount"></span><button class="pbtn" id="recDelete" disabled style="background:var(--danger)">Delete</button></div>
     <div id="recList"><div class="vmsg">Loading…</div></div>
+  </div>
+</div>
+
+<!-- Library admins: SongSelect downloads -> chord sheet, sheet music and slides -->
+<div class="panel" id="ssPanel">
+  <div class="phead">
+    <button class="icon" data-close="ssPanel" aria-label="Back"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M15 5l-7 7 7 7"/></svg></button>
+    <h2>Import from SongSelect</h2>
+  </div>
+  <div class="pbody">
+    <p class="m" style="margin-top:0">On <a href="https://songselect.ccli.com/" target="_blank" rel="noopener">SongSelect</a>, find the song and download its <b>ChordPro</b> chord sheet, the <b>Vocal Sheet</b> PDF and the <b>Lyrics</b>. Drop the files here (several songs at once is fine). The chord sheet and sheet music are filed, slides are made from the words with the CCLI details, and the song appears in the app. New slides start <b>not approved</b>: check them before they go on the wall.</p>
+    <label class="ssdrop" id="ssDrop"><input type="file" id="ssFiles" multiple accept=".txt,.cho,.chordpro,.chopro,.pro,.pdf" hidden><b>Drop SongSelect files here</b><small>or tap to choose them</small></label>
+    <div id="ssList"></div>
+    <div class="ssopts">
+      <label>Book <select id="ssBook"></select></label>
+      <label><input type="checkbox" id="ssKnown" checked> Add to Songs We Know</label>
+      <label><input type="checkbox" id="ssReplace"> Replace files it already has</label>
+    </div>
+    <div style="display:flex;gap:8px;justify-content:flex-end;margin:6px 0 4px"><button class="pbtn ghost" id="ssClear">Clear</button><button class="pbtn" id="ssGo" disabled>Import</button></div>
+    <div id="ssOut"></div>
+    <h3 class="sshead">Drive Inbox</h3>
+    <p class="m">Files saved to <b>SongPoint › SongSelect Inbox</b> on Google Drive are imported automatically within about 10 minutes (into Worship Team, or into the book named by a subfolder, like <i>SongSelect Inbox › Misc</i>). Imported files move to <i>Done</i>; files it couldn't use go to <i>Problems</i>.</p>
+    <div id="ssInbox"><div class="vmsg" style="padding:16px">Loading…</div></div>
   </div>
 </div>
 
@@ -1468,6 +1497,7 @@
   <button class="act" id="churchesBtn" style="display:none">Churches (Super Admin)</button>
   <button class="act" id="appUseBtn">App Usage (Who Uses the App)</button>
   <button class="act" id="recordsBtn">Usage Records (Delete Entries)</button>
+  <button class="act" id="ssBtn" style="display:none">Import from SongSelect</button>
   <button class="act" id="checkBtn">Library Check (Missing Files)</button>
   <button class="act" id="midiBtn">MIDI Review (Flag Problems)</button>
   <div class="act" id="ccliRow" style="display:none;align-items:center;gap:10px;justify-content:space-between"><span>CCLI Licence Number</span><span id="ccliIn" class="ccliin" contenteditable="true" role="textbox" aria-label="CCLI Licence Number" inputmode="numeric" spellcheck="false"></span></div>
@@ -6668,6 +6698,7 @@ function renderWelcome() {
   $('#churchesBtn').style.display = isSuper() ? '' : 'none';
   $('#recordsBtn').style.display = isSuper() ? '' : 'none';
   $('#appUseBtn').style.display = isSuper() ? '' : 'none';
+  $('#ssBtn').style.display = isLibAdmin() ? '' : 'none';
   $('#shareSec').style.display = isAdmin() ? '' : 'none';   // the share links: admins only
 }
 function signOut(expired = false) {
@@ -8616,6 +8647,109 @@ function renderUsageStats() {
   if (r.since) $('#useList').insertAdjacentHTML('beforeend', `<p class="m" style="font-size:12.5px;color:var(--muted)">Tracked since ${esc(shortDate(r.since + 'T12:00'))}. Each person counts at most once every 10 minutes, so times are rough. Kept in the Activity tab of the SongPoint Log sheet.</p>`);
 }
 $('#appUseBtn').onclick = () => { closeSheet(); openPanel('appUsePanel'); loadUsageStats(); };
+
+// ------------------------------------------------------------------ Import from SongSelect (library admins)
+// The ChordPro, Vocal Sheet PDF and Lyrics downloads become a song: the server files them and makes the slides (ssImport),
+// then the slide pictures (ssImages); the app then refreshes the library. The Drive Inbox does the same on a timer.
+let ssPending = [];
+const SS_OK = /\.(txt|cho|chordpro|chopro|pro|pdf)$/i;
+function ssKind(n) { return /\.pdf$/i.test(n) ? (/lead/i.test(n) ? 'Lead sheet' : /chord/i.test(n) ? 'Chord chart PDF' : 'Vocal sheet') : /lyric/i.test(n) ? 'Lyrics' : /chord|\.(cho|chordpro|chopro|pro)$/i.test(n) ? 'Chord sheet' : 'Text'; }
+function ssRender() {
+  $('#ssList').innerHTML = ssPending.map((f, i) => `<div class="ssfile"><span>${esc(f.name)}</span><small>${ssKind(f.name)} · ${Math.max(1, Math.round(f.size / 1024))} KB</small><button data-i="${i}" aria-label="Remove">✕</button></div>`).join('');
+  $('#ssGo').disabled = !ssPending.length;
+  $('#ssGo').textContent = ssPending.length ? `Import ${ssPending.length} File${ssPending.length === 1 ? '' : 's'}` : 'Import';
+}
+function ssAdd(files) {
+  const bad = [];
+  for (const f of files) {
+    if (!SS_OK.test(f.name)) { bad.push(f.name); continue; }
+    if (f.size > 8 * 1048576) { bad.push(f.name + ' (too big)'); continue; }
+    if (!ssPending.some(x => x.name === f.name && x.size === f.size)) ssPending.push(f);
+  }
+  if (bad.length) toast(`Skipped ${bad.join(', ')}: use the ChordPro, PDF or Lyrics downloads`, 4500);
+  ssRender();
+}
+function ssBooks() {
+  const books = [...new Set(['Worship Team', ...(library.collections || []).filter(c => !/^(sfp|zions? praises|christian hymnal|other)$/i.test(normalize(c)))])];
+  const was = $('#ssBook').value || store.get('ssBook', 'Worship Team');
+  $('#ssBook').innerHTML = books.map(b => `<option${b === was ? ' selected' : ''}>${esc(b)}</option>`).join('');
+}
+function openSongSelect(files) {
+  closeSheet(); ssBooks(); openPanel('ssPanel'); ssRender(); ssInboxLoad();
+  if (files && files.length) ssAdd(files);
+}
+const ssB64 = f => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result).split(',')[1] || ''); r.onerror = () => rej(r.error); r.readAsDataURL(f); });
+function ssResultHtml(r) {
+  const bits = [r.key && 'key of ' + r.key, r.ccli && 'CCLI ' + r.ccli].filter(Boolean).join(' · ');
+  return `<div class="ssres"><b>${esc(r.title || 'Unknown song')}</b> <small>${esc(r.book || '')}${bits ? ' · ' + esc(bits) : ''}</small>
+    <div>${r.saved && r.saved.length ? '✓ ' + esc(r.saved.join(', ')) + (r.known ? ' · added to Songs We Know' : '') : '<span class="warn">Nothing was saved.</span>'}</div>
+    ${(r.problems || []).map(p => `<div class="warn">${esc(p)}</div>`).join('')}</div>`;
+}
+async function ssFinish(decks, known) {
+  if (decks && decks.length) {
+    busy(true, 'Making the slide pictures…', 'This takes about 10 seconds a song.');
+    try { await api('ssImages', { decks }); } catch {}
+  }
+  busy(true, 'Refreshing the song list…', '');
+  try { if (known) await loadKnown(); await sync(); } finally { busy(false); }
+}
+$('#ssGo').onclick = async () => {
+  if (!ssPending.length) return;
+  if (!navigator.onLine) return toast('Connect to the internet to import');
+  const book = $('#ssBook').value || 'Worship Team', known = $('#ssKnown').checked, replace = $('#ssReplace').checked;
+  store.set('ssBook', book);
+  if (!(await serverUp())) return toast('Can\'t reach the SongPoint server right now. Try again in a minute.', 4500);
+  busy(true, 'Importing…', 'Filing the files and making the slides. This can take a minute.');
+  let r;
+  try {
+    const files = [];
+    for (const f of ssPending) files.push({ name: f.name, data: await ssB64(f) });
+    r = await api('ssImport', { files, book, known, replace });
+  } catch { busy(false); return toast('Couldn\'t import. Check the internet connection.', 4500); }
+  if (!r || !r.ok) { busy(false); return toast((r && r.error) || 'Couldn\'t import', 4500); }
+  $('#ssOut').innerHTML = (r.songs || []).map(ssResultHtml).join('') + (r.problems || []).map(p => `<div class="ssres"><span class="warn">${esc(p)}</span></div>`).join('');
+  ssPending = []; ssRender();
+  await ssFinish(r.decks, known);
+  const n = (r.songs || []).filter(x => x.saved && x.saved.length).length;
+  toast(n ? `Imported ${n} song${n === 1 ? '' : 's'}` : 'Nothing was imported', 3500);
+  ssInboxLoad();
+};
+$('#ssClear').onclick = () => { ssPending = []; ssRender(); $('#ssOut').innerHTML = ''; };
+$('#ssFiles').onchange = e => { ssAdd([...e.target.files]); e.target.value = ''; };
+$('#ssList').onclick = e => { const b = e.target.closest('button[data-i]'); if (b) { ssPending.splice(+b.dataset.i, 1); ssRender(); } };
+const ssDrop = $('#ssDrop');
+ssDrop.addEventListener('dragover', e => { e.preventDefault(); ssDrop.classList.add('over'); });
+ssDrop.addEventListener('dragleave', () => ssDrop.classList.remove('over'));
+ssDrop.addEventListener('drop', e => { e.preventDefault(); e.stopPropagation(); ssDrop.classList.remove('over'); document.documentElement.classList.remove('ssover'); ssAdd([...e.dataTransfer.files]); });
+// SongSelect files dropped anywhere on the app (library admins): open the import with them
+const ssDragFiles = e => isLibAdmin() && e.dataTransfer && [...e.dataTransfer.types].includes('Files');
+window.addEventListener('dragover', e => { if (!ssDragFiles(e)) return; e.preventDefault(); document.documentElement.classList.add('ssover'); });
+window.addEventListener('dragleave', e => { if (!e.relatedTarget) document.documentElement.classList.remove('ssover'); });
+window.addEventListener('drop', e => {
+  document.documentElement.classList.remove('ssover');
+  if (!ssDragFiles(e)) return;
+  const files = [...e.dataTransfer.files].filter(f => SS_OK.test(f.name));
+  e.preventDefault();
+  if (!files.length) return toast('Drop the ChordPro, PDF or Lyrics files from SongSelect');
+  if ($('#ssPanel').classList.contains('show')) ssAdd(files); else openSongSelect(files);
+});
+async function ssInboxLoad(run = false) {
+  const el = $('#ssInbox');
+  if (run) el.innerHTML = '<div class="vmsg" style="padding:16px">Importing what\'s in the Inbox…</div>';
+  let r;
+  try { r = await api('ssInbox', { run }); } catch { el.innerHTML = '<div class="vmsg" style="padding:16px">Connect to the internet to see the Inbox.</div>'; return; }
+  if (!r || !r.ok) { el.innerHTML = `<div class="vmsg" style="padding:16px">${esc((r && r.error) || 'Couldn\'t check the Inbox.')}</div>`; return; }
+  const when = t => { const d = new Date(t); return isNaN(d) ? '' : d.toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }); };
+  el.innerHTML = `<div style="display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:4px 0 10px">
+      ${r.url ? `<a class="pbtn ghost" href="${esc(r.url)}" target="_blank" rel="noopener">Open the Inbox Folder</a>` : ''}
+      <button class="pbtn ghost" id="ssInboxRun">${r.waiting ? `Import ${r.waiting} Waiting File${r.waiting === 1 ? '' : 's'} Now` : 'Check the Inbox Now'}</button></div>
+    ${r.busy ? '<p class="m">An import is running right now.</p>' : r.note ? `<p class="m">${esc(r.note)}</p>` : ''}
+    ${(r.imported || []).length ? (r.imported.map(ssResultHtml).join('')) : ''}
+    ${(r.recent || []).length ? `<h3 class="sshead" style="margin-top:12px">Recent Imports</h3>` + r.recent.map(x => `<div class="ssfile" style="align-items:flex-start"><span style="white-space:normal"><b>${esc(x.title || '(problem)')}</b> <small>${esc(x.book)}${x.slides ? ' · ' + esc(x.slides) + ' slides' : ''}${x.chords ? ' · chords' : ''}${x.sheets ? ' · sheet music' : ''}</small>${x.problems ? `<br><small class="warn" style="color:#c0392b">${esc(x.problems)}</small>` : ''}</span><small>${esc(when(x.at))}<br>${esc(x.by)}</small></div>`).join('') : ''}`;
+  $('#ssInboxRun').onclick = () => ssInboxLoad(true);
+  if (run && (r.imported || []).length) { await ssFinish([], true); toast(`Imported ${r.imported.length} song${r.imported.length === 1 ? '' : 's'} from the Inbox`); }
+}
+$('#ssBtn').onclick = () => openSongSelect();
 $('#useRefresh').onclick = loadUsageStats;
 $('#useQ').addEventListener('input', renderUsageStats); $('#useChurch').onchange = renderUsageStats;
 $('#recordsBtn').onclick = () => { closeSheet(); recSel.clear(); $('#recQ').value = ''; openPanel('recordsPanel'); loadRecords(); };
