@@ -259,7 +259,7 @@ function activityStats_() {
 }
 
 // ------------------------------------------------------------------ request handling
-function doGet() { return json_({ ok: true, app: 'MMC SongPoint server', version: 75 }); }
+function doGet() { return json_({ ok: true, app: 'MMC SongPoint server', version: 76 }); }
 
 function doPost(e) {
   var d;
@@ -1907,7 +1907,7 @@ function ssParseLyrics_(text) {
 }
 // a PDF's kind and key from its file name: "Goodness-Of-God-Vocal-Sheet-G.pdf"
 function ssPdfInfo_(name) {
-  var stem = name.replace(/\.pdf$/i, ''), low = stem.toLowerCase(), m = stem.match(/(?:^|[-_\s(])([A-G](?:b|#)?m?)\)?$/);
+  var stem = name.replace(/\.pdf$/i, '').replace(/(?:[\s_]*\(\d{1,2}\)|_\d{1,2})$/, ''), low = stem.toLowerCase(), m = stem.match(/(?:^|[-_\s(])([A-G](?:b|#)?m?)\)?$/);
   var kind = /lead/.test(low) ? 'lead' : /choral|satb|choir/.test(low) ? 'choral' : /piano/.test(low) ? 'piano' : /chord/.test(low) ? 'chords' : 'vocal';
   return { kind: kind, key: m ? m[1] : '', stem: stem };
 }
@@ -1931,9 +1931,22 @@ function ssTemplate_(book) {
   }
   return null;
 }
-function ssBuildDeck_(title, sections, foot, book) {
+function ssBuildDeck_(title, sections, foot, book, music) {
   var slides = [];
-  sections.forEach(function (sec) { ssChunks_(sec.lines).forEach(function (ch) { slides.push({ name: sec.name, lines: ch }); }); });
+  if (music && music.length) {
+    // the vocal sheet's systems, in order: two on a slide when they fit at full width, otherwise one
+    // (up to three short ones, as in a lead sheet)
+    var r = 9144000 * 0.94, room = 6858000 * (5.35 / 7.5), gap = 6858000 * (0.12 / 7.5);
+    for (var i = 0; i < music.length; ) {
+      var take = [music[i]], used = r * music[i].h / music[i].w;
+      while (take.length < 3 && i + take.length < music.length) {
+        var m = music[i + take.length], h = r * m.h / m.w;
+        if (used + gap + h > room) break;
+        take.push(m); used += gap + h;
+      }
+      slides.push({ name: '', imgs: take }); i += take.length;
+    }
+  } else sections.forEach(function (sec) { ssChunks_(sec.lines).forEach(function (ch) { slides.push({ name: sec.name, lines: ch }); }); });
   if (!slides.length) throw new Error('No words found for the slides.');
   var tpl = null; try { tpl = ssTemplate_(book); } catch (e) {}
   var work = folder_('SongPoint slide cache'), id;
@@ -1968,16 +1981,29 @@ function ssBuildDeck_(title, sections, foot, book) {
       if (middle) reqs.push({ updateShapeProperties: { objectId: oid, fields: 'contentAlignment', shapeProperties: { contentAlignment: 'MIDDLE' } } });
     };
     slides.forEach(function (s, i) {
-      var sid = 'sspage_' + i, longest = Math.max.apply(null, s.lines.map(function (l) { return l.length; }));
-      var size = longest > 38 || s.lines.length > 4 ? 28 : longest > 30 ? 32 : 36;
+      var sid = 'sspage_' + i, longest = s.lines ? Math.max.apply(null, s.lines.map(function (l) { return l.length; })) : 0;
+      var size = longest > 38 || (s.lines && s.lines.length > 4) ? 28 : longest > 30 ? 32 : 36;
       reqs.push({ updatePageProperties: { objectId: sid, fields: 'pageBackgroundFill', pageProperties: { pageBackgroundFill: { solidFill: { color: { rgbColor: { red: 1, green: 1, blue: 1 } } } } } } });
       box('sstitle_' + i, sid, 76320, 76320, 6000000, 459720, title, 'Times New Roman', 24, true, 'START', false);
-      box('sslines_' + i, sid, 457200, 1100000, 8229600, 4658000, s.lines.join('\n'), 'Arial', size, true, 'CENTER', true);
+      if (s.lines) box('sslines_' + i, sid, 457200, 1100000, 8229600, 4658000, s.lines.join('\n'), 'Arial', size, true, 'CENTER', true);
       if (foot && (i === 0 || i === slides.length - 1)) box('ssfoot_' + i, sid, 457200, 6000000, 8229600, 760000, foot, 'Times New Roman', 12, false, 'CENTER', false);
     });
     Slides.Presentations.batchUpdate({ requests: reqs }, id);
     var p = SlidesApp.openById(id);
-    p.getSlides().forEach(function (sl, i) { try { sl.getNotesPage().getSpeakerNotesShape().getText().setText(slides[i].name); } catch (e) {} });
+    var pts = function (emu) { return emu / 12700; };
+    p.getSlides().forEach(function (sl, i) {
+      try { if (slides[i].name) sl.getNotesPage().getSpeakerNotesShape().getText().setText(slides[i].name); } catch (e) {}
+      var im = slides[i].imgs; if (!im) return;
+      // centred in the space under the title (and above the footer)
+      var full = W * 0.94, top = H * (0.62 / 7.5), room = H * (5.35 / 7.5), gp = H * (0.12 / 7.5);
+      var hs = im.map(function (m) { return full * m.h / m.w; }), tot = hs.reduce(function (a, b) { return a + b; }, 0) + gp * (im.length - 1);
+      var k = Math.min(1, room / tot), y = top + (room - tot * k) / 2;
+      im.forEach(function (m, j) {
+        var w = full * k, h = hs[j] * k;
+        sl.insertImage(m.blob, pts((W - w) / 2), pts(y), pts(w), pts(h));
+        y += h + gp * k;
+      });
+    });
     p.saveAndClose();
     var r = UrlFetchApp.fetch('https://docs.google.com/presentation/d/' + id + '/export/pptx', { headers: auth_(), muteHttpExceptions: true });
     if (r.getResponseCode() !== 200) throw new Error('Making the PowerPoint failed (' + r.getResponseCode() + ').');
@@ -2068,9 +2094,14 @@ function ssProcess_(me, items, opts) {
         if (f) { r.sheets = (r.sheets ? r.sheets + ', ' : '') + name; if (r.saved.indexOf('sheet music') < 0) r.saved.push('sheet music'); }
         else r.problems.push(name + ' is already there (kept it; choose Replace to use the new one).');
       });
-      // slides: from the lyrics download if there is one (cleaner lines), otherwise from the chord sheet
-      var words = s.lyr && s.lyr.sections.length ? s.lyr : s.cho;
-      if (words && words.sections.length) {
+      // slides: the music from the vocal sheet if the app cut it into systems; otherwise words from the lyrics download
+      // (cleaner lines) or the chord sheet
+      var words = s.lyr && s.lyr.sections.length ? s.lyr : s.cho, music = null;
+      ['vocal', 'lead', 'choral', 'piano'].forEach(function (kind) {
+        if (music) return;
+        s.pdfs.forEach(function (p) { if (!music && p.info.kind === kind && p.it.music && p.it.music.length) music = p.it.music; });
+      });
+      if (music || (words && words.sections.length)) {
         var lf = ssSubfolder_(SLIDES_SRC, book), old = ssExisting_(lf, title, /\.pptx?$/i);
         if (old && !opts.replace) r.problems.push('It already has slides (kept them; choose Replace to make new ones).');
         else {
@@ -2078,10 +2109,10 @@ function ssProcess_(me, items, opts) {
           var lic = license || (s.cho && s.cho.license) || (s.lyr && s.lyr.license) || '';
           var foot = [authors ? 'Words & Music: ' + authors : '', c ? '© ' + c.replace(/^©\s*/, '') : '',
             [s.ccli ? 'CCLI Song # ' + s.ccli : '', lic ? 'CCLI License # ' + lic : ''].filter(String).join('   ')].filter(String).join('\n');
-          var deck = ssBuildDeck_(title, words.sections, foot, book), pname = title + '.pptx';
+          var deck = ssBuildDeck_(title, words ? words.sections : [], foot, book, music), pname = title + '.pptx';
           var pf = ssSave_(lf, pname, deck.blob.setContentType('application/vnd.openxmlformats-officedocument.presentationml.presentation'), true, old);
           try { pf.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW); } catch (e) {}
-          r.slides = deck.count; r.deckId = pf.getId(); r.saved.push(deck.count + ' slides');
+          r.slides = deck.count; r.deckId = pf.getId(); r.saved.push(deck.count + (music ? ' slides with music' : ' slides'));
           decks.push({ id: pf.getId(), name: pname, book: book, updated: pf.getLastUpdated().getTime() });
         }
       } else if (!s.pdfs.length || s.cho || s.lyr) r.problems.push('No words found, so no slides were made.');
@@ -2105,7 +2136,14 @@ function ssImport_(me, d) {
   if (files.length > 40) return { ok: false, error: 'That\'s too many files at once (40 at most).' };
   var book = String(d.book || '');
   if (!canImportTo_(me, book)) return { ok: false, error: 'You can\'t import into “' + book + '”. Pick one of your church\'s lists or your private list.' };
-  var items = files.map(function (f) { return { name: String(f.name).slice(0, 200), blob: Utilities.newBlob(Utilities.base64Decode(String(f.data)), 'application/octet-stream', String(f.name)) }; });
+  var items = files.map(function (f) {
+    var it = { name: String(f.name).slice(0, 200), blob: Utilities.newBlob(Utilities.base64Decode(String(f.data)), 'application/octet-stream', String(f.name)) };
+    // a sheet-music PDF the app cut into systems (PNG pictures of each line of music, in order)
+    if (Array.isArray(f.music) && f.music.length) it.music = f.music.slice(0, 60).filter(function (m) { return m && m.data && m.w > 0 && m.h > 0; }).map(function (m, i) {
+      return { w: Number(m.w), h: Number(m.h), blob: Utilities.newBlob(Utilities.base64Decode(String(m.data)), 'image/png', 'system' + (i + 1) + '.png') };
+    });
+    return it;
+  });
   var r = ssProcess_(me, items, { book: book, known: !!d.known && book.indexOf(PRIVATE_PREFIX) !== 0, replace: !!d.replace });
   ssEnsureTimer_();
   return r;

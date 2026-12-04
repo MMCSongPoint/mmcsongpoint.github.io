@@ -1086,7 +1086,7 @@
     <h2>Import from SongSelect</h2>
   </div>
   <div class="pbody">
-    <p class="m" style="margin-top:0">On <a href="https://songselect.ccli.com/" target="_blank" rel="noopener">SongSelect</a>, find the song and download its <b>ChordPro</b> chord sheet, the <b>Vocal Sheet</b> PDF and the <b>Lyrics</b>. Drop the files here (several songs at once is fine). The chord sheet and sheet music are filed, slides are made from the words with the CCLI details, and the song appears in the app. New slides start <b>not approved</b>: check them before they go on the wall.</p>
+    <p class="m" style="margin-top:0">On <a href="https://songselect.ccli.com/" target="_blank" rel="noopener">SongSelect</a>, find the song and download its <b>ChordPro</b> chord sheet, the <b>Vocal Sheet</b> PDF and the <b>Lyrics</b>. Drop the files here (several songs at once is fine). The chord sheet and sheet music are filed, slides are made from the vocal sheet's music (or from the words, without one) with the CCLI details, and the song appears in the app. New slides start <b>not approved</b>: check them before they go on the wall.</p>
     <label class="ssdrop" id="ssDrop"><input type="file" id="ssFiles" multiple accept=".txt,.cho,.chordpro,.chopro,.pro,.pdf" hidden><b>Drop SongSelect files here</b><small>or tap to choose them</small></label>
     <div id="ssList"></div>
     <div class="ssopts">
@@ -4586,6 +4586,92 @@ async function prPdf() {
     prPdfLib.GlobalWorkerOptions.workerSrc = base + 'pdf.worker.min.mjs';
   }
   return prPdfLib;
+}
+
+// A sheet-music PDF (SongSelect's vocal or lead sheet) cut into its systems (each line of music with its words), for
+// music slides. Staves are found from their five long lines; staves joined by a barline at the left edge are one system.
+// The title, credits, page headers and CCLI footer (text in the PDF) are blanked first. Returns PNG pieces in order, or
+// { systems: [], why } when the PDF doesn't look like printed music.
+async function ssMusicSystems(buf) {
+  const lib = await prPdf(), pdf = await lib.getDocument({ data: new Uint8Array(buf) }).promise, out = [];
+  const LABEL = /^(verse|chorus|pre-?chorus|bridge|tag|intro|outro|ending|interlude|instrumental|refrain|coda|vamp|turnaround|\d+\.?)\b/i;
+  for (let pn = 1; pn <= Math.min(pdf.numPages, 12); pn++) {
+    const page = await pdf.getPage(pn), vp0 = page.getViewport({ scale: 1 }), vp = page.getViewport({ scale: 1700 / vp0.width });
+    const cv = document.createElement('canvas'); cv.width = Math.round(vp.width); cv.height = Math.round(vp.height);
+    const cx = cv.getContext('2d', { willReadFrequently: true }); cx.fillStyle = '#fff'; cx.fillRect(0, 0, cv.width, cv.height);
+    await page.render({ canvasContext: cx, viewport: vp }).promise;
+    const W = cv.width, H = cv.height;
+    const dark = () => { const d = cx.getImageData(0, 0, W, H).data, a = new Uint8Array(W * H); for (let i = 0; i < W * H; i++) a[i] = (d[i * 4] * 3 + d[i * 4 + 1] * 6 + d[i * 4 + 2]) < 1850 ? 1 : 0; return a; };
+    let a = dark();
+    // staff lines: rows with one long dark run
+    const lines = [];
+    for (let y = 0; y < H; y++) {
+      let best = 0, cur = 0, gap = 0; const o = y * W;   // (a gap of a few pixels is allowed: scanned pages)
+      for (let x = 0; x < W; x++) { if (a[o + x]) { cur += gap + 1; gap = 0; } else if (cur && ++gap > 3) { cur = 0; gap = 0; } if (cur > best) best = cur; }
+      if (best > W * 0.4) { const l = lines[lines.length - 1]; if (l && y - l.b <= 1) l.b = y; else lines.push({ t: y, b: y }); }
+    }
+    const staves = [];
+    for (let i = 0; i + 4 < lines.length; ) {
+      const c = lines.slice(i, i + 5).map(l => (l.t + l.b) / 2), g = c.slice(1).map((v, k) => v - c[k]);
+      if (Math.max(...g) < Math.min(...g) * 1.6 && Math.max(...g) < H * 0.03) {
+        let x0 = 0; const o = lines[i].t * W; while (x0 < W && !a[o + x0]) x0++;
+        staves.push({ t: lines[i].t, b: lines[i + 4].b, x0 }); i += 5;
+      } else i++;
+    }
+    if (!staves.length) continue;
+    const sh = staves[0].b - staves[0].t;
+    // systems: staves joined at the left by a barline or brace
+    const systems = [[staves[0]]];
+    for (const st of staves.slice(1)) {
+      const p = systems[systems.length - 1].slice(-1)[0], x0 = Math.min(p.x0, st.x0); let on = 0;
+      for (let y = p.b; y < st.t; y++) { let hit = 0; for (let x = Math.max(0, x0 - 3); x < Math.min(W, x0 + 5); x++) if (a[y * W + x]) { hit = 1; break; } on += hit; }
+      if (on >= (st.t - p.b) * 0.85) systems[systems.length - 1].push(st); else systems.push([st]);
+    }
+    // a lone staff as close to the one above it as the staves inside a system are: the join was missed (blurry scans)
+    const inner = systems.filter(x => x.length > 1).flatMap(x => x.slice(1).map((st, i) => st.t - x[i].b)).sort((p, q) => p - q);
+    if (inner.length) {
+      const gIn = inner[inner.length >> 1];
+      for (let k = systems.length - 1; k > 0; k--) {
+        const prev = systems[k - 1], st = systems[k][0];
+        if (systems[k].length === 1 && prev.length >= 1 && st.t - prev[prev.length - 1].b <= gIn * 1.25) { prev.push(...systems[k]); systems.splice(k, 1); }
+      }
+    }
+    // blank out the page's own text: title and credits above the music, page headers, the CCLI footer
+    let hasText = false;
+    try {
+      const tc = await page.getTextContent(), firstTop = systems[0][0].t;
+      hasText = tc.items.some(it => (it.str || '').trim());
+      cx.fillStyle = '#fff';
+      for (const it of tc.items) {
+        const str = (it.str || '').trim(); if (!str) continue;
+        const m = lib.Util.transform(vp.transform, it.transform), fh = Math.hypot(m[2], m[3]), x = m[4], y = m[5] - fh, w = (it.width || 0) * vp.scale;
+        const foot = /ccli|©|copyright|terms of use|for use solely|all rights reserved|songselect|www\./i.test(str);
+        const head = y + fh < firstTop - sh * 0.95 && !LABEL.test(str) || (pn > 1 && y < firstTop && /\s-\s*\d+$/.test(str));
+        if (foot || head) cx.fillRect(x - 2, y - fh * 0.25, w + 4, fh * 1.55);
+      }
+      a = dark();
+    } catch {}
+    const ink = new Uint8Array(H); for (let y = 0; y < H; y++) { const o = y * W; for (let x = 0; x < W; x++) if (a[o + x]) { ink[y] = 1; break; } }
+    const cut = (y0, y1) => { let best = 0, at = null, st = null; for (let y = y0; y < y1; y++) { if (!ink[y]) { if (st === null) st = y; if (y - st + 1 > best) { best = y - st + 1; at = (st + y) >> 1; } } else st = null; } return at; };
+    systems.forEach((sy, k) => {
+      const top = sy[0].t, bot = sy[sy.length - 1].b;
+      let y0 = k ? cut(systems[k - 1].slice(-1)[0].b, top) : cut(0, top), y1 = k + 1 < systems.length ? cut(bot, systems[k + 1][0].t) : cut(bot, H);
+      if (y0 === null) y0 = Math.max(0, top - sh); if (y1 === null) y1 = Math.min(H, bot + sh);
+      // a page that's only a picture has no text to blank: keep to the music's own surroundings (chords, labels, words)
+      const up = hasText ? sh * 3.5 : sh * 2.1, down = hasText ? sh * 3.5 : sh * 2.3;
+      if (y0 < top - up) { y0 = Math.round(top - up); while (y0 < top && ink[y0]) y0++; }
+      if (y1 > bot + down) { y1 = Math.round(bot + down); while (y1 > bot && ink[y1 - 1]) y1--; }
+      // trim to the ink
+      while (y0 < top && !ink[y0]) y0++; while (y1 > bot && !ink[y1 - 1]) y1--;
+      let x0 = W, x1 = 0; for (let y = y0; y < y1; y++) { const o = y * W; for (let x = 0; x < W; x++) if (a[o + x]) { if (x < x0) x0 = x; if (x > x1) x1 = x; } }
+      const pad = 14; y0 = Math.max(0, y0 - pad); y1 = Math.min(H, y1 + pad); x0 = Math.max(0, x0 - pad); x1 = Math.min(W - 1, x1 + pad);
+      const c2 = document.createElement('canvas'); c2.width = x1 - x0 + 1; c2.height = y1 - y0;
+      c2.getContext('2d').drawImage(cv, x0, y0, c2.width, c2.height, 0, 0, c2.width, c2.height);
+      out.push({ data: c2.toDataURL('image/png').split(',')[1], w: c2.width, h: c2.height, page: pn, staves: sy.length });
+    });
+  }
+  if (!out.length) return { systems: [], why: 'no music found in it' };
+  return { systems: out };
 }
 const prFile = s => s && s.slides && s.slides[0];
 // Which part of the song a slide is: its speaker note ("Verse 1", "Chorus"), or the marker printed on the slide
@@ -8772,12 +8858,23 @@ $('#ssGo').onclick = async () => {
   busy(true, 'Importing…', 'Filing the files and making the slides. This can take a minute.');
   let r;
   try {
-    const files = [];
-    for (const f of ssPending) files.push({ name: f.name, data: await ssB64(f) });
+    const files = [], noMusic = [];
+    for (const f of ssPending) {
+      const item = { name: f.name, data: await ssB64(f) };
+      // sheet music: cut into its lines of music for the slides (the server uses the vocal sheet's, if there's one)
+      if (/\.pdf$/i.test(f.name)) {
+        busy(true, 'Reading the sheet music…', f.name);
+        try { const m = await ssMusicSystems(await f.arrayBuffer()); if (m.systems.length) item.music = m.systems.map(x => ({ data: x.data, w: x.w, h: x.h })); else noMusic.push(f.name); }
+        catch { noMusic.push(f.name); }
+        busy(true, 'Importing…', 'Filing the files and making the slides. This can take a minute.');
+      }
+      files.push(item);
+    }
     r = await api('ssImport', { files, book, known, replace });
   } catch { busy(false); return toast('Couldn\'t import. Check the internet connection.', 4500); }
   if (!r || !r.ok) { busy(false); return toast((r && r.error) || 'Couldn\'t import', 4500); }
   $('#ssOut').innerHTML = (r.songs || []).map(ssResultHtml).join('') + (r.problems || []).map(p => `<div class="ssres"><span class="warn">${esc(p)}</span></div>`).join('');
+  if (noMusic.length) $('#ssOut').innerHTML += `<div class="ssres"><small>Couldn't find the music in ${esc(noMusic.join(', '))}, so ${noMusic.length === 1 ? 'it was' : 'they were'} filed as sheet music only.</small></div>`;
   ssPending = []; ssRender();
   await ssFinish(r.decks, known && !isPrivateBook(book));
   const n = (r.songs || []).filter(x => x.saved && x.saved.length).length;
