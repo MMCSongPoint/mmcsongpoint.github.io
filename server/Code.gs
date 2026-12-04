@@ -71,7 +71,7 @@ var GUEST_BLOCKED = ['chordIssueAdd', 'chordIssueDelete', 'changePassword', 'bui
 // A visitor (joined by QR code, no account) can only follow the performance they joined.
 var VISITOR_OK = ['me', 'perfJoin', 'perfSend', 'perfPoll', 'perfState', 'file', 'slideDeck', 'deckFile', 'slideLive', 'getArrangements', 'slideSections',
   'slidesApproved', 'mp3Approved', 'getKnown', 'getTuneMains', 'getKeyChecks', 'getTextDocs', 'slideImagesIndex', 'slideChordsIndex', 'slideChordsGet'];
-var SUPER_ONLY = ['scoresIndex', 'activityStats', 'logRecords', 'deleteLog', 'mp3Issues', 'mp3Review', 'mp3IssueDelete', 'getIgnored', 'setIgnored', 'setTextDoc'];
+var SUPER_ONLY = ['archiveFiles', 'scoresIndex', 'activityStats', 'logRecords', 'deleteLog', 'mp3Issues', 'mp3Review', 'mp3IssueDelete', 'getIgnored', 'setIgnored', 'setTextDoc'];
 var LIBRARY_ADMIN = ['setIgnored', 'setTextDoc', 'setSlidesApproved', 'setSlideSections', 'slideImagesRun', 'slideChordsSave', 'chordSave', 'slideImagesIndexBuild',
   'slideImagesShare', 'slideImagesStatus', 'verseCountsBuild', 'slideImagesDedupe', 'mp3Review', 'mp3IssueDelete', 'setTuneMain'];
 var CHORDS_FOLDER = '1ep5r5BFyVg9Wu9tZvkEKQwcZc4Lm2tGQ';   // Chord Pro (one subfolder per book): uploaded chord sheets go here
@@ -259,7 +259,7 @@ function activityStats_() {
 }
 
 // ------------------------------------------------------------------ request handling
-function doGet() { return json_({ ok: true, app: 'MMC SongPoint server', version: 70 }); }
+function doGet() { return json_({ ok: true, app: 'MMC SongPoint server', version: 71 }); }
 
 function doPost(e) {
   var d;
@@ -382,6 +382,7 @@ function handle_(d) {
   if (a === 'logRecords') return logRecords_(me);
   if (a === 'activityStats') return activityStats_();
   if (a === 'scoresIndex') return scoresIndex_(d);
+  if (a === 'archiveFiles') return archiveFiles_(me, d);
   if (a === 'deleteLog') return deleteLog_(me, d);
   return { ok: false, error: 'Unknown action' };
 }
@@ -1532,6 +1533,43 @@ function slideImagesStatus_() {
 }
 // ---- which song has pictures where: Slide Images/_index.json, PowerPoint file id -> { f: song folder, n: pictures, t: newest picture, u: PowerPoint's date }
 // (the pictures are made by "Save slides as pictures" on a Windows computer, or by slideImagesRun_ above)
+// Super Admin: move songs' files out of the library into an archive folder in SongPoint (nothing is deleted): each file
+// goes into a subfolder named for the folder it came from ("Chord Pro", "Song PDFs"…, keeping the book under it), and the
+// slide pictures / slide chords folders of a moved PowerPoint go along. "_moved.csv" there lists what moved from where.
+// d: { archive: 'Removed from Misc', book: 'Misc', ids: [file ids] }
+function archiveFiles_(me, d) {
+  var home = home_(), name = String(d.archive || 'Archive').replace(/[\\/:*?"<>|]/g, ''), book = String(d.book || '');
+  var it = home.getFoldersByName(name), arch = it.hasNext() ? it.next() : home.createFolder(name);
+  var sub = function (top) {
+    var a = arch.getFoldersByName(top), f = a.hasNext() ? a.next() : arch.createFolder(top);
+    if (!book) return f; var b = f.getFoldersByName(book); return b.hasNext() ? b.next() : f.createFolder(book);
+  };
+  var bookFolder = function (top) { var t = home.getFoldersByName(top); if (!t.hasNext()) return null; var b = t.next().getFoldersByName(book); return b.hasNext() ? b.next() : null; };
+  var log = [], moved = 0, failed = [];
+  (d.ids || []).forEach(function (id) {
+    try {
+      var f = DriveApp.getFileById(String(id)), p = f.getParents(), parent = p.hasNext() ? p.next() : null;
+      var gp = parent && parent.getParents().hasNext() ? parent.getParents().next() : null;
+      var top = gp && gp.getName() !== home.getName() ? gp.getName() : (parent ? parent.getName() : 'Other');
+      f.moveTo(sub(top)); moved++; log.push([f.getName(), top + '/' + (parent ? parent.getName() : ''), parent ? parent.getId() : '']);
+      if (/\.pptx?$/i.test(f.getName()) && book) {   // its slide pictures and slide chords (folders or files named like the deck)
+        var base = f.getName().replace(/\.pptx?$/i, '').toLowerCase();
+        ['Slide Images', 'Slide Chords'].forEach(function (t) {
+          var bf = bookFolder(t); if (!bf) return;
+          var fi = bf.getFolders(); while (fi.hasNext()) { var x = fi.next(); if (x.getName().toLowerCase() === base) { x.moveTo(sub(t)); log.push([x.getName() + '/', t + '/' + book, bf.getId()]); } }
+          var ff = bf.getFiles(); while (ff.hasNext()) { var y = ff.next(); if (y.getName().replace(/\.[^.]+$/, '').toLowerCase() === base) { y.moveTo(sub(t)); log.push([y.getName(), t + '/' + book, bf.getId()]); } }
+        });
+      }
+    } catch (e) { failed.push(String(id) + ': ' + e.message); }
+  });
+  if (log.length) {
+    var csv = log.map(function (r) { return r.map(function (c) { return '"' + String(c).replace(/"/g, '""') + '"'; }).join(','); }).join('\n') + '\n';
+    var lf = arch.getFilesByName('_moved.csv');
+    if (lf.hasNext()) { var l = lf.next(); l.setContent(l.getBlob().getDataAsString() + csv); } else arch.createFile('_moved.csv', 'Name,From,From folder id\n' + csv, MimeType.CSV);
+  }
+  return { ok: true, moved: moved, extra: log.length - moved, failed: failed, folder: arch.getUrl() };
+}
+
 // Library check: which hymns have a score (SongPoint › Hymnal Scores › <book> › "NNN Title.mxl"), and the copyright list
 // (Hymnal Scores › _tools › copyright.csv: Book, No., Status, Note) of hymns whose score wasn't made, or was made with a
 // part left out, because of copyright. Kept for 15 minutes.
