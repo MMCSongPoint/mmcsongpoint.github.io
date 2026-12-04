@@ -67,7 +67,7 @@ function setUserChurch_(d) {
 var ROUNDS = 2000;
 // A guest account (shared, e.g. for visiting musicians): views songs and follows presentations; nothing else.
 var GUEST_BLOCKED = ['shareSong', 'sharedAdd', 'sharedDismiss', 'chordIssueAdd', 'chordIssueDelete', 'changePassword', 'buildSlides', 'slidesExists', 'replaceSlides', 'finalizeSlides', 'chordUpload',
-  'listSave', 'listDelete', 'listShare', 'listsImport', 'setArrangement', 'deleteArrangement', 'perfHost', 'perfRemote', 'perfRemoteCode', 'log', 'slideUpload', 'listPeople', 'favsSync', 'slideOffice'];
+  'listSave', 'listDelete', 'listShare', 'listsImport', 'setArrangement', 'deleteArrangement', 'perfHost', 'perfRemote', 'perfRemoteCode', 'perfChurch', 'log', 'slideUpload', 'listPeople', 'favsSync', 'slideOffice'];
 // A visitor (joined by QR code, no account) can only follow the performance they joined.
 var VISITOR_OK = ['me', 'perfJoin', 'perfSend', 'perfPoll', 'perfState', 'file', 'slideDeck', 'deckFile', 'slideLive', 'getArrangements', 'slideSections',
   'slidesApproved', 'mp3Approved', 'getKnown', 'getTuneMains', 'getKeyChecks', 'getTextDocs', 'slideImagesIndex', 'slideChordsIndex', 'slideChordsGet'];
@@ -331,6 +331,7 @@ function handle_(d) {
   if (a === 'perfMine') return perfMine_(me);
   if (a === 'perfRemote') return perfRemote_(me, d);
   if (a === 'perfRemoteCode') return perfRemoteCode_(d);
+  if (a === 'perfChurch') return perfChurch_(me);
   if (a === 'slideImagesIndex') return slideImagesIndex_();
   if (a === 'slideChordsIndex') return { ok: true, index: slideChordsIndex_() };
   if (a === 'slideChordsGet') return slideChordsGet_(d);
@@ -1198,10 +1199,15 @@ function perfSession_(code) { var v = pc_().get('ps:' + code); return v ? JSON.p
 function perfHost_(me, d) {
   var c = pc_(), code = '';
   for (var i = 0; i < 30; i++) { code = String(1000 + Math.floor(Math.random() * 9000)); if (!c.get('ps:' + code)) break; }
-  var s = { host: me.name || me.username, user: me.username, presenter: !!(d && d.presenter), hostPeer: 'h' + Utilities.getUuid().slice(0, 8), at: Date.now(),
+  var s = { host: me.name || me.username, user: me.username, presenter: !!(d && d.presenter), hostPeer: 'h' + Utilities.getUuid().slice(0, 8), at: Date.now(), church: me.church || '',
     sid: (Utilities.getUuid() + Utilities.getUuid()).replace(/-/g, '') };   // the session's private channel on Firebase
   c.put('ps:' + code, JSON.stringify(s), 21600);
   c.put('pu:' + me.username, code, 21600);   // so this person's phone can find the session (perfMine)
+  var lock = LockService.getScriptLock(); lock.waitLock(10000);   // the church's running sessions, for the Remote Control list
+  try {
+    var k = 'pch:' + s.church, list = JSON.parse(c.get(k) || '[]').filter(function (x) { return x !== code && c.get('ps:' + x); });
+    list.push(code); c.put(k, JSON.stringify(list.slice(-30)), 21600);
+  } finally { lock.releaseLock(); }
   return { ok: true, code: code, peer: s.hostPeer, sid: s.sid };
 }
 function perfJoin_(d) {
@@ -1241,6 +1247,17 @@ function perfMine_(me) {
   if (!s || s.user !== me.username) return { ok: true, session: null };
   var st = pc_().get('pst:' + code); st = st ? JSON.parse(st) : null;
   return { ok: true, session: { code: code, sid: s.sid || '', presenter: !!(s.presenter || (st && st.presenter)), song: st ? st.song || '' : '', list: st ? st.list || [] : [], at: s.at } };
+}
+// The sessions running in this person's church (theirs and other people's), for the Remote Control list
+function perfChurch_(me) {
+  var c = pc_(), codes = JSON.parse(c.get('pch:' + (me.church || '')) || '[]'), out = [];
+  codes.forEach(function (code) {
+    var s = perfSession_(code); if (!s || (s.church || '') !== (me.church || '')) return;
+    var st = c.get('pst:' + code); st = st ? JSON.parse(st) : null;
+    out.push({ code: code, sid: s.sid || '', host: s.host || '', mine: s.user === me.username, presenter: !!(s.presenter || (st && st.presenter)), song: st ? st.song || '' : '', at: s.at });
+  });
+  out.sort(function (a, b) { return b.at - a.at; });
+  return { ok: true, sessions: out };
 }
 // Someone else's session, found by the code on its screen, for controlling it from a phone (anyone signed in who has the code)
 function perfRemoteCode_(d) {

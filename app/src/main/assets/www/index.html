@@ -241,6 +241,9 @@
   .pages.fit img { width: auto; max-width: none; height: calc(var(--fit-h, 80vh) * var(--z, 1)); }
   .vmsg { padding: 60px 20px; text-align: center; color: var(--muted); }
   .rmcode { margin: 0 auto; max-width: 360px; padding: 0 20px; text-align: center; color: var(--muted); font-size: 14.5px; }
+  .rmlist { display: grid; gap: 8px; margin-bottom: 26px; }
+  .rmpick { text-align: left; padding: 14px 16px; border-radius: 14px; background: var(--raised); border: 1px solid var(--line); color: inherit; font: inherit; display: grid; gap: 3px; }
+  .rmpick small { color: var(--muted); }
   .rmcode form { display: flex; gap: 8px; justify-content: center; margin-top: 10px; }
   .rmcode input { width: 7.5em; text-align: center; font-size: 20px; letter-spacing: .15em; }
   .viewer.chordmode .vbody { background: var(--bg); }
@@ -7739,14 +7742,16 @@ new MutationObserver(() => { if (!$('#mp3Panel').classList.contains('show') && !
 let rm = null;   // { code, sid, es, st }
 let rmCode = '';   // a code typed in: someone else's presentation (remembered until it ends)
 // the box for another person's code, shown under the messages
-const rmCodeForm = () => `<div class="rmcode"><p>Controlling someone else's presentation? Enter the code on their screen:</p>
+const rmCodeForm = () => `<div class="rmcode"><p>Not listed? Enter the code on the presenting screen:</p>
   <form id="rmCodeForm"><input id="rmCodeIn" inputmode="numeric" pattern="[0-9]*" maxlength="4" placeholder="Code" autocomplete="off" aria-label="Session code"><button class="pbtn" type="submit">Connect</button></form></div>`;
 function rmMsg(html, form) { $('#rmBody').innerHTML = `<div class="vmsg">${html}</div>${form ? rmCodeForm() : ''}`; }
+// Opens the remote: on a code (typed in, or picked from the list), else the church's running presentations.
+// Only your own running presentation and nothing else: straight to it.
 async function openRemote(code) {
-  code = typeof code === 'string' ? code : rmCode;
+  code = typeof code === 'string' ? code : '';
   if (perf && perf.role === 'guest') await perfLeave('Stopped following: this device is the remote now');   // a remote doesn't follow along too
   closeDrawer(); openPanel('remotePanel'); $('#rmHead').textContent = 'Remote Control';
-  rmMsg(code ? `Looking for presentation ${esc(code)}…` : 'Looking for your presentation…');
+  rmMsg(code ? `Looking for presentation ${esc(code)}…` : 'Looking for presentations…');
   try { rm && rm.es && rm.es.close(); } catch {}
   rm = null;
   if (!navigator.onLine) return rmMsg('Connect to the internet to use the remote.');
@@ -7756,17 +7761,34 @@ async function openRemote(code) {
     x = r.ok && r.session;
     if (!x) { rmCode = ''; err = r.error || 'Couldn\'t reach the server. Check your internet connection.'; }
   }
-  if (!x) { const r = await api('perfMine').catch(() => ({})); x = r.ok && r.session; }
-  if (!x) return rmMsg((err ? `<b>${esc(err)}</b><br><br>` : '') + 'Nothing is being presented from your account right now.<br><br>Start <b>Present</b> on the computer, then tap ↻ above.', true);
-  if (!x.presenter) return rmMsg(`${x.host ? esc(x.host) + ' is' : 'You\'re'} leading (code ${esc(x.code)}) on another device, but not presenting slides.<br><br>The remote works with <b>Present</b>.`, true);
-  rmCode = x.host ? x.code : rmCode;
+  if (!x) {
+    const r = await api('perfChurch').catch(() => ({})), all = (r.ok && r.sessions) || [], live = all.filter(v => v.presenter);
+    if (!err && live.length === 1 && live[0].mine) x = live[0];
+    else if (live.length) return rmList(live, err);
+    else {
+      const mine = all.find(v => v.mine);
+      if (mine && !err) return rmMsg(`You're leading (code ${esc(mine.code)}) on another device, but not presenting slides.<br><br>The remote works with <b>Present</b>.`, true);
+      return rmMsg((err ? `<b>${esc(err)}</b><br><br>` : '') + 'Nothing is being presented in your church right now.<br><br>Start <b>Present</b> on the computer, then tap ↻ above.', true);
+    }
+  }
+  if (!x.presenter) return rmMsg(`${esc(x.host || 'Someone')} is leading (code ${esc(x.code)}), but not presenting slides.<br><br>The remote works with <b>Present</b>.`, true);
+  rmCode = x.code;
   rm = { code: x.code, sid: x.sid || '', st: null };
   $('#rmHead').textContent = `Remote · ${x.code}`;
   if (!rtdbOn(rm)) return rmMsg('The remote needs the fast connection (Firebase), which isn\'t set up.');
   const me = rm, es = new EventSource(rtdbUrl(rm, '/state')); rm.es = es;
   es.addEventListener('put', e => { try { const m = JSON.parse(e.data); if (rm !== me) return es.close(); if (m.path === '/') { if (!m.data) { if (rmCode === me.code) rmCode = ''; rmMsg('The presentation has ended.', true); return es.close(); } me.st = m.data; rmRender(); } } catch {} });
-  es.onerror = () => { if (es.readyState === 2 && rm === me) setTimeout(() => { if (rm === me) openRemote(); }, 3000); };
+  es.onerror = () => { if (es.readyState === 2 && rm === me) setTimeout(() => { if (rm === me) openRemote(me.code); }, 3000); };
 }
+// the presentations running in your church: tap one to control it
+function rmList(list, err) {
+  const songOf = k => { try { return (rmItem(k) || {}).title || ''; } catch { return ''; } };
+  const ago = t => { const m = Math.round((Date.now() - t) / 60000); return m < 1 ? 'just now' : m < 60 ? m + ' min ago' : Math.round(m / 60) + ' h ago'; };
+  $('#rmBody').innerHTML = (err ? `<div class="vmsg" style="padding:24px 20px 0"><b>${esc(err)}</b></div>` : '') + `<p class="m" style="margin:18px 4px 10px;color:var(--muted)">Presenting in your church now. Tap one to control it.</p>
+    <div class="rmlist">${list.map(v => `<button class="rmpick" data-code="${esc(v.code)}"><b>${v.mine ? 'You' : esc(v.host || 'Someone')}</b>
+      <small>${esc(songOf(v.song) || 'Presenting')} · code ${esc(v.code)} · started ${ago(v.at)}</small></button>`).join('')}</div>` + rmCodeForm();
+}
+$('#rmBody').addEventListener('click', e => { const b = e.target.closest('.rmpick'); if (b) openRemote(b.dataset.code); });
 $('#rmBody').addEventListener('submit', e => {
   if (e.target.id !== 'rmCodeForm') return; e.preventDefault();
   const c = $('#rmCodeIn').value.replace(/\D/g, '');
@@ -7850,8 +7872,8 @@ $('#rmBody').addEventListener('click', e => {
   else if (b.id === 'rmAdd') { $('#rmAddQ').value = ''; rmAddList(); $('#rmAddBox').classList.add('show'); setTimeout(() => $('#rmAddQ').focus(), 50); }
   else if (b.dataset.si != null) rmSend({ t: 'goto', si: +b.dataset.si });
 });
-$('#rmRefresh').onclick = openRemote;
-$('#dRemote').onclick = openRemote;
+$('#rmRefresh').onclick = () => openRemote('');
+$('#dRemote').onclick = () => openRemote(rmCode);
 $('#dPresent').onclick = presentFresh;
 $('#dSwitch').onclick = () => { closeDrawer(); accountMenu(); };
 // ---- Topical Index (Menu): topics from the three hymnals, each with its songs and their numbers in each book.
