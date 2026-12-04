@@ -1939,7 +1939,7 @@ function ssBuildDeck_(title, sections, foot, book) {
     if (!blank && pres.slides && pres.slides[0] && pres.slides[0].slideProperties) blank = pres.slides[0].slideProperties.layoutObjectId;
     var reqs = [];
     slides.forEach(function (s, i) {
-      var c = { objectId: 'ss_' + i, insertionIndex: i };
+      var c = { objectId: 'sspage_' + i, insertionIndex: i };
       if (blank) c.slideLayoutReference = { layoutId: blank }; else c.slideLayoutReference = { predefinedLayout: 'BLANK' };
       reqs.push({ createSlide: c });
     });
@@ -1960,12 +1960,12 @@ function ssBuildDeck_(title, sections, foot, book) {
       if (middle) reqs.push({ updateShapeProperties: { objectId: oid, fields: 'contentAlignment', shapeProperties: { contentAlignment: 'MIDDLE' } } });
     };
     slides.forEach(function (s, i) {
-      var sid = 'ss_' + i, longest = Math.max.apply(null, s.lines.map(function (l) { return l.length; }));
+      var sid = 'sspage_' + i, longest = Math.max.apply(null, s.lines.map(function (l) { return l.length; }));
       var size = longest > 38 || s.lines.length > 4 ? 28 : longest > 30 ? 32 : 36;
       reqs.push({ updatePageProperties: { objectId: sid, fields: 'pageBackgroundFill', pageProperties: { pageBackgroundFill: { solidFill: { color: { rgbColor: { red: 1, green: 1, blue: 1 } } } } } } });
-      box('st_' + i, sid, 76320, 76320, 6000000, 459720, title, 'Times New Roman', 24, true, 'START', false);
-      box('sl_' + i, sid, 457200, 1100000, 8229600, 4658000, s.lines.join('\n'), 'Arial', size, true, 'CENTER', true);
-      if (foot && (i === 0 || i === slides.length - 1)) box('sf_' + i, sid, 457200, 6000000, 8229600, 760000, foot, 'Times New Roman', 12, false, 'CENTER', false);
+      box('sstitle_' + i, sid, 76320, 76320, 6000000, 459720, title, 'Times New Roman', 24, true, 'START', false);
+      box('sslines_' + i, sid, 457200, 1100000, 8229600, 4658000, s.lines.join('\n'), 'Arial', size, true, 'CENTER', true);
+      if (foot && (i === 0 || i === slides.length - 1)) box('ssfoot_' + i, sid, 457200, 6000000, 8229600, 760000, foot, 'Times New Roman', 12, false, 'CENTER', false);
     });
     Slides.Presentations.batchUpdate({ requests: reqs }, id);
     var p = SlidesApp.openById(id);
