@@ -66,13 +66,13 @@ function setUserChurch_(d) {
 }
 var ROUNDS = 2000;
 // A guest account (shared, e.g. for visiting musicians): views songs and follows presentations; nothing else.
-var GUEST_BLOCKED = ['chordIssueAdd', 'chordIssueDelete', 'changePassword', 'buildSlides', 'slidesExists', 'replaceSlides', 'finalizeSlides', 'chordUpload',
+var GUEST_BLOCKED = ['shareSong', 'sharedAdd', 'sharedDismiss', 'chordIssueAdd', 'chordIssueDelete', 'changePassword', 'buildSlides', 'slidesExists', 'replaceSlides', 'finalizeSlides', 'chordUpload',
   'listSave', 'listDelete', 'listShare', 'listsImport', 'setArrangement', 'deleteArrangement', 'perfHost', 'perfRemote', 'log', 'slideUpload', 'listPeople', 'favsSync', 'slideOffice'];
 // A visitor (joined by QR code, no account) can only follow the performance they joined.
 var VISITOR_OK = ['me', 'perfJoin', 'perfSend', 'perfPoll', 'perfState', 'file', 'slideDeck', 'deckFile', 'slideLive', 'getArrangements', 'slideSections',
   'slidesApproved', 'mp3Approved', 'getKnown', 'getTuneMains', 'getKeyChecks', 'getTextDocs', 'slideImagesIndex', 'slideChordsIndex', 'slideChordsGet'];
 var SUPER_ONLY = ['restoreFiles', 'archiveFiles', 'scoresIndex', 'activityStats', 'logRecords', 'deleteLog', 'mp3Issues', 'mp3Review', 'mp3IssueDelete', 'getIgnored', 'setIgnored', 'setTextDoc'];
-var LIBRARY_ADMIN = ['ssImport', 'ssImages', 'ssInbox', 'setIgnored', 'setTextDoc', 'setSlidesApproved', 'setSlideSections', 'slideImagesRun', 'slideChordsSave', 'chordSave', 'slideImagesIndexBuild',
+var LIBRARY_ADMIN = ['ssInbox', 'setIgnored', 'setTextDoc', 'setSlidesApproved', 'setSlideSections', 'slideImagesRun', 'slideChordsSave', 'chordSave', 'slideImagesIndexBuild',
   'slideImagesShare', 'slideImagesStatus', 'verseCountsBuild', 'slideImagesDedupe', 'mp3Review', 'mp3IssueDelete', 'setTuneMain'];
 var CHORDS_FOLDER = '1ep5r5BFyVg9Wu9tZvkEKQwcZc4Lm2tGQ';   // Chord Pro (one subfolder per book): uploaded chord sheets go here
 var SHARED_SLIDES_FOLDER = '1A_h83VBsar3VD4j2LQ2js8sbdrBAIGQc';   // built PowerPoints are saved here (PowerPoint Presentations)
@@ -146,7 +146,7 @@ function users_() {
     return { row: i + 2, username: String(r[0]), name: String(r[1]), admin: r[2] === true || r[2] === 'TRUE',
       salt: String(r[3]), hash: String(r[4]), mustChange: r[5] === true || r[5] === 'TRUE',
       created: r[6], lastLogin: r[7], validAfter: Number(r[8]) || 0, disabled: r[9] === true || r[9] === 'TRUE',
-      guest: r[10] === true || r[10] === 'TRUE', church: rowChurch_(r[11]), super: SUPER.indexOf(String(r[0])) >= 0 };
+      guest: r[10] === true || r[10] === 'TRUE', church: rowChurch_(r[11]), list: String(r[12] || ''), super: SUPER.indexOf(String(r[0])) >= 0 };
   }).filter(function (u) { return u.username; });
 }
 function findUser_(username) {
@@ -155,14 +155,14 @@ function findUser_(username) {
 }
 function saveUser_(u) {
   var row = [u.username, u.name, u.admin, u.salt, u.hash, u.mustChange, u.created || new Date(), u.lastLogin || '',
-    u.validAfter || 0, u.disabled, !!u.guest, u.church || HOME_CHURCH];
-  var sh = usersTab_(); ensureHead_(sh, 12, 'Church');
+    u.validAfter || 0, u.disabled, !!u.guest, u.church || HOME_CHURCH, u.list || ''];
+  var sh = usersTab_(); ensureHead_(sh, 12, 'Church'); ensureHead_(sh, 13, 'Import list');
   if (u.row) sh.getRange(u.row, 1, 1, row.length).setValues([row]);
   else sh.appendRow(row);
 }
 function publicUser_(u) {
   return { username: u.username, name: u.name, admin: u.admin, guest: !!u.guest, visitor: !!u.visitor, mustChange: u.mustChange, disabled: u.disabled,
-    lastLogin: u.lastLogin ? new Date(u.lastLogin).toISOString() : '', church: u.church || HOME_CHURCH, super: !!u.super };
+    lastLogin: u.lastLogin ? new Date(u.lastLogin).toISOString() : '', church: u.church || HOME_CHURCH, super: !!u.super, list: u.list || '' };
 }
 function checkToken_(token) {
   var parts = String(token || '').split('.');
@@ -259,7 +259,7 @@ function activityStats_() {
 }
 
 // ------------------------------------------------------------------ request handling
-function doGet() { return json_({ ok: true, app: 'MMC SongPoint server', version: 74 }); }
+function doGet() { return json_({ ok: true, app: 'MMC SongPoint server', version: 75 }); }
 
 function doPost(e) {
   var d;
@@ -347,6 +347,12 @@ function handle_(d) {
   if (a === 'chordIssues') return { ok: true, issues: chordIssues_(d.fileId) };
   if (a === 'chordIssueAdd') return chordIssueAdd_(me, d);
   if (a === 'chordIssueDelete') return chordIssueDelete_(me, d);
+  // import lists (each church's own, and a private one per person) and songs shared between people
+  if (a === 'importLists') return importLists_(me);
+  if (a === 'shareSong') return shareSong_(me, d);
+  if (a === 'sharedSongs') return { ok: true, shared: sharedFor_(me) };
+  if (a === 'sharedAdd') return sharedAdd_(me, d);
+  if (a === 'sharedDismiss') return sharedDismiss_(me, d);
   if (!me.admin && !me.super) return { ok: false, error: 'Only admins can do that.' };
   // usage records, the library check and MIDI review: the Super Admin only
   if (SUPER_ONLY.indexOf(a) >= 0 && !me.super) return { ok: false, error: 'Only the Super Admin can do that.' };
@@ -367,6 +373,8 @@ function handle_(d) {
   if (a === 'setKeyCheck') return setKeyCheck_(me, d);
   if (a === 'setSlidesApproved') return setSlidesApproved_(me, d);
   if (a === 'setSlideSections') return setSlideSections_(me, d);
+  if (a === 'importListCreate') return importListCreate_(me, d);
+  if (a === 'setUserList') return setUserList_(me, d);
   if (a === 'ssImport') return ssImport_(me, d);   // SongSelect downloads -> chord sheet, sheet music and slides
   if (a === 'ssImages') return ssImages_(d);
   if (a === 'ssInbox') return ssInbox_(me, d);
@@ -2095,8 +2103,10 @@ function ssImport_(me, d) {
   var files = (d.files || []).filter(function (f) { return f && f.name && f.data; });
   if (!files.length) return { ok: false, error: 'No files given.' };
   if (files.length > 40) return { ok: false, error: 'That\'s too many files at once (40 at most).' };
+  var book = String(d.book || '');
+  if (!canImportTo_(me, book)) return { ok: false, error: 'You can\'t import into “' + book + '”. Pick one of your church\'s lists or your private list.' };
   var items = files.map(function (f) { return { name: String(f.name).slice(0, 200), blob: Utilities.newBlob(Utilities.base64Decode(String(f.data)), 'application/octet-stream', String(f.name)) }; });
-  var r = ssProcess_(me, items, { book: d.book, known: !!d.known, replace: !!d.replace });
+  var r = ssProcess_(me, items, { book: book, known: !!d.known && book.indexOf(PRIVATE_PREFIX) !== 0, replace: !!d.replace });
   ssEnsureTimer_();
   return r;
 }
@@ -2169,4 +2179,143 @@ function testSsDeck() {
   var f = work.createFile(deck.blob.setName('zz SongSelect test.pptx'));
   Logger.log('%s slides, %s bytes, %s', deck.count, f.getSize(), f.getUrl());
   return f.getUrl();
+}
+
+// ------------------------------------------------------------------ import lists and shared songs
+// An import list is a book the SongSelect import saves into. Each church has its own (Martindale starts with Worship Team
+// and Misc), made by its admins, and each person can have a private one ("Private · username", shown only to them in the
+// app; the files sit in the library folders like everything else). Each person can be linked to a list (Manage Users):
+// it's picked first when they import, and it's where songs shared with them can go. Songs are shared person to person
+// ("Shared Songs" tab): the other person sees the song and can copy it into their linked list or their private list.
+var PRIVATE_PREFIX = 'Private · ', ILISTS = 'Import Lists', ILHEAD = ['List', 'Church', 'Made by', 'When'];
+var SHARES = 'Shared Songs', SHHEAD = ['ID', 'From', 'From name', 'To', 'Song', 'Title', 'Book', 'Files', 'When', 'Status', 'Added to'];
+var HOME_LISTS = ['Worship Team', 'Misc'];
+function privateList_(u) { return PRIVATE_PREFIX + u.username; }
+function importListRows_() {
+  var sh = tab_(ILISTS, ILHEAD), n = sh.getLastRow() - 1, out = [];
+  if (n > 0) sh.getRange(2, 1, n, 2).getValues().forEach(function (r) { if (r[0]) out.push({ name: String(r[0]), church: rowChurch_(r[1]) }); });
+  HOME_LISTS.forEach(function (b) { if (!out.some(function (x) { return x.name === b; })) out.push({ name: b, church: HOME_CHURCH }); });
+  return out;
+}
+function churchLists_(church) { return importListRows_().filter(function (x) { return x.church === church; }).map(function (x) { return x.name; }); }
+function linkedList_(u) {
+  if (u.list) return u.list;
+  var l = churchLists_(u.church); return l[0] || privateList_(u);
+}
+function canImportTo_(me, name) {
+  if (!name) return false;
+  if (name === privateList_(me)) return true;
+  if (name.indexOf(PRIVATE_PREFIX) === 0) return false;
+  if (me.super) return importListRows_().some(function (x) { return x.name === name; });
+  return !!me.admin && churchLists_(me.church).indexOf(name) >= 0;
+}
+function importLists_(me) {
+  var rows = importListRows_(), names = {};
+  churches_().forEach(function (c) { names[c.id] = c.name; });
+  var lists = rows.filter(function (x) { return me.super || x.church === me.church; }).map(function (x) { return { name: x.name, church: x.church, churchName: names[x.church] || x.church }; });
+  return { ok: true, lists: lists, private: privateList_(me), linked: linkedList_(me), canImport: !!(me.admin || me.super) };
+}
+function importListCreate_(me, d) {
+  var name = ssSafe_(d.name).slice(0, 50), church = me.super && d.church ? String(d.church) : me.church;
+  if (!name || name.length < 2) return { ok: false, error: 'Give the list a name.' };
+  if (/^private\b/i.test(name)) return { ok: false, error: 'That name is kept for private lists.' };
+  var lock = LockService.getScriptLock(); lock.waitLock(20000);
+  try {
+    if (importListRows_().some(function (x) { return ssNorm_(x.name) === ssNorm_(name); })) return { ok: false, error: 'There\'s already a list called “' + name + '”.' };
+    tab_(ILISTS, ILHEAD).appendRow([name, church, me.name || me.username, new Date()]);
+    var list = churches_(), c = list.filter(function (x) { return x.id === church; })[0];
+    if (c && Array.isArray(c.books) && c.books.indexOf(name) < 0) { c.books.push(name); saveChurches_(list); }   // the church sees its new list
+  } finally { lock.releaseLock(); }
+  var r = importLists_(me); r.created = name; return r;
+}
+function setUserList_(me, d) {
+  var u = findUser_(d.username); if (!u || !sameChurch_(me, u)) return { ok: false, error: 'No such user.' };
+  var name = String(d.list || '');
+  if (name && name !== privateList_(u) && churchLists_(u.church).indexOf(name) < 0) return { ok: false, error: 'That list isn\'t one of ' + u.name + '\'s church\'s lists.' };
+  u.list = name; saveUser_(u);
+  return { ok: true, user: publicUser_(u), linked: linkedList_(u) };
+}
+// a library file the app named (chord sheet, sheet music, slide pictures): it must sit in a book folder of that part of the library
+function libFile_(id, rootId) {
+  try {
+    var f = DriveApp.getFileById(String(id)), p = f.getParents(); if (!p.hasNext()) return null;
+    var book = p.next(), q = book.getParents(); if (!q.hasNext()) return null;
+    return q.next().getId() === rootId ? { file: f, book: book.getName() } : null;
+  } catch (e) { return null; }
+}
+function libFolder_(id) {   // Slide Images › <book> › <song>
+  try {
+    var f = DriveApp.getFolderById(String(id)), p = f.getParents(); if (!p.hasNext()) return null;
+    var book = p.next(), q = book.getParents(); if (!q.hasNext()) return null;
+    return q.next().getId() === folder_(SIMG).getId() ? { folder: f, book: book.getName() } : null;
+  } catch (e) { return null; }
+}
+function shareRows_() {
+  var sh = tab_(SHARES, SHHEAD), n = sh.getLastRow() - 1;
+  return n > 0 ? sh.getRange(2, 1, n, SHHEAD.length).getValues().map(function (r, i) {
+    var files = {}; try { files = JSON.parse(String(r[7] || '{}')); } catch (e) {}
+    return { row: i + 2, id: String(r[0]), from: String(r[1]), fromName: String(r[2]), to: String(r[3]), song: String(r[4]), title: String(r[5]), book: String(r[6]),
+      files: files, at: r[8] ? new Date(r[8]).toISOString() : '', status: String(r[9] || ''), added: String(r[10] || '') };
+  }) : [];
+}
+function shareSong_(me, d) {
+  var to = [].concat(d.to || []).map(function (x) { return String(x).toLowerCase(); }).slice(0, 30);
+  var title = String(d.title || '').slice(0, 120), song = String(d.song || '').slice(0, 200), book = String(d.book || '').slice(0, 80);
+  if (!to.length || !song || !title) return { ok: false, error: 'Nothing to share.' };
+  var clean = function (a) { return [].concat(a || []).map(String).filter(function (x) { return /^[\w-]{10,}$/.test(x); }).slice(0, 20); };
+  var files = { chords: clean(d.chords), sheets: clean(d.sheets), slides: clean(d.slides) };
+  if (!files.chords.length && !files.sheets.length && !files.slides.length) return { ok: false, error: 'This song has no chord sheet, sheet music or slides to share.' };
+  var people = users_(), sent = [];
+  var lock = LockService.getScriptLock(); lock.waitLock(20000);
+  try {
+    var sh = tab_(SHARES, SHHEAD), have = shareRows_();
+    to.forEach(function (un) {
+      var u = people.filter(function (x) { return x.username === un; })[0];
+      if (!u || u.disabled || u.guest || u.username === me.username || !(me.super || u.church === me.church)) return;
+      if (have.some(function (x) { return x.to === un && x.song === song && x.from === me.username && !x.status; })) { sent.push(u.name); return; }
+      sh.appendRow([Utilities.getUuid(), me.username, me.name || me.username, un, song, title, book, JSON.stringify(files), new Date(), '', '']);
+      sent.push(u.name);
+    });
+  } finally { lock.releaseLock(); }
+  return sent.length ? { ok: true, sent: sent } : { ok: false, error: 'Couldn\'t share it with them.' };
+}
+function sharedFor_(me) {
+  return shareRows_().filter(function (x) { return x.to === me.username && x.status !== 'dismissed'; }).map(function (x) { delete x.row; return x; });
+}
+function sharedDismiss_(me, d) {
+  var x = shareRows_().filter(function (r) { return r.id === String(d.id) && r.to === me.username; })[0];
+  if (!x) return { ok: false, error: 'Not found.' };
+  tab_(SHARES, SHHEAD).getRange(x.row, 10).setValue('dismissed');
+  return { ok: true, shared: sharedFor_(me) };
+}
+/** Copies a shared song's chord sheet, sheet music and slides into the person's linked list or private list. */
+function sharedAdd_(me, d) {
+  var x = shareRows_().filter(function (r) { return r.id === String(d.id) && r.to === me.username; })[0];
+  if (!x) return { ok: false, error: 'Not found.' };
+  var list = String(d.list || ''); if (list !== linkedList_(me) && list !== privateList_(me)) return { ok: false, error: 'Pick your list or your private list.' };
+  if (list === x.book) return { ok: false, error: 'It\'s already in ' + list + '.' };
+  var copied = [], skipped = [], decks = [];
+  var copyTo = function (f, root) {
+    var dest = ssSubfolder_(root, list), name = f.getName();
+    if (dest.getFilesByName(name).hasNext()) { skipped.push(name); return null; }
+    var c = f.makeCopy(name, dest); copied.push(name); return c;
+  };
+  (x.files.chords || []).forEach(function (id) { var o = libFile_(id, CHORDS_FOLDER); if (o) copyTo(o.file, CHORDS_FOLDER); });
+  (x.files.sheets || []).forEach(function (id) { var o = libFile_(id, SHEETS_FOLDER); if (o) copyTo(o.file, SHEETS_FOLDER); });
+  (x.files.slides || []).forEach(function (id) {
+    var o = libFolder_(id); if (!o) return;
+    var j = o.folder.getFilesByName('slides.json'); if (!j.hasNext()) return;
+    var info = {}; try { info = JSON.parse(j.next().getBlob().getDataAsString()); } catch (e) { return; }
+    var src; try { src = DriveApp.getFileById(String(info.source)); } catch (e) { return; }
+    var c = copyTo(src, SLIDES_SRC); if (!c) return;
+    try { c.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW); } catch (e) {}
+    decks.push({ id: c.getId(), name: c.getName(), book: list, updated: c.getLastUpdated().getTime() });
+  });
+  if (decks.length) {
+    var it = folder_(SIMG).getFilesByName('_sources.json'); while (it.hasNext()) it.next().setTrashed(true);
+    try { slideImagesRun_(200, 0, 1, decks); } catch (e) {}
+  }
+  if (!copied.length && !skipped.length) return { ok: false, error: 'The song\'s files aren\'t in the library any more.' };
+  var sh = tab_(SHARES, SHHEAD); sh.getRange(x.row, 10, 1, 2).setValues([['added', list]]);
+  return { ok: true, list: list, copied: copied, skipped: skipped, shared: sharedFor_(me) };
 }

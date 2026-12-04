@@ -717,6 +717,8 @@
   .ssopts { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; margin: 12px 0 6px; font-size: 14px; } .ssopts label { display: inline-flex; gap: 6px; align-items: center; } .ssopts select { font: inherit; padding: 6px 8px; border-radius: 8px; border: 1px solid var(--line); background: var(--panel); color: var(--text); }
   .ssres { border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; margin: 8px 0; background: var(--panel); font-size: 14px; } .ssres b { font-size: 15px; } .ssres .warn { color: #c0392b; } .ssres small { color: var(--muted); }
   .sshead { margin: 22px 0 4px; font-size: 16px; }
+  .shslist label { display: flex; gap: 10px; align-items: center; padding: 9px 4px; border-bottom: 1px solid var(--line); font-size: 15px; cursor: pointer; } .shslist input { width: 18px; height: 18px; accent-color: var(--accent); }
+  .ulistl { display: inline-flex; gap: 6px; align-items: center; margin-left: 6px; }
   .usesum { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px; margin-bottom: 12px; }
   .usesum div { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 8px 12px; } .usesum b { display: block; font-size: 22px; } .usesum small { color: var(--muted); font-size: 12.5px; }
   .usechart { display: flex; align-items: flex-end; gap: 3px; height: 90px; padding: 6px 8px 0; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; }
@@ -1056,6 +1058,27 @@
   </div>
 </div>
 
+<!-- Share a song with someone; songs shared with me -->
+<div class="panel" id="shareSongPanel">
+  <div class="phead">
+    <button class="icon" data-close="shareSongPanel" aria-label="Back"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M15 5l-7 7 7 7"/></svg></button>
+    <h2 id="shsTitle">Share a Song</h2>
+  </div>
+  <div class="pbody">
+    <p class="m" id="shsText" style="margin-top:0"></p>
+    <input id="shsQ" type="search" placeholder="Find a person" style="width:100%;box-sizing:border-box;padding:9px 12px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--text);font:inherit;margin-bottom:8px">
+    <div id="shsList" class="shslist"></div>
+    <div style="display:flex;gap:8px;justify-content:flex-end;margin-top:12px"><button class="pbtn ghost" data-close="shareSongPanel">Cancel</button><button class="pbtn" id="shsGo" disabled>Share</button></div>
+  </div>
+</div>
+<div class="panel" id="sharedPanel">
+  <div class="phead">
+    <button class="icon" data-close="sharedPanel" aria-label="Back"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M15 5l-7 7 7 7"/></svg></button>
+    <h2>Songs Shared with Me</h2>
+  </div>
+  <div class="pbody"><div id="sharedList"><div class="vmsg">Loading…</div></div></div>
+</div>
+
 <!-- Library admins: SongSelect downloads -> chord sheet, sheet music and slides -->
 <div class="panel" id="ssPanel">
   <div class="phead">
@@ -1067,15 +1090,17 @@
     <label class="ssdrop" id="ssDrop"><input type="file" id="ssFiles" multiple accept=".txt,.cho,.chordpro,.chopro,.pro,.pdf" hidden><b>Drop SongSelect files here</b><small>or tap to choose them</small></label>
     <div id="ssList"></div>
     <div class="ssopts">
-      <label>Book <select id="ssBook"></select></label>
+      <label>Import into <select id="ssBook"></select></label>
       <label><input type="checkbox" id="ssKnown" checked> Add to Songs We Know</label>
       <label><input type="checkbox" id="ssReplace"> Replace files it already has</label>
     </div>
     <div style="display:flex;gap:8px;justify-content:flex-end;margin:6px 0 4px"><button class="pbtn ghost" id="ssClear">Clear</button><button class="pbtn" id="ssGo" disabled>Import</button></div>
     <div id="ssOut"></div>
+    <div id="ssInboxSec">
     <h3 class="sshead">Drive Inbox</h3>
     <p class="m">Files saved to <b>SongPoint › SongSelect Inbox</b> on Google Drive are imported automatically within about 10 minutes (into Worship Team, or into the book named by a subfolder, like <i>SongSelect Inbox › Misc</i>). Imported files move to <i>Done</i>; files it couldn't use go to <i>Problems</i>.</p>
     <div id="ssInbox"><div class="vmsg" style="padding:16px">Loading…</div></div>
+    </div>
   </div>
 </div>
 
@@ -1498,6 +1523,7 @@
   <button class="act" id="appUseBtn">App Usage (Who Uses the App)</button>
   <button class="act" id="recordsBtn">Usage Records (Delete Entries)</button>
   <button class="act" id="ssBtn" style="display:none">Import from SongSelect</button>
+  <button class="act" id="sharedBtn" style="display:none">Songs Shared with Me</button>
   <button class="act" id="checkBtn">Library Check (Missing Files)</button>
   <button class="act" id="midiBtn">MIDI Review (Flag Problems)</button>
   <div class="act" id="ccliRow" style="display:none;align-items:center;gap:10px;justify-content:space-between"><span>CCLI Licence Number</span><span id="ccliIn" class="ccliin" contenteditable="true" role="textbox" aria-label="CCLI Licence Number" inputmode="numeric" spellcheck="false"></span></div>
@@ -1593,6 +1619,11 @@ const NEUTRAL = '#555555', signedOut = () => !church && !curUser();
 const churchAppName = () => signedOut() ? 'SongPoint' : (church && church.appName) || CFG.appName;
 const churchBooks = () => (church && Array.isArray(church.books) ? church.books : null);   // null = every book; [] = none
 const bookOk = col => !churchBooks() || churchBooks().includes(col);   // a book this church uses
+// private import lists: "Private · username", shown only to that person ("My Private List"), and songs shared with you
+const PRIVATE_PREFIX = 'Private · ', isPrivateBook = c => String(c || '').startsWith(PRIVATE_PREFIX);
+const myPrivate = () => PRIVATE_PREFIX + curUser();
+const bookLabel = c => { if (c === myPrivate()) return 'My Private List'; if (!isPrivateBook(c)) return c; const x = sharedSongs.find(y => y.book === c); return 'Shared by ' + (x ? x.fromName : c.slice(PRIVATE_PREFIX.length)); };
+let sharedSongs = store.get('sharedSongs', []), sharedKeys = new Set(sharedSongs.map(x => x.song));
 function setChurch(c, rebuild = true) {
   const was = JSON.stringify(church); church = c || null; store.set('church', church);
   churchTheme(signedOut() ? NEUTRAL : church && church.accent);
@@ -2374,8 +2405,8 @@ function buildIndex() {
     s.grams = trigrams(s.nTitle);
   }
   songs = [...songIndex.values()];
-  if (LISTEN) songs = songs.filter(s => s.parts.length);
-  else if (churchBooks()) songs = songs.filter(s => churchBooks().includes(s.collection));   // only the books this church uses
+  if (LISTEN) songs = songs.filter(s => s.parts.length && !isPrivateBook(s.collection));
+  else songs = songs.filter(s => sharedKeys.has(s.key) || (isPrivateBook(s.collection) ? s.collection === myPrivate() : !churchBooks() || churchBooks().includes(s.collection)));   // only the books this church uses; private lists only for their owner (and songs shared with you)
   for (const [a, k] of aliases) if (!songIndex.has(a)) songIndex.set(a, songIndex.get(k));
 }
 
@@ -2653,7 +2684,7 @@ function renderTabs() {
   const all = [...library.collections, ...Object.keys(counts).filter(c => !library.collections.includes(c)).sort()];
   const order = store.get('tabOrder', []), rank = c => { const i = order.indexOf(c); return i < 0 ? 999 + all.indexOf(c) : i; };
   const books = all.filter(c => counts[c]).sort((a, b) => rank(a) - rank(b));
-  const tabs = [['', 'All', main.length], ...books.map(c => [c, c, counts[c]])];
+  const tabs = [['', 'All', main.length], ...books.map(c => [c, bookLabel(c), counts[c]])];
   if (aiTabOk()) tabs.push(['__ai', '✨ AI Chords', songs.filter(hasAiChords).length]);
   else if (collection === '__ai') collection = '';
   $('#tabs').innerHTML = tabs.map(([v, label, n]) =>
@@ -6698,7 +6729,8 @@ function renderWelcome() {
   $('#churchesBtn').style.display = isSuper() ? '' : 'none';
   $('#recordsBtn').style.display = isSuper() ? '' : 'none';
   $('#appUseBtn').style.display = isSuper() ? '' : 'none';
-  $('#ssBtn').style.display = isLibAdmin() ? '' : 'none';
+  $('#ssBtn').style.display = isAdmin() ? '' : 'none';
+  renderSharedBtn();
   $('#shareSec').style.display = isAdmin() ? '' : 'none';   // the share links: admins only
 }
 function signOut(expired = false) {
@@ -6732,14 +6764,15 @@ async function loadUsers() {
       $('#nuChurch').innerHTML = churchList.map(c => `<option value="${esc(c.id)}"${c.id === (auth.user.church || HOME_CHURCH) ? ' selected' : ''}>${esc(c.name)}</option>`).join('');
     }
     $('#nuChurchRow').style.display = isSuper() ? '' : 'none';
-    const r = await api('listUsers');
+    const [r] = await Promise.all([api('listUsers'), loadImportLists()]);
     if (!r.ok) throw new Error(r.error);
     const order = c => { const i = churchList.findIndex(x => x.id === c); return i < 0 ? 99 : i; };
     $('#usersList').innerHTML = r.users.sort((a, b) => (isSuper() ? order(a.church) - order(b.church) : 0) || a.name.localeCompare(b.name)).map(u => `
       <div class="card ucard" data-u="${esc(u.username)}">
         <div><div class="t">${esc(u.name)}${u.super ? '<span class="tag ok">Super Admin</span>' : ''}${u.admin ? '<span class="tag ok">Admin</span>' : ''}${u.guest ? '<span class="tag">Guest</span>' : ''}${u.disabled ? '<span class="tag">Turned off</span>' : ''}${u.mustChange ? '<span class="tag wait">Temp password</span>' : ''}</div>
         <div class="m">${esc(u.username)} · ${u.lastLogin ? 'last signed in ' + esc(shortDate(u.lastLogin.slice(0, 10))) : 'never signed in'}</div></div>
-        <div>${isSuper() ? `<select class="uchurch" data-a="church" aria-label="Church" style="font:inherit;font-size:13px;padding:4px 6px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--text)">${churchList.map(c => `<option value="${esc(c.id)}"${c.id === u.church ? ' selected' : ''}>${esc(c.name)}</option>`).join('')}</select>` : ''}</div>
+        <div>${isSuper() ? `<select class="uchurch" data-a="church" aria-label="Church" style="font:inherit;font-size:13px;padding:4px 6px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--text)">${churchList.map(c => `<option value="${esc(c.id)}"${c.id === u.church ? ' selected' : ''}>${esc(c.name)}</option>`).join('')}</select>` : ''}
+          ${u.guest ? '' : `<label class="m ulistl">List <select class="ulist" aria-label="Import list" style="font:inherit;font-size:13px;padding:4px 6px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--text)">${userListOpts(u)}</select></label>`}</div>
         ${u.username === auth.user.username ? '<div class="acts2"><button class="pbtn ghost" data-a="rename">Change Username</button><span class="m">This is you</span></div>' : `<div class="acts2">
           <button class="pbtn ghost" data-a="rename">Change Username</button>
           <button class="pbtn ghost" data-a="reset">Reset Password</button>
@@ -6820,7 +6853,20 @@ $('#nuCreate').onclick = async () => {
   } catch { toast('Connect to the internet to add users'); } finally { $('#nuCreate').disabled = false; }
 };
 // Super Admin: move someone to another church
+// each person's list: where their SongSelect imports go first, and where songs shared with them can be added
+function userListOpts(u) {
+  const lists = ((importInfo && importInfo.lists) || []).filter(x => x.church === u.church).map(x => x.name), priv = PRIVATE_PREFIX + u.username;
+  const cur = u.list || lists[0] || priv;
+  return [...lists.map(n => [n, n]), [priv, 'Their Private List']].map(([v, l]) => `<option value="${esc(v)}"${v === cur ? ' selected' : ''}>${esc(l)}</option>`).join('');
+}
 $('#usersList').addEventListener('change', async e => {
+  const ls = e.target.closest('select.ulist');
+  if (ls) {
+    const username = ls.closest('[data-u]').dataset.u;
+    try { const r = await api('setUserList', { username, list: ls.value }); toast(r.ok ? `${r.user.name}'s list: ${bookLabel(r.linked).replace('My Private List', 'their private list')}` : r.error || 'Couldn\'t change that'); if (!r.ok) loadUsers(); else if (username === curUser()) loadImportLists(); }
+    catch { toast('Connect to the internet to change that'); loadUsers(); }
+    return;
+  }
   const sel = e.target.closest('select.uchurch'); if (!sel) return;
   const username = sel.closest('[data-u]').dataset.u;
   try { const r = await api('setUserChurch', { username, church: sel.value }); toast(r.ok ? `Moved to ${churchName(sel.value)}` : r.error || 'Couldn\'t change that'); if (!r.ok) loadUsers(); }
@@ -8085,6 +8131,7 @@ function openRowMenu(s, btn) {
     + (isLibAdmin() ? `<button data-m="chords"><span class="ic">♪</span>${s.chords.length ? 'Replace Chord Sheet (Upload a File)' : 'Upload a Chord Sheet'}</button>` : '')
     + (isAdmin() ? `<button data-m="savedkey"><span class="ic">♯</span>Change Saved Key${s.musicKey ? ` (${esc(s.musicKey.replace('b', '♭').replace('#', '♯'))})` : ''}</button>` : '')
     + (isAdmin() ? `<button data-m="known"><span class="ic known">▍</span>${isKnown(s) ? 'Not a Song We Know' : 'Mark as a Song We Know'}</button>` : '')
+    + (auth.token && !isGuest() && !isVisitor() && (s.chords.length || s.sheets.length || s.slides.length) ? `<button data-m="share"><span class="ic">⇪</span>Share with Someone…</button>` : '')
     + (tuneMates(s) ? `<button data-m="tune"><span class="ic">♫</span>Same Tune As… (${tuneMates(s).length - 1})</button>` : '')
     + (tuneMates(s) && isLibAdmin() ? `<button data-m="tunemain"><span class="ic star">${tuneMains[s.key] === true ? '★' : '☆'}</span>${tuneMains[s.key] === true ? 'Not the Main Tune' : 'Make This the Main Tune'}</button>` : '')
     + (myLive && !(perf && perf.role === 'host') ? liveBtn(myLive) : '');
@@ -8133,6 +8180,7 @@ $('#rowMenu').addEventListener('click', e => {
   else if (b.dataset.m === 'live') sendToLive(s);
   else if (b.dataset.m === 'known') setKnownSong(s, !isKnown(s));
   else if (b.dataset.m === 'tune') showTuneMates(s);
+  else if (b.dataset.m === 'share') openShareSong(s);
   else if (b.dataset.m === 'tunemain') setTuneMain(s, tuneMains[s.key] !== true);
   else if (b.dataset.m === 'editchords') chEditOpen(s, s.chords[0] || null);
   else if (b.dataset.m === 'savedkey') openKeyPick(s);
@@ -8669,13 +8717,34 @@ function ssAdd(files) {
   if (bad.length) toast(`Skipped ${bad.join(', ')}: use the ChordPro, PDF or Lyrics downloads`, 4500);
   ssRender();
 }
-function ssBooks() {
-  const books = [...new Set(['Worship Team', ...(library.collections || []).filter(c => !/^(sfp|zions? praises|christian hymnal|other)$/i.test(normalize(c)))])];
-  const was = $('#ssBook').value || store.get('ssBook', 'Worship Team');
-  $('#ssBook').innerHTML = books.map(b => `<option${b === was ? ' selected' : ''}>${esc(b)}</option>`).join('');
+let importInfo = store.get('importLists', null);
+async function loadImportLists() {
+  try { const r = await api('importLists'); if (r.ok) { importInfo = r; store.set('importLists', r); } } catch {}
+  return importInfo;
 }
+function ssBooks() {
+  const r = importInfo; if (!r) { $('#ssBook').innerHTML = '<option>Loading…</option>'; return; }
+  const was = $('#ssBook').value && $('#ssBook').value !== '__new' ? $('#ssBook').value : store.get('ssBook', '') || r.linked;
+  const multi = new Set(r.lists.map(x => x.church)).size > 1;
+  const opts = [...r.lists.map(x => [x.name, multi ? `${x.name} (${x.churchName})` : x.name]), [r.private, 'My Private List']];
+  const pick = opts.some(o => o[0] === was) ? was : r.linked;
+  $('#ssBook').innerHTML = opts.map(([v, l]) => `<option value="${esc(v)}"${v === pick ? ' selected' : ''}>${esc(l)}${v === r.linked ? ' · your list' : ''}</option>`).join('') + '<option value="__new">＋ New List…</option>';
+}
+$('#ssBook').onchange = async () => {
+  if ($('#ssBook').value !== '__new') return;
+  const name = (prompt('Name for the new list (it\'s for your church, like “Worship Team” or “Youth”):', '') || '').trim();
+  if (!name) { ssBooks(); return; }
+  try {
+    const r = await api('importListCreate', { name });
+    if (!r.ok) { toast(r.error || 'Couldn\'t make that list', 4000); ssBooks(); return; }
+    importInfo = r; store.set('importLists', r); store.set('ssBook', r.created);
+    $('#ssBook').value = ''; ssBooks(); $('#ssBook').value = r.created; toast(`Made the list “${r.created}”`);
+  } catch { toast('Connect to the internet to make a list'); ssBooks(); }
+};
 function openSongSelect(files) {
-  closeSheet(); ssBooks(); openPanel('ssPanel'); ssRender(); ssInboxLoad();
+  closeSheet(); ssBooks(); openPanel('ssPanel'); ssRender();
+  loadImportLists().then(ssBooks);
+  $('#ssInboxSec').style.display = isLibAdmin() ? '' : 'none'; if (isLibAdmin()) ssInboxLoad();
   if (files && files.length) ssAdd(files);
 }
 const ssB64 = f => new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result).split(',')[1] || ''); r.onerror = () => rej(r.error); r.readAsDataURL(f); });
@@ -8709,10 +8778,10 @@ $('#ssGo').onclick = async () => {
   if (!r || !r.ok) { busy(false); return toast((r && r.error) || 'Couldn\'t import', 4500); }
   $('#ssOut').innerHTML = (r.songs || []).map(ssResultHtml).join('') + (r.problems || []).map(p => `<div class="ssres"><span class="warn">${esc(p)}</span></div>`).join('');
   ssPending = []; ssRender();
-  await ssFinish(r.decks, known);
+  await ssFinish(r.decks, known && !isPrivateBook(book));
   const n = (r.songs || []).filter(x => x.saved && x.saved.length).length;
   toast(n ? `Imported ${n} song${n === 1 ? '' : 's'}` : 'Nothing was imported', 3500);
-  ssInboxLoad();
+  if (isLibAdmin()) ssInboxLoad();
 };
 $('#ssClear').onclick = () => { ssPending = []; ssRender(); $('#ssOut').innerHTML = ''; };
 $('#ssFiles').onchange = e => { ssAdd([...e.target.files]); e.target.value = ''; };
@@ -8722,7 +8791,7 @@ ssDrop.addEventListener('dragover', e => { e.preventDefault(); ssDrop.classList.
 ssDrop.addEventListener('dragleave', () => ssDrop.classList.remove('over'));
 ssDrop.addEventListener('drop', e => { e.preventDefault(); e.stopPropagation(); ssDrop.classList.remove('over'); document.documentElement.classList.remove('ssover'); ssAdd([...e.dataTransfer.files]); });
 // SongSelect files dropped anywhere on the app (library admins): open the import with them
-const ssDragFiles = e => isLibAdmin() && e.dataTransfer && [...e.dataTransfer.types].includes('Files');
+const ssDragFiles = e => isAdmin() && e.dataTransfer && [...e.dataTransfer.types].includes('Files');
 window.addEventListener('dragover', e => { if (!ssDragFiles(e)) return; e.preventDefault(); document.documentElement.classList.add('ssover'); });
 window.addEventListener('dragleave', e => { if (!e.relatedTarget) document.documentElement.classList.remove('ssover'); });
 window.addEventListener('drop', e => {
@@ -8750,6 +8819,80 @@ async function ssInboxLoad(run = false) {
   if (run && (r.imported || []).length) { await ssFinish([], true); toast(`Imported ${r.imported.length} song${r.imported.length === 1 ? '' : 's'} from the Inbox`); }
 }
 $('#ssBtn').onclick = () => openSongSelect();
+
+// ------------------------------------------------------------------ sharing a song with someone
+// The other person sees it in Settings › Songs Shared with Me (and can open it even if it's in your private list), and can
+// copy it into their own list or their private list.
+let shareSongFor = null; const shsSel = new Set();
+async function openShareSong(s) {
+  shareSongFor = s; shsSel.clear(); $('#shsQ').value = '';
+  $('#shsTitle').textContent = `Share “${s.title}”`;
+  $('#shsText').textContent = `They'll see it under Settings › Songs Shared with Me, and can add it to their own list. Shared: ${[s.chords.length && 'chord sheet', s.sheets.length && 'sheet music', s.slides.length && 'slides'].filter(Boolean).join(', ')}.`;
+  openPanel('shareSongPanel'); $('#shsList').innerHTML = '<div class="vmsg" style="padding:16px">Loading…</div>';
+  await loadPeople(); renderShareSong();
+}
+function renderShareSong() {
+  const q = normalize($('#shsQ').value), l = (people || []).filter(p => p.username !== curUser() && (!q || normalize(p.name + ' ' + p.username).includes(q)));
+  $('#shsList').innerHTML = l.length ? l.map(p => `<label><input type="checkbox" data-u="${esc(p.username)}"${shsSel.has(p.username) ? ' checked' : ''}> ${esc(p.name)} <small class="m">${esc(p.username)}</small></label>`).join('') : '<div class="vmsg" style="padding:16px">Nobody found.</div>';
+  $('#shsGo').disabled = !shsSel.size; $('#shsGo').textContent = shsSel.size > 1 ? `Share with ${shsSel.size} People` : 'Share';
+}
+$('#shsQ').oninput = renderShareSong;
+$('#shsList').onchange = e => { const c = e.target.closest('[data-u]'); if (!c) return; c.checked ? shsSel.add(c.dataset.u) : shsSel.delete(c.dataset.u); renderShareSong(); };
+$('#shsGo').onclick = async () => {
+  const s = shareSongFor; if (!s || !shsSel.size) return;
+  try {
+    const r = await api('shareSong', { to: [...shsSel], song: s.key, title: s.title, book: s.collection,
+      chords: s.chords.map(f => f.id), sheets: s.sheets.map(f => f.id), slides: s.slides.map(f => f.id) });
+    if (!r.ok) return toast(r.error || 'Couldn\'t share it', 4000);
+    closePanel('shareSongPanel'); toast(`Shared “${s.title}” with ${r.sent.join(', ')}`, 3500);
+  } catch { toast('Connect to the internet to share'); }
+};
+function renderSharedBtn() {
+  const n = sharedSongs.filter(x => !x.status).length, b = $('#sharedBtn'); if (!b) return;
+  b.style.display = auth.token && !isGuest() && !isVisitor() && sharedSongs.length ? '' : 'none';
+  b.textContent = n ? `Songs Shared with Me (${n} New)` : 'Songs Shared with Me';
+}
+function applyShared(list) {
+  const seen = new Set(store.get('sharedSeen', [])), fresh = list.filter(x => !x.status && !seen.has(x.id));
+  const was = [...sharedKeys].sort().join('|');
+  sharedSongs = list; store.set('sharedSongs', list); sharedKeys = new Set(list.map(x => x.song));
+  if (was !== [...sharedKeys].sort().join('|')) { buildIndex(); renderTabs(); search(); }
+  renderSharedBtn();
+  if (fresh.length) {
+    store.set('sharedSeen', [...seen, ...fresh.map(x => x.id)].slice(-300));
+    toast(fresh.length === 1 ? `${fresh[0].fromName} shared “${fresh[0].title}” with you (Settings › Songs Shared with Me)` : `${fresh.length} songs were shared with you (Settings › Songs Shared with Me)`, 5000);
+  }
+}
+async function loadShared() { if (isGuest() || isVisitor()) return; try { const r = await api('sharedSongs'); if (r.ok) applyShared(r.shared || []); } catch {} }
+function renderShared() {
+  const info = importInfo, linked = info && info.linked, priv = myPrivate();
+  $('#sharedList').innerHTML = sharedSongs.length ? sharedSongs.slice().reverse().map(x => {
+    const s = songIndex.get(x.song), what = [x.files.chords && x.files.chords.length && 'chords', x.files.sheets && x.files.sheets.length && 'sheet music', x.files.slides && x.files.slides.length && 'slides'].filter(Boolean).join(', ');
+    return `<div class="ssres" data-id="${esc(x.id)}"><b>${esc(x.title)}</b> <small>from ${esc(x.fromName)} · ${esc(bookLabel(x.book))}${x.at ? ' · ' + esc(new Date(x.at).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })) : ''}</small>
+      <div><small>${esc(what)}${x.status === 'added' ? ` · added to ${esc(bookLabel(x.added))}` : ''}</small></div>
+      <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">${s ? '<button class="pbtn ghost" data-x="open">Open</button>' : '<small class="m">Not in the song list yet: pull down to refresh.</small>'}
+        ${x.status === 'added' ? '' : `${linked && linked !== priv && linked !== x.book ? `<button class="pbtn" data-x="add" data-l="${esc(linked)}">Add to ${esc(bookLabel(linked))}</button>` : ''}${x.book !== priv ? `<button class="pbtn${linked === priv ? '' : ' ghost'}" data-x="add" data-l="${esc(priv)}">Add to My Private List</button>` : ''}`}
+        <button class="pbtn ghost" data-x="dismiss">${x.status === 'added' ? 'Remove from This List' : 'Dismiss'}</button></div></div>`;
+  }).join('') : '<div class="vmsg">Nothing has been shared with you.</div>';
+}
+$('#sharedBtn').onclick = async () => { closeSheet(); openPanel('sharedPanel'); renderShared(); await Promise.all([loadShared(), loadImportLists()]); renderShared(); };
+$('#sharedList').addEventListener('click', async e => {
+  const b = e.target.closest('[data-x]'), card = e.target.closest('[data-id]'); if (!b || !card) return;
+  const x = sharedSongs.find(y => y.id === card.dataset.id); if (!x) return;
+  if (b.dataset.x === 'open') { const s = songIndex.get(x.song); if (s) { closePanel('sharedPanel'); openViewer(s); } return; }
+  if (b.dataset.x === 'dismiss') {
+    try { const r = await api('sharedDismiss', { id: x.id }); if (r.ok) { applyShared(r.shared); renderShared(); } else toast(r.error || 'Couldn\'t do that'); } catch { toast('Connect to the internet first'); }
+    return;
+  }
+  busy(true, 'Adding the song…', 'Copying its files and making the slide pictures.');
+  try {
+    const r = await api('sharedAdd', { id: x.id, list: b.dataset.l });
+    if (!r.ok) { busy(false); return toast(r.error || 'Couldn\'t add it', 4000); }
+    applyShared(r.shared); await sync();
+    busy(false); renderShared();
+    toast(`Added “${x.title}” to ${bookLabel(r.list)}${r.skipped.length ? ` (${r.skipped.length} file${r.skipped.length === 1 ? ' was' : 's were'} already there)` : ''}`, 4000);
+  } catch { busy(false); toast('Connect to the internet to add it'); }
+});
 $('#useRefresh').onclick = loadUsageStats;
 $('#useQ').addEventListener('input', renderUsageStats); $('#useChurch').onchange = renderUsageStats;
 $('#recordsBtn').onclick = () => { closeSheet(); recSel.clear(); $('#recQ').value = ''; openPanel('recordsPanel'); loadRecords(); };
@@ -9185,7 +9328,7 @@ function startApp(fresh = false) {
     flushLog();
     if (fresh || !usage || Date.now() - (usage.fetched || 0) > 3600000) loadUsage();
     if (navigator.onLine && auth.token) loadTextDocs();
-    if (navigator.onLine && auth.token) { loadKnown(); loadVerseCounts(); syncFavs(); loadTunes(); loadFirstLines(); loadSettings(); }
+    if (navigator.onLine && auth.token) { loadKnown(); loadVerseCounts(); syncFavs(); loadTunes(); loadFirstLines(); loadSettings(); loadShared(); }
     if (navigator.onLine && auth.token) { loadKeyChecks(); loadSlideSecs(); shareNewPictures(); }
     if (navigator.onLine && auth.token) { loadApproved(); loadSlidesApproved(); }
     if (navigator.onLine && auth.token) loadArrangements(true);
