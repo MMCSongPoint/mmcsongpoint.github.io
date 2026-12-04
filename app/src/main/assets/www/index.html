@@ -8952,8 +8952,7 @@ $('#ssBtn').onclick = () => openSongSelect();
 // a song in your own private list ("My Songs"): its files go to the Drive trash (recoverable there for 30 days)
 async function deleteMySong(s) {
   if (s.collection !== myPrivate()) return;
-  const what = [s.chords.length && 'chord sheet', s.sheets.length && 'sheet music', s.slides.length && 'slides'].filter(Boolean).join(', ');
-  if (!confirm(`Delete “${s.title}” from My Songs?\n\nIts ${what || 'files'} will be removed. (They go to the Google Drive trash, so they can be brought back for 30 days.)`)) return;
+  if (!confirm(`Delete “${s.title}” from My Songs?\n\nThis cannot be undone.`)) return;
   busy(true, 'Deleting…', s.title);
   try {
     const r = await api('mySongDelete', { title: s.title, chords: s.chords.map(f => f.id), sheets: s.sheets.map(f => f.id), slides: s.slides.map(f => f.id) });
