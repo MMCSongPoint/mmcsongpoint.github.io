@@ -259,7 +259,7 @@ function activityStats_() {
 }
 
 // ------------------------------------------------------------------ request handling
-function doGet() { return json_({ ok: true, app: 'MMC SongPoint server', version: 79 }); }
+function doGet() { return json_({ ok: true, app: 'MMC SongPoint server', version: 80 }); }
 
 function doPost(e) {
   var d;
@@ -2409,7 +2409,7 @@ function slidePush_(title, text) {
   var topic = PropertiesService.getScriptProperties().getProperty('NTFY_TOPIC'); if (!topic) return false;
   try {
     var r = UrlFetchApp.fetch('https://ntfy.sh/' + topic, { method: 'post', payload: text, muteHttpExceptions: true,
-      headers: { Title: title.replace(/[^\x20-\x7e]/g, ''), Tags: 'musical_note', Click: 'https://mmcsongpoint.github.io/' } });
+      headers: { Title: title.replace(/[^\x20-\x7e]/g, ''), Tags: 'musical_note', Priority: 'high', Click: 'https://mmcsongpoint.github.io/' } });   // high: the phone vibrates and pops it up
     return r.getResponseCode() < 300;
   } catch (e) { return false; }
 }

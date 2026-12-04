@@ -8982,7 +8982,7 @@ let sqPush = { on: false, topic: '' };
 // a notification on this device (Android's Chrome only allows them through the service worker)
 async function sqNotice(body) {
   if (!('Notification' in window) || Notification.permission !== 'granted') return;
-  const opts = { body, tag: 'songpoint-claude', icon: 'icons/icon-192.png' };
+  const opts = { body, tag: 'songpoint-claude', icon: 'icons/icon-192.png', vibrate: [200, 100, 200], renotify: true };
   try { const reg = navigator.serviceWorker && await navigator.serviceWorker.getRegistration(); if (reg) { await reg.showNotification('SongPoint: waiting for Claude', opts); return; } } catch {}
   try { new Notification('SongPoint: waiting for Claude', opts); } catch {}
 }
