@@ -358,7 +358,9 @@
   .ltabs .pp { font-size: 14px; padding: 7px 14px; cursor: pointer; } .ltabs .pp.now { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
   .sharelist { max-height: 46vh; overflow-y: auto; border: 1px solid var(--line); border-radius: 10px; margin: 8px 0 12px; }
   .sharelist label { display: flex; gap: 10px; align-items: center; padding: 10px 12px; border-top: 1px solid var(--line); cursor: pointer; }
-  .sharelist label:first-child { border-top: none; } .sharelist small { color: var(--muted); margin-left: auto; }
+  .sharelist label:first-child { border-top: none; }
+  .canedit { margin-left: auto; flex: none; padding: 5px 10px; border-radius: 999px; border: 1px solid var(--line); background: none; color: var(--muted); font: inherit; font-size: 13px; cursor: pointer; }
+  .canedit.on { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); } .sharelist small { color: var(--muted); margin-left: auto; }
   #shareQ { width: 100%; }
   .lhead { margin: 18px 0 8px; font-size: 13px; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; }
   .listacts .pbtn.on { border-color: var(--ok); color: var(--ok); }
@@ -6255,7 +6257,8 @@ let offlineIds = new Set(store.get('offlineLists', notes.map(n => n.id)));   // 
 let pendingIds = new Set(store.get('pendingLists', []));
 const meUser = () => (store.get('auth', {}).user || {});
 const isMine = n => !n.owner || n.owner === meUser().username;
-const canEditList = n => !isGuest() && isMine(n);   // only the person who made a list changes it (others can make a copy)
+const canEdit = n => (n.editors || []).includes(meUser().username) && (n.sharedWith || []).includes(meUser().username);   // the maker let them edit it
+const canEditList = n => !isGuest() && (isMine(n) || canEdit(n));   // the person who made a list, and the people they let edit it (others can make a copy)
 let editing = null, editingDirty = false, picking = null;
 const userName = () => (store.get('auth', {}).user || {}).name || '';
 const today = () => { const d = new Date(); return new Date(d - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10); };
@@ -6380,7 +6383,7 @@ function renderNoteSongs() {
   $('#noteChords').style.display = n.songs.some(r => (songIndex.get(r.key) || {}).chords?.length) ? '' : 'none';
   $('#noteHost').style.display = n.songs.some(r => { const x = songIndex.get(r.key); return x && hasMusic(x); }) ? '' : 'none';
   $('#notePresent').style.display = !(window.Native && window.Native.isAndroid) && n.songs.some(r => (songIndex.get(r.key) || {}).slides?.length) ? '' : 'none';
-  $('#noteDelete').style.display = n.isNew || !canEditList(n) ? 'none' : '';
+  $('#noteDelete').style.display = n.isNew || isGuest() || !isMine(n) ? 'none' : '';   // only the maker deletes it
   $('#noteEdit').style.display = canEditList(n) ? '' : 'none';
   $('#noteShare').style.display = !n.isNew && !isGuest() && isMine(n) ? '' : 'none';   // only the person who made the list shares or unshares it
   $('#noteShare').innerHTML = n.shared ? `${LI.lock}<span>Make Private</span>` : `${LI.globe}<span>Make Public</span>`;
@@ -6395,7 +6398,7 @@ function renderNoteSongs() {
   $('#noteOffline').title = offlineIds.has(n.id) ? 'Saved on this device for offline use. Tap to remove the download.' : 'Save this song list on this device for offline use';
   $('#noteOffline').classList.toggle('on', offlineIds.has(n.id) && !saving);
   $('#noteCopy').style.display = n.isNew ? 'none' : '';
-  $('#noteStatus').textContent = n.isNew ? '' : `${!isMine(n) && n.ownerName ? `Made by ${n.ownerName}. ` : ''}${n.shared ? 'Public: everyone can see it. ' : (n.sharedWith || []).length ? (isMine(n) ? `Shared with ${sharedWithText(n)}. ` : 'Shared with you. ') : 'Only you can see it. '}Last saved${n.leader ? ' by ' + n.leader : ''} ${n.updated ? new Date(n.updated).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : ''}.`;
+  $('#noteStatus').textContent = n.isNew ? '' : `${!isMine(n) && n.ownerName ? `Made by ${n.ownerName}. ` : ''}${n.shared ? 'Public: everyone can see it. ' : (n.sharedWith || []).length ? (isMine(n) ? `Shared with ${sharedWithText(n)}${(n.editors || []).length ? ` (${n.editors.map(personName).join(', ')} can edit)` : ''}. ` : canEdit(n) ? 'Shared with you: you can edit it. ' : 'Shared with you. ') : 'Only you can see it. '}Last saved${n.leader ? ' by ' + n.leader : ''} ${n.updated ? new Date(n.updated).toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }) : ''}.`;
   const withSlides = n.songs.filter(r => (songIndex.get(r.key) || {}).slides?.length).length;
   $('#noteSlides').disabled = !withSlides;
   $('#slidesInfo').textContent = !n.songs.length ? '' : withSlides === n.songs.length ? `All ${withSlides} songs have slides.`
@@ -6560,35 +6563,40 @@ $('#kpGrid').addEventListener('click', e => { const b = e.target.closest('[data-
 $('#kpReset').onclick = () => saveKeyPick('');
 $('#kpCancel').onclick = closeKeyPick;
 $('#keyPickBox').addEventListener('click', e => { if (e.target.id === 'keyPickBox') closeKeyPick(); });
-let shareSel = null;
+let shareSel = null, shareEd = null;   // who it's shared with; which of them can edit it
 function renderShareList() {
   const q = normalize($('#shareQ').value || ''), me = meUser().username;
   const l = people.filter(p => p.username !== me && (!q || normalize(p.name).includes(q))).sort((a, b) => a.name.localeCompare(b.name));
-  $('#shareList').innerHTML = l.length ? l.map(p => `<label><input type="checkbox" data-u="${esc(p.username)}"${shareSel.has(p.username) ? ' checked' : ''}> ${esc(p.name)}</label>`).join('')
+  $('#shareList').innerHTML = l.length ? l.map(p => `<label><input type="checkbox" data-u="${esc(p.username)}"${shareSel.has(p.username) ? ' checked' : ''}> ${esc(p.name)}${shareSel.has(p.username)
+      ? `<button type="button" class="canedit${shareEd.has(p.username) ? ' on' : ''}" data-ed="${esc(p.username)}" aria-pressed="${shareEd.has(p.username)}" title="Let ${esc(p.name)} change this song list">${shareEd.has(p.username) ? '✓ Can edit' : 'Can edit'}</button>` : ''}</label>`).join('')
     : `<div class="vmsg">${people.length ? 'No one by that name' : 'Loading people…'}</div>`;
 }
 $('#notePeople').onclick = async () => {
   const n = editing; if (!n) return;
   if (!navigator.onLine) return toast('Connect to the internet to change sharing');
-  shareSel = new Set(n.sharedWith || []); $('#shareQ').value = '';
+  shareSel = new Set(n.sharedWith || []); shareEd = new Set((n.editors || []).filter(u => shareSel.has(u))); $('#shareQ').value = '';
   renderShareList(); $('#shareBox').classList.add('show');
   await loadPeople(); if (shareSel) renderShareList();
 };
 $('#shareQ').addEventListener('input', () => shareSel && renderShareList());
-$('#shareList').addEventListener('change', e => { const c = e.target.closest('[data-u]'); if (!c || !shareSel) return; if (c.checked) shareSel.add(c.dataset.u); else shareSel.delete(c.dataset.u); });
-const closeShareBox = () => { $('#shareBox').classList.remove('show'); shareSel = null; };
+$('#shareList').addEventListener('change', e => { const c = e.target.closest('[data-u]'); if (!c || !shareSel) return; if (c.checked) shareSel.add(c.dataset.u); else { shareSel.delete(c.dataset.u); shareEd.delete(c.dataset.u); } renderShareList(); });
+$('#shareList').addEventListener('click', e => {   // "Can edit" (inside the label: don't tick the box too)
+  const b = e.target.closest('[data-ed]'); if (!b || !shareEd) return; e.preventDefault();
+  const u = b.dataset.ed; shareEd.has(u) ? shareEd.delete(u) : shareEd.add(u); renderShareList();
+});
+const closeShareBox = () => { $('#shareBox').classList.remove('show'); shareSel = null; shareEd = null; };
 $('#shareCancel').onclick = closeShareBox;
 $('#shareBox').addEventListener('click', e => { if (e.target.id === 'shareBox') closeShareBox(); });
 $('#shareSave').onclick = async () => {
   const n = editing; if (!n || !shareSel) return;
-  const users = [...shareSel], btn = $('#shareSave'); btn.disabled = true;
+  const users = [...shareSel], editors = users.filter(u => shareEd.has(u)), btn = $('#shareSave'); btn.disabled = true;
   try {
     if (pendingIds.has(n.id)) await flushLists();
-    const r = await api('listShare', { id: n.id, users });
+    const r = await api('listShare', { id: n.id, users, editors });
     if (!r.ok) throw new Error(r.error || 'Couldn\'t change sharing');
     const m = notes.find(x => x.id === n.id); if (m) Object.assign(m, r.list);
     editing = JSON.parse(JSON.stringify(m || r.list)); saveNotes(); renderNoteSongs(); renderNotes(); closeShareBox();
-    toast(users.length ? `Shared with ${users.map(personName).join(', ')}` : 'No longer shared with particular people');
+    toast(users.length ? `Shared with ${users.map(personName).join(', ')}${editors.length ? ` · ${editors.map(personName).join(', ')} can edit` : ''}` : 'No longer shared with particular people');
   } catch (e) { toast(e.message || 'Connect to the internet to change sharing', 4000); }
   finally { btn.disabled = false; }
 };

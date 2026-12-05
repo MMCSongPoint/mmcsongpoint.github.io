@@ -259,7 +259,7 @@ function activityStats_() {
 }
 
 // ------------------------------------------------------------------ request handling
-function doGet() { return json_({ ok: true, app: 'MMC SongPoint server', version: 88 }); }
+function doGet() { return json_({ ok: true, app: 'MMC SongPoint server', version: 89 }); }
 
 function doPost(e) {
   var d;
@@ -1280,24 +1280,25 @@ function perfRemote_(me, d) {
 function perfEnd_(d) { var code = String(d.code || ''); pc_().removeAll(['ps:' + code, 'pst:' + code]); return { ok: true }; }
 
 // ------------------------------------------------------------------ song lists (stored here; private unless shared)
-// Each list belongs to the person who made it. Shared lists can be seen by everyone; the owner and admins can change
-// them. Deleted lists are kept as a marked row so every device knows to drop its copy.
-var LISTS = 'SongLists', LHEAD = ['ID', 'Owner', 'Owner name', 'Title', 'Date used', 'Shared', 'Updated', 'Deleted', 'Data', 'Shared with'];
+// Each list belongs to the person who made it. Shared lists can be seen by everyone; the owner (and the people they
+// let edit it, "Can edit") can change them; only the owner shares or deletes it. Deleted lists are kept as a marked row so every device knows to drop its copy.
+var LISTS = 'SongLists', LHEAD = ['ID', 'Owner', 'Owner name', 'Title', 'Date used', 'Shared', 'Updated', 'Deleted', 'Data', 'Shared with', 'Can edit'];
 function listRows_() {
   var sh = tab_(LISTS, LHEAD), n = sh.getLastRow() - 1;
   if (n < 1) return [];
   return sh.getRange(2, 1, n, LHEAD.length).getValues().map(function (r, i) {
     return { row: i + 2, id: String(r[0]), owner: String(r[1]), ownerName: String(r[2]), shared: r[5] === true || r[5] === 'TRUE',
       updated: Number(r[6]) || 0, deleted: r[7] === true || r[7] === 'TRUE', data: String(r[8] || ''),
-      sharedWith: String(r[9] || '').split(',').map(function (u) { return u.trim(); }).filter(Boolean) };
+      sharedWith: String(r[9] || '').split(',').map(function (u) { return u.trim(); }).filter(Boolean),
+      editors: String(r[10] || '').split(',').map(function (u) { return u.trim(); }).filter(Boolean) };
   }).filter(function (x) { return x.id; });
 }
 function listOut_(x) {
   var n = {}; try { n = JSON.parse(x.data || '{}'); } catch (e) {}
-  n.id = x.id; n.owner = x.owner; n.ownerName = x.ownerName; n.shared = x.shared; n.updated = x.updated; n.sharedWith = x.sharedWith || [];
+  n.id = x.id; n.owner = x.owner; n.ownerName = x.ownerName; n.shared = x.shared; n.updated = x.updated; n.sharedWith = x.sharedWith || []; n.editors = x.editors || [];
   return n;
 }
-function listCanEdit_(me, x) { return x.owner === me.username; }
+function listCanEdit_(me, x) { return x.owner === me.username || (!me.guest && (x.editors || []).indexOf(me.username) >= 0 && (x.sharedWith || []).indexOf(me.username) >= 0); }
 function listsGet_(me) {
   var lists = [], deleted = [], cm = churchMap_();
   listRows_().forEach(function (x) {
@@ -1327,7 +1328,7 @@ function listWrite_(me, n, rows, onlyIfNewer) {
   var id = String(n.id || ''); if (!id) return { error: 'No list given.' };
   var x = rows.filter(function (r) { return r.id === id; })[0];
   if (x && x.deleted) return { error: 'This song list was deleted.' };
-  if (x && !listCanEdit_(me, x)) return { error: 'Only the person who made this list can change it. Make a copy to change it.' };
+  if (x && !listCanEdit_(me, x)) return { error: 'Only the person who made this list (and the people they let edit it) can change it. Make a copy to change it.' };
   if (x && onlyIfNewer && (Number(n.updated) || 0) <= x.updated) return { row: x };
   var c = listClean_(n), now = Date.now();
   var row = [id, x ? x.owner : me.username, x ? x.ownerName : (me.name || me.username), c.title, c.date, x ? x.shared : !!n.shared, now, false, JSON.stringify(c)];
@@ -1361,6 +1362,11 @@ function listShare_(me, d) {
       if (sh.getRange(1, 10).getValue() !== 'Shared with') sh.getRange(1, 10).setValue('Shared with').setFontWeight('bold');
       sh.getRange(x.row, 10).setValue(list.join(','));
       x.sharedWith = list;
+      // who of them can change it too (only people it's shared with)
+      var ed = (d.editors || []).map(function (u) { return String(u || '').trim().toLowerCase(); }).filter(function (u, i, a) { return list.indexOf(u) >= 0 && a.indexOf(u) === i; });
+      if (sh.getRange(1, 11).getValue() !== 'Can edit') sh.getRange(1, 11).setValue('Can edit').setFontWeight('bold');
+      sh.getRange(x.row, 11).setValue(ed.join(','));
+      x.editors = ed;
     }
     if (d.shared !== undefined) { sh.getRange(x.row, 6).setValue(!!d.shared); x.shared = !!d.shared; }
     sh.getRange(x.row, 7).setValue(now); x.updated = now;
@@ -1372,7 +1378,7 @@ function listDelete_(me, d) {
   try {
     var x = listRows_().filter(function (r) { return r.id === String(d.id || ''); })[0];
     if (!x || x.deleted) return { ok: true };
-    if (!listCanEdit_(me, x)) return { ok: false, error: 'Only the person who made this list can delete it.' };
+    if (x.owner !== me.username) return { ok: false, error: 'Only the person who made this list can delete it.' };
     tab_(LISTS, LHEAD).getRange(x.row, 7, 1, 2).setValues([[Date.now(), true]]);
     return { ok: true };
   } finally { lock.releaseLock(); }
@@ -1848,6 +1854,7 @@ function renameUser_(me, d) {
     listRows_().forEach(function (x) {
       if (x.owner === from) sh.getRange(x.row, 2).setValue(to);
       var i = (x.sharedWith || []).indexOf(from); if (i >= 0) { x.sharedWith[i] = to; sh.getRange(x.row, 10).setValue(x.sharedWith.join(',')); }
+      var j = (x.editors || []).indexOf(from); if (j >= 0) { x.editors[j] = to; sh.getRange(x.row, 11).setValue(x.editors.join(',')); }
     });
     var out = { ok: true, username: to };
     if (me.username === from) out.token = token_(to);
