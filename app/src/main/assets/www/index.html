@@ -6644,6 +6644,15 @@ function removeFromTpList(key) {
   const [r] = n.songs.splice(i, 1); tpListSave(n);
   toast(`Took “${r.title}” out of “${n.title}”`);
 }
+// a song in more than one of the church's books: which book's version goes in the list
+async function tpPickBook(keys) {
+  const l = keys.map(k => songIndex.get(k)).filter(Boolean);
+  if (l.length < 2) return l[0] || null;
+  const short = col => (TP_BOOKS.find(b => b[0] === col) || [, col])[1];
+  const v = await choose(`Add “${l[0].title}”`, 'It\'s in more than one book. Which one?',
+    [...l.map(s => ({ label: `${short(s.collection)} ${s.number}${isKnown(s) ? ' · a song we know' : ''}`, value: s.key, primary: true })), { label: 'Cancel', value: 'cancel' }]);
+  return v && v !== 'cancel' ? songIndex.get(v) : null;
+}
 // s: the song to add (straight into the current list once there is one); null: just choose the list
 async function addToListFrom(s) {
   if (s && tpList()) return tpAdd(tpList(), s);
@@ -8039,7 +8048,7 @@ function tpSongHtml(r, topic) {
   const inIt = cur && cur.songs.find(x => keys.includes(x.key));
   const add = first && auth.token && !isGuest() && !isVisitor() ? (inIt
     ? `<button class="tpadd on" data-tdel="${esc(inIt.key)}" title="In “${esc(cur.title)}”. Tap to take it out." aria-label="${esc(r[0])} is in ${esc(cur.title)}; tap to remove">✓ List</button>`
-    : `<button class="tpadd" data-tadd="${esc(first)}" title="${cur ? `Add to “${esc(cur.title)}”` : 'Add to a song list'}" aria-label="Add ${esc(r[0])} to a song list">＋ List</button>`) : '';
+    : `<button class="tpadd" data-tadd="${esc(keys.filter(k => songIndex.has(k)).join(','))}" title="${cur ? `Add to “${esc(cur.title)}”` : 'Add to a song list'}" aria-label="Add ${esc(r[0])} to a song list">＋ List</button>`) : '';
   return `<div class="tpsong"><div class="tt">${esc(r[0])}${topic ? `<small>${esc(topic)}</small>` : ''}${add}</div><div class="tpbooks">${books.join('')}</div></div>`;
 }
 function renderTopics() {
@@ -8069,7 +8078,7 @@ $('#topicsBack').onclick = () => { if (tpTopic) { tpTopic = null; $('#topicsQ').
 $('#topicsList').addEventListener('click', e => {
   const t = e.target.closest('[data-tp]');
   if (t) { tpTopic = window.TOPICS.find(x => x[0] === t.dataset.tp); $('#topicsQ').value = ''; renderTopics(); $('#topicsPanel .pbody').scrollTop = 0; return; }
-  const a = e.target.closest('[data-tadd]'); if (a) { const s = songIndex.get(a.dataset.tadd); if (s) addToListFrom(s); return; }
+  const a = e.target.closest('[data-tadd]'); if (a) { tpPickBook(a.dataset.tadd.split(',')).then(s => s && addToListFrom(s)); return; }
   const d = e.target.closest('[data-tdel]'); if (d) { removeFromTpList(d.dataset.tdel); return; }
   if (e.target.closest('#tpListChange')) { addToListFrom(null); return; }
   const b = e.target.closest('[data-tk]'); if (!b) return;
