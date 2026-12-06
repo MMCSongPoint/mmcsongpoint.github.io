@@ -336,6 +336,9 @@
   .tpbooks { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; } .tpbooks button { font-size: 13px; padding: 4px 10px; }
   .tpbooks button.none { opacity: .45; }
   .tpsong .tt { display: flex; align-items: baseline; gap: 6px; } .tpsong .tt small { flex: 1; }
+  .tpadd.on { background: var(--accent); color: var(--accent-ink); }
+  .tplist { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; padding: 10px 12px; margin: 0 0 10px; border-radius: 12px; border: 1px solid var(--accent); font-size: 14px; }
+  .tplist .linkbtn { margin-left: auto; background: none; border: 0; color: var(--accent-text); font: inherit; font-weight: 600; cursor: pointer; padding: 2px 4px; }
   .tpadd { margin-left: auto; flex: none; padding: 4px 10px; border-radius: 999px; border: 1px solid var(--accent); background: none; color: var(--accent-ink, inherit); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; } .tphead { color: var(--muted); font-size: 13px; margin: 0 0 6px; }
   .inst h4 { margin: 14px 0 8px; } .inst h4:first-child { margin-top: 0; } .inst p.m { font-size: 13px; color: var(--muted); margin: 0 0 10px; }
   .instdl { display: flex; gap: 12px; align-items: flex-start; padding: 12px; margin-bottom: 8px; border: 1px solid var(--line); border-radius: 12px; background: var(--row); color: inherit; text-decoration: none; }
@@ -6624,16 +6627,31 @@ $('#noteCopy').onclick = () => {
 
 // Add one song to a song list without opening it (from the Topical Index): this Sunday's lists first, or a new one
 const nextSunday = () => { const d = new Date(); d.setDate(d.getDate() + (7 - d.getDay()) % 7); return new Date(d - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10); };
-let lastAddList = '';   // the list used last time: offered first
+let lastAddList = store.get('tpList', '');   // the song list the Topical Index is adding into (kept until changed)
+const tpList = () => { const n = lastAddList && notes.find(x => x.id === lastAddList); return n && canEditList(n) ? n : null; };
+function tpListSave(n) {
+  n.version = (n.version || 0) + 1; n.updated = Date.now(); n.leader = userName();
+  pendingIds.add(n.id); saveNotes(); renderNotes();
+  if (navigator.onLine) flushLists().then(renderNotes);
+  logEntry({ event: 'note saved', noteId: n.id, noteTitle: n.title, dateUsed: n.date, version: n.version, comment: n.text, songs: n.songs });
+  renderTopics();   // (the ＋ List buttons show what's in it)
+}
+function removeFromTpList(key) {
+  const n = tpList(); if (!n) return;
+  const i = n.songs.findIndex(r => r.key === key); if (i < 0) return;
+  const [r] = n.songs.splice(i, 1); tpListSave(n);
+  toast(`Took “${r.title}” out of “${n.title}”`);
+}
+// s: the song to add (straight into the current list once there is one); null: just choose the list
 async function addToListFrom(s) {
+  if (s && tpList()) return tpAdd(tpList(), s);
   const sun = nextSunday(), t = today();
   const mine = notes.filter(n => canEditList(n));
   const soon = mine.filter(n => (n.date || '') >= t).sort((a, b) => (a.date || '').localeCompare(b.date || '') || (b.updated || 0) - (a.updated || 0));
-  const last = mine.find(n => n.id === lastAddList);
-  const pick = [...new Set([last, ...soon].filter(Boolean))].slice(0, 4);
+  const pick = [...new Set([tpList(), ...soon].filter(Boolean))].slice(0, 4);
   const sunLabel = new Date(sun + 'T12:00').toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
-  const v = await choose(`Add “${s.title}”`, 'To which song list?', [
-    ...pick.map(n => ({ label: `${n.title || 'Untitled'}${n.date ? ' · ' + new Date(n.date + 'T12:00').toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) : ''}${n.songs.some(r => r.key === s.key) ? ' ✓' : ''}`, value: 'l:' + n.id, primary: true })),
+  const v = await choose(s ? `Add “${s.title}”` : 'Add Songs To', s ? 'To which song list? Songs you add after this go to the same list.' : 'Songs you add from the Topical Index go to this list.', [
+    ...pick.map(n => ({ label: `${n.title || 'Untitled'}${n.date ? ' · ' + new Date(n.date + 'T12:00').toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) : ''}`, value: 'l:' + n.id, primary: true })),
     { label: `New Song List for ${sunLabel}`, value: 'new' }, { label: 'Cancel', value: 'cancel' }]);
   if (!v || v === 'cancel') return;
   let n;
@@ -6642,12 +6660,12 @@ async function addToListFrom(s) {
     notes.push(n);
   } else n = notes.find(x => x.id === v.slice(2));
   if (!n) return;
-  lastAddList = n.id;
+  lastAddList = n.id; store.set('tpList', n.id);
+  if (s) tpAdd(n, s); else if (v === 'new') tpListSave(n); else renderTopics();
+}
+function tpAdd(n, s) {
   if (n.songs.some(r => r.key === s.key)) return toast(`“${s.title}” is already in “${n.title}”`);
-  n.songs.push(songRef(s)); n.version = (n.version || 0) + 1; n.updated = Date.now(); n.leader = userName();
-  pendingIds.add(n.id); saveNotes(); renderNotes();
-  if (navigator.onLine) flushLists().then(renderNotes);
-  logEntry({ event: 'note saved', noteId: n.id, noteTitle: n.title, dateUsed: n.date, version: n.version, comment: n.text, songs: n.songs });
+  n.songs.push(songRef(s)); tpListSave(n);
   toast(`Added to “${n.title}” (${n.songs.length} song${n.songs.length === 1 ? '' : 's'})`);
 }
 
@@ -8015,7 +8033,11 @@ function tpSongHtml(r, topic) {
   }));
   // the first of its numbers that's in the library (in this church's book order): what "+ List" adds
   const first = TP_BOOKS.flatMap(([col, , i]) => (r[i] ? r[i].split(' ') : []).map(n => col + '|#' + n)).find(k => songIndex.has(k));
-  const add = first && auth.token && !isGuest() && !isVisitor() ? `<button class="tpadd" data-tadd="${esc(first)}" title="Add to a song list" aria-label="Add ${esc(r[0])} to a song list">＋ List</button>` : '';
+  const cur = tpList(), keys = TP_BOOKS.flatMap(([col, , i]) => (r[i] ? r[i].split(' ') : []).map(n => col + '|#' + n));
+  const inIt = cur && cur.songs.find(x => keys.includes(x.key));
+  const add = first && auth.token && !isGuest() && !isVisitor() ? (inIt
+    ? `<button class="tpadd on" data-tdel="${esc(inIt.key)}" title="In “${esc(cur.title)}”. Tap to take it out." aria-label="${esc(r[0])} is in ${esc(cur.title)}; tap to remove">✓ List</button>`
+    : `<button class="tpadd" data-tadd="${esc(first)}" title="${cur ? `Add to “${esc(cur.title)}”` : 'Add to a song list'}" aria-label="Add ${esc(r[0])} to a song list">＋ List</button>`) : '';
   return `<div class="tpsong"><div class="tt">${esc(r[0])}${topic ? `<small>${esc(topic)}</small>` : ''}${add}</div><div class="tpbooks">${books.join('')}</div></div>`;
 }
 function renderTopics() {
@@ -8026,7 +8048,9 @@ function renderTopics() {
   if (!window.TOPICS) { box.innerHTML = '<div class="vmsg">Loading…</div>'; return; }
   if (tpTopic) {   // one topic: its songs
     const rows = tpSongs(tpTopic[1]).filter(r => !q || normalize(r[0]).includes(q) || r.slice(1).join(' ').split(' ').includes(q));
-    box.innerHTML = `<p class="tphead">${rows.length} song${rows.length === 1 ? '' : 's'}</p>` + rows.map(r => tpSongHtml(r)).join('');
+    const cur = auth.token && !isGuest() && !isVisitor() && tpList();
+    box.innerHTML = (cur ? `<div class="tplist">Adding to <b>${esc(cur.title || 'Untitled')}</b> · ${cur.songs.length} song${cur.songs.length === 1 ? '' : 's'}<button id="tpListChange" class="linkbtn">Change</button></div>` : '')
+      + `<p class="tphead">${rows.length} song${rows.length === 1 ? '' : 's'}</p>` + rows.map(r => tpSongHtml(r)).join('');
     return;
   }
   const topics = window.TOPICS.map(t => [t[0], tpSongs(t[1]).length]).filter(t => t[1] && (!q || normalize(t[0]).includes(q)));
@@ -8044,6 +8068,8 @@ $('#topicsList').addEventListener('click', e => {
   const t = e.target.closest('[data-tp]');
   if (t) { tpTopic = window.TOPICS.find(x => x[0] === t.dataset.tp); $('#topicsQ').value = ''; renderTopics(); $('#topicsPanel .pbody').scrollTop = 0; return; }
   const a = e.target.closest('[data-tadd]'); if (a) { const s = songIndex.get(a.dataset.tadd); if (s) addToListFrom(s); return; }
+  const d = e.target.closest('[data-tdel]'); if (d) { removeFromTpList(d.dataset.tdel); return; }
+  if (e.target.closest('#tpListChange')) { addToListFrom(null); return; }
   const b = e.target.closest('[data-tk]'); if (!b) return;
   const s = songIndex.get(b.dataset.tk);
   if (!s) return toast('That one isn\'t in the library yet');
