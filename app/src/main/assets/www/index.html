@@ -6628,8 +6628,10 @@ $('#noteCopy').onclick = () => {
 // Add one song to a song list without opening it (from the Topical Index): this Sunday's lists first, or a new one
 const nextSunday = () => { const d = new Date(); d.setDate(d.getDate() + (7 - d.getDay()) % 7); return new Date(d - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10); };
 let lastAddList = store.get('tpList', '');   // the song list the Topical Index is adding into (kept until changed)
-const tpList = () => { const n = lastAddList && notes.find(x => x.id === lastAddList); return n && canEditList(n) ? n : null; };
+// (while a song list is open for "Add Songs", that's the one: the songs go into it, saved with the list when you're done)
+const tpList = () => { if (picking) return picking; const n = lastAddList && notes.find(x => x.id === lastAddList); return n && canEditList(n) ? n : null; };
 function tpListSave(n) {
+  if (n === picking) { editingDirty = true; updatePickBar(); render(); renderTopics(); return; }   // saved with the list (Done, then Save)
   n.version = (n.version || 0) + 1; n.updated = Date.now(); n.leader = userName();
   pendingIds.add(n.id); saveNotes(); renderNotes();
   if (navigator.onLine) flushLists().then(renderNotes);
@@ -6686,7 +6688,7 @@ function togglePick(s) {
 }
 function finishPicking() {
   document.body.classList.remove('picking'); $('#pickBar').classList.remove('show');
-  editing = picking; picking = null; search();
+  editing = picking; picking = null; search(); closePanel('topicsPanel');   // (if songs were being added from the Topical Index)
   openPanel('notesPanel'); openPanel('notePanel'); renderNoteSongs(); markDirty();
 }
 $('#pickDone').onclick = finishPicking;
@@ -8049,7 +8051,7 @@ function renderTopics() {
   if (tpTopic) {   // one topic: its songs
     const rows = tpSongs(tpTopic[1]).filter(r => !q || normalize(r[0]).includes(q) || r.slice(1).join(' ').split(' ').includes(q));
     const cur = auth.token && !isGuest() && !isVisitor() && tpList();
-    box.innerHTML = (cur ? `<div class="tplist">Adding to <b>${esc(cur.title || 'Untitled')}</b> · ${cur.songs.length} song${cur.songs.length === 1 ? '' : 's'}<button id="tpListChange" class="linkbtn">Change</button></div>` : '')
+    box.innerHTML = (cur ? `<div class="tplist">Adding to <b>${esc(cur.title || 'Untitled')}</b> · ${cur.songs.length} song${cur.songs.length === 1 ? '' : 's'}${cur === picking ? '' : '<button id="tpListChange" class="linkbtn">Change</button>'}</div>` : '')
       + `<p class="tphead">${rows.length} song${rows.length === 1 ? '' : 's'}</p>` + rows.map(r => tpSongHtml(r)).join('');
     return;
   }
