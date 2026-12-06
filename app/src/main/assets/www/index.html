@@ -8074,10 +8074,15 @@ $('#dTopics').onclick = async () => {
 };
 $('#topicsQ').addEventListener('input', renderTopics);
 $('#topicsKnown').onchange = e => { tpKnown = e.target.checked; store.set('topicsKnown', tpKnown); renderTopics(); };
-$('#topicsBack').onclick = () => { if (tpTopic) { tpTopic = null; $('#topicsQ').value = ''; renderTopics(); $('#topicsList').scrollIntoView(); } else closePanel('topicsPanel'); };
+let tpBackTo = null;   // the topic list's search and scroll, for coming back to it from a topic
+$('#topicsBack').onclick = () => {
+  if (!tpTopic) return closePanel('topicsPanel');
+  tpTopic = null; $('#topicsQ').value = tpBackTo ? tpBackTo.q : ''; renderTopics();
+  $('#topicsPanel .pbody').scrollTop = tpBackTo ? tpBackTo.y : 0; tpBackTo = null;
+};
 $('#topicsList').addEventListener('click', e => {
   const t = e.target.closest('[data-tp]');
-  if (t) { tpTopic = window.TOPICS.find(x => x[0] === t.dataset.tp); $('#topicsQ').value = ''; renderTopics(); $('#topicsPanel .pbody').scrollTop = 0; return; }
+  if (t) { tpBackTo = { q: $('#topicsQ').value, y: $('#topicsPanel .pbody').scrollTop }; tpTopic = window.TOPICS.find(x => x[0] === t.dataset.tp); $('#topicsQ').value = ''; renderTopics(); $('#topicsPanel .pbody').scrollTop = 0; return; }
   const a = e.target.closest('[data-tadd]'); if (a) { tpPickBook(a.dataset.tadd.split(',')).then(s => s && addToListFrom(s)); return; }
   const d = e.target.closest('[data-tdel]'); if (d) { removeFromTpList(d.dataset.tdel); return; }
   if (e.target.closest('#tpListChange')) { addToListFrom(null); return; }
