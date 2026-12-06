@@ -334,7 +334,9 @@
   .tpsong .tt { font-weight: 600; } .tpsong .tt small { color: var(--muted); font-weight: 400; margin-left: 6px; }
   .tpknown { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; margin: 0 0 10px; cursor: pointer; } .tpknown input { width: 18px; height: 18px; accent-color: var(--accent); }
   .tpbooks { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; } .tpbooks button { font-size: 13px; padding: 4px 10px; }
-  .tpbooks button.none { opacity: .45; } .tphead { color: var(--muted); font-size: 13px; margin: 0 0 6px; }
+  .tpbooks button.none { opacity: .45; }
+  .tpsong .tt { display: flex; align-items: baseline; gap: 6px; } .tpsong .tt small { flex: 1; }
+  .tpadd { margin-left: auto; flex: none; padding: 4px 10px; border-radius: 999px; border: 1px solid var(--accent); background: none; color: var(--accent-ink, inherit); font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; } .tphead { color: var(--muted); font-size: 13px; margin: 0 0 6px; }
   .inst h4 { margin: 14px 0 8px; } .inst h4:first-child { margin-top: 0; } .inst p.m { font-size: 13px; color: var(--muted); margin: 0 0 10px; }
   .instdl { display: flex; gap: 12px; align-items: flex-start; padding: 12px; margin-bottom: 8px; border: 1px solid var(--line); border-radius: 12px; background: var(--row); color: inherit; text-decoration: none; }
   .instdl svg { flex: none; color: var(--accent-text); margin-top: 2px; } .instdl b { display: block; } .instdl small { display: block; color: var(--muted); font-size: 12.5px; margin-top: 2px; line-height: 1.4; }
@@ -6620,6 +6622,35 @@ $('#noteCopy').onclick = () => {
     version: 0, created: Date.now(), updated: Date.now(), leader: userName() }, true);
 };
 
+// Add one song to a song list without opening it (from the Topical Index): this Sunday's lists first, or a new one
+const nextSunday = () => { const d = new Date(); d.setDate(d.getDate() + (7 - d.getDay()) % 7); return new Date(d - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10); };
+let lastAddList = '';   // the list used last time: offered first
+async function addToListFrom(s) {
+  const sun = nextSunday(), t = today();
+  const mine = notes.filter(n => canEditList(n));
+  const soon = mine.filter(n => (n.date || '') >= t).sort((a, b) => (a.date || '').localeCompare(b.date || '') || (b.updated || 0) - (a.updated || 0));
+  const last = mine.find(n => n.id === lastAddList);
+  const pick = [...new Set([last, ...soon].filter(Boolean))].slice(0, 4);
+  const sunLabel = new Date(sun + 'T12:00').toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
+  const v = await choose(`Add “${s.title}”`, 'To which song list?', [
+    ...pick.map(n => ({ label: `${n.title || 'Untitled'}${n.date ? ' · ' + new Date(n.date + 'T12:00').toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) : ''}${n.songs.some(r => r.key === s.key) ? ' ✓' : ''}`, value: 'l:' + n.id, primary: true })),
+    { label: `New Song List for ${sunLabel}`, value: 'new' }, { label: 'Cancel', value: 'cancel' }]);
+  if (!v || v === 'cancel') return;
+  let n;
+  if (v === 'new') {
+    n = { id: uid(), title: `Sunday Morning ${new Date(sun + 'T12:00').toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}`, date: sun, songs: [], text: '', version: 0, created: Date.now(), owner: meUser().username, ownerName: meUser().name };
+    notes.push(n);
+  } else n = notes.find(x => x.id === v.slice(2));
+  if (!n) return;
+  lastAddList = n.id;
+  if (n.songs.some(r => r.key === s.key)) return toast(`“${s.title}” is already in “${n.title}”`);
+  n.songs.push(songRef(s)); n.version = (n.version || 0) + 1; n.updated = Date.now(); n.leader = userName();
+  pendingIds.add(n.id); saveNotes(); renderNotes();
+  if (navigator.onLine) flushLists().then(renderNotes);
+  logEntry({ event: 'note saved', noteId: n.id, noteTitle: n.title, dateUsed: n.date, version: n.version, comment: n.text, songs: n.songs });
+  toast(`Added to “${n.title}” (${n.songs.length} song${n.songs.length === 1 ? '' : 's'})`);
+}
+
 // "Add songs": pick from the main list, then come back
 $('#addSongsBtn').onclick = () => {
   picking = editing; closePanel('notePanel'); closePanel('notesPanel');
@@ -7982,7 +8013,10 @@ function tpSongHtml(r, topic) {
     const s = songIndex.get(col + '|#' + n);
     return `<button class="chip${s ? '' : ' none'}" data-tk="${esc(col + '|#' + n)}" title="${s ? 'Open it' : 'Not in the library'}">${short} ${esc(n)}</button>`;
   }));
-  return `<div class="tpsong"><div class="tt">${esc(r[0])}${topic ? `<small>${esc(topic)}</small>` : ''}</div><div class="tpbooks">${books.join('')}</div></div>`;
+  // the first of its numbers that's in the library (in this church's book order): what "+ List" adds
+  const first = TP_BOOKS.flatMap(([col, , i]) => (r[i] ? r[i].split(' ') : []).map(n => col + '|#' + n)).find(k => songIndex.has(k));
+  const add = first && auth.token && !isGuest() && !isVisitor() ? `<button class="tpadd" data-tadd="${esc(first)}" title="Add to a song list" aria-label="Add ${esc(r[0])} to a song list">＋ List</button>` : '';
+  return `<div class="tpsong"><div class="tt">${esc(r[0])}${topic ? `<small>${esc(topic)}</small>` : ''}${add}</div><div class="tpbooks">${books.join('')}</div></div>`;
 }
 function renderTopics() {
   TP_BOOKS = TP_BOOKS_ALL.filter(([col]) => bookOk(col));
@@ -8009,6 +8043,7 @@ $('#topicsBack').onclick = () => { if (tpTopic) { tpTopic = null; $('#topicsQ').
 $('#topicsList').addEventListener('click', e => {
   const t = e.target.closest('[data-tp]');
   if (t) { tpTopic = window.TOPICS.find(x => x[0] === t.dataset.tp); $('#topicsQ').value = ''; renderTopics(); $('#topicsPanel .pbody').scrollTop = 0; return; }
+  const a = e.target.closest('[data-tadd]'); if (a) { const s = songIndex.get(a.dataset.tadd); if (s) addToListFrom(s); return; }
   const b = e.target.closest('[data-tk]'); if (!b) return;
   const s = songIndex.get(b.dataset.tk);
   if (!s) return toast('That one isn\'t in the library yet');
