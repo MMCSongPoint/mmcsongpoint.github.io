@@ -1651,7 +1651,8 @@ function churchIcon(color) {
 // nobody signed in: a plain grey "SongPoint" (someone signed in from before the churches came: Martindale's look)
 const NEUTRAL = '#555555', signedOut = () => !church && !curUser();
 const churchAppName = () => signedOut() ? 'SongPoint' : (church && church.appName) || CFG.appName;
-const churchBooks = () => (church && Array.isArray(church.books) ? church.books : null);   // null = every book; [] = none
+// null = every book; [] = none. Plus any books the Super Admin gave this person (another church's list, say)
+const churchBooks = () => { if (!(church && Array.isArray(church.books))) return null; const x = (auth.user && auth.user.books) || []; return x.length ? [...new Set([...church.books, ...x])] : church.books; };
 const bookOk = col => !churchBooks() || churchBooks().includes(col);   // a book this church uses
 // private import lists: "Private · username", shown only to that person ("My Songs"), and songs shared with you
 const PRIVATE_PREFIX = 'Private · ', isPrivateBook = c => String(c || '').startsWith(PRIVATE_PREFIX);
@@ -6984,6 +6985,7 @@ async function loadUsers() {
           <button class="pbtn ghost" data-a="reset">Reset Password</button>
           ${u.guest ? '' : `<button class="pbtn ghost" data-a="admin">${u.admin ? 'Remove Admin' : 'Make Admin'}</button>`}
           <button class="pbtn ghost" data-a="disable">${u.disabled ? 'Turn On' : 'Turn Off'}</button></div>`}
+        ${isSuper() && !u.guest ? `<div class="acts2"><button class="pbtn ghost" data-a="books" data-books="${esc((u.books || []).join('|'))}" data-church="${esc(u.church || HOME_CHURCH)}">Extra Books${(u.books || []).length ? ` (${esc(u.books.join(', '))})` : ''}</button></div>` : ''}
       </div>`).join('');
   } catch (e) { $('#usersList').innerHTML = `<div class="vmsg">${navigator.onLine ? esc(e.message || 'Couldn\'t load users.') : 'Connect to the internet to manage users.'}</div>`; }
 }
@@ -7082,6 +7084,17 @@ $('#usersList').addEventListener('click', async e => {
   if (e.target.closest('select')) return;
   const b = e.target.closest('[data-a]'); if (!b) return;
   const card = b.closest('[data-u]'), username = card.dataset.u, name = card.querySelector('.t').firstChild.textContent;
+  if (b.dataset.a === 'books') {   // Super Admin: books this person sees besides their church's
+    const c = churchList.find(x => x.id === b.dataset.church), have = b.dataset.books ? b.dataset.books.split('|') : [];
+    const other = allBooks().filter(x => !isPrivateBook(x) && c && Array.isArray(c.books) && !c.books.includes(x));
+    if (!other.length) return toast(`${c ? c.name : 'Their church'} already sees every book`);
+    const v = await choose(`Extra Books for ${name}`, `Books ${name} sees besides ${c ? c.name : 'their church'}'s.`, [{ label: 'Save', value: 'save', primary: true }, { label: 'Cancel', value: 'cancel' }],
+      { checks: other.map(x => ({ label: x, value: x, checked: have.includes(x) })) });
+    if (v !== 'save') return;
+    try { const r = await api('setUserBooks', { username, books: choose.checked || [] }); toast(r.ok ? (r.user.books.length ? `${name} now also sees ${r.user.books.join(', ')}` : `${name} sees just their church's books`) : r.error || 'Couldn\'t change that'); loadUsers(); }
+    catch { toast('Connect to the internet to change that'); }
+    return;
+  }
   try {
     if (b.dataset.a === 'rename') {
       const to = (prompt(`New username for ${name} (letters, numbers, dots or dashes):`, username) || '').trim().toLowerCase();
@@ -9744,7 +9757,11 @@ function startApp(fresh = false) {
     if (navigator.onLine && auth.token) { loadApproved(); loadSlidesApproved(); }
     if (navigator.onLine && auth.token) loadArrangements(true);
     if (navigator.onLine && auth.token) loadLists();
-    if (navigator.onLine && auth.token) api('me').then(r => { if (r.ok) { auth.user = r.user; saveAuth(); if (r.church) setChurch(r.church); renderWelcome(); } }).catch(() => {});
+    if (navigator.onLine && auth.token) api('me').then(r => { if (r.ok) {
+      const was = JSON.stringify((auth.user && auth.user.books) || []);
+      auth.user = r.user; saveAuth(); if (r.church) setChurch(r.church); renderWelcome();
+      if (JSON.stringify(r.user.books || []) !== was) { buildIndex(); renderTabs(); search(); }   // extra books given or taken away
+    } }).catch(() => {});
   }
 }
 refreshDownloaded();

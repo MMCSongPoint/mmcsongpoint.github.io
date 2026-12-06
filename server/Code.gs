@@ -146,7 +146,8 @@ function users_() {
     return { row: i + 2, username: String(r[0]), name: String(r[1]), admin: r[2] === true || r[2] === 'TRUE',
       salt: String(r[3]), hash: String(r[4]), mustChange: r[5] === true || r[5] === 'TRUE',
       created: r[6], lastLogin: r[7], validAfter: Number(r[8]) || 0, disabled: r[9] === true || r[9] === 'TRUE',
-      guest: r[10] === true || r[10] === 'TRUE', church: rowChurch_(r[11]), list: String(r[12] || ''), super: SUPER.indexOf(String(r[0])) >= 0 };
+      guest: r[10] === true || r[10] === 'TRUE', church: rowChurch_(r[11]), list: String(r[12] || ''), super: SUPER.indexOf(String(r[0])) >= 0,
+      books: String(r[13] || '').split('|').map(function (b) { return b.trim(); }).filter(Boolean) };   // books seen besides their church's
   }).filter(function (u) { return u.username; });
 }
 function findUser_(username) {
@@ -155,14 +156,14 @@ function findUser_(username) {
 }
 function saveUser_(u) {
   var row = [u.username, u.name, u.admin, u.salt, u.hash, u.mustChange, u.created || new Date(), u.lastLogin || '',
-    u.validAfter || 0, u.disabled, !!u.guest, u.church || HOME_CHURCH, u.list || ''];
-  var sh = usersTab_(); ensureHead_(sh, 12, 'Church'); ensureHead_(sh, 13, 'Import list');
+    u.validAfter || 0, u.disabled, !!u.guest, u.church || HOME_CHURCH, u.list || '', (u.books || []).join('|')];
+  var sh = usersTab_(); ensureHead_(sh, 12, 'Church'); ensureHead_(sh, 13, 'Import list'); ensureHead_(sh, 14, 'Extra books');
   if (u.row) sh.getRange(u.row, 1, 1, row.length).setValues([row]);
   else sh.appendRow(row);
 }
 function publicUser_(u) {
   return { username: u.username, name: u.name, admin: u.admin, guest: !!u.guest, visitor: !!u.visitor, mustChange: u.mustChange, disabled: u.disabled,
-    lastLogin: u.lastLogin ? new Date(u.lastLogin).toISOString() : '', church: u.church || HOME_CHURCH, super: !!u.super, list: u.list || '' };
+    lastLogin: u.lastLogin ? new Date(u.lastLogin).toISOString() : '', church: u.church || HOME_CHURCH, super: !!u.super, list: u.list || '', books: u.books || [] };
 }
 function checkToken_(token) {
   var parts = String(token || '').split('.');
@@ -259,7 +260,7 @@ function activityStats_() {
 }
 
 // ------------------------------------------------------------------ request handling
-function doGet() { return json_({ ok: true, app: 'MMC SongPoint server', version: 89 }); }
+function doGet() { return json_({ ok: true, app: 'MMC SongPoint server', version: 90 }); }
 
 function doPost(e) {
   var d;
@@ -384,6 +385,7 @@ function handle_(d) {
   if (a === 'setSlideSections') return setSlideSections_(me, d);
   if (a === 'importListCreate') return importListCreate_(me, d);
   if (a === 'setUserList') return setUserList_(me, d);
+  if (a === 'setUserBooks') return setUserBooks_(me, d);
   if (a === 'ssImport') return ssImport_(me, d);   // SongSelect downloads -> chord sheet, sheet music and slides
   if (a === 'ssImages') return ssImages_(d);
   if (a === 'ssInbox') return ssInbox_(me, d);
@@ -2319,6 +2321,14 @@ function setUserList_(me, d) {
   if (name && name !== privateList_(u) && churchLists_(u.church).indexOf(name) < 0) return { ok: false, error: 'That list isn\'t one of ' + u.name + '\'s church\'s lists.' };
   u.list = name; saveUser_(u);
   return { ok: true, user: publicUser_(u), linked: linkedList_(u) };
+}
+// Super Admin: books someone sees besides their church's (another church's list, say)
+function setUserBooks_(me, d) {
+  if (!me.super) return { ok: false, error: 'Only the Super Admin can do that.' };
+  var u = findUser_(d.username); if (!u) return { ok: false, error: 'No such user.' };
+  u.books = (d.books || []).map(function (b) { return String(b || '').replace(/\|/g, '').trim().slice(0, 60); }).filter(function (b, i, a) { return b && a.indexOf(b) === i; }).slice(0, 30);
+  saveUser_(u);
+  return { ok: true, user: publicUser_(u) };
 }
 // a library file the app named (chord sheet, sheet music, slide pictures): it must sit in a book folder of that part of the library
 function libFile_(id, rootId) {
