@@ -137,6 +137,16 @@
   .closelist { list-style: none; margin: 0; padding: 0; }
   .closelist li { padding: 6px 6px; min-height: 48px; border-top: 1px solid var(--line); font-size: 16px; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
   .closelist li:first-child { border-top: none; }
+  .beatchip { cursor: pointer; font: inherit; border: 0; }
+  .beatbox { position: fixed; inset: 0; z-index: 300; background: rgba(0,0,0,.55); display: flex; align-items: center; justify-content: center; padding: 16px; }
+  .beatcard { width: min(380px, 100%); background: var(--panel); border: 1px solid var(--line); border-radius: 20px; padding: 18px 18px 14px; text-align: center; }
+  .beatcard h3 { margin: 0; font-size: 18px; } .bsub { margin: 4px 0 6px; color: var(--muted); }
+  .beatsvg { width: 100%; max-width: 300px; } .bpath { fill: none; stroke: var(--line); stroke-width: 3; }
+  .bpt circle { fill: var(--raised); stroke: var(--muted); stroke-width: 1.5; transition: fill .1s; } .bpt text { font-size: 12px; font-weight: 700; text-anchor: middle; fill: var(--text); }
+  .bpt.on circle { fill: var(--accent); stroke: var(--accent); } .bpt.on text { fill: var(--accent-ink); }
+  .bdot { fill: var(--accent-text); }
+  .bnote { font-size: 13.5px; color: var(--muted); margin: 4px 0 8px; }
+  .brow { display: flex; gap: 8px; justify-content: center; align-items: center; margin-top: 8px; } .btempo { min-width: 3em; font-weight: 700; }
   .startn { display: inline-flex; flex-direction: column; align-items: center; justify-content: center; min-width: 40px; height: 40px; padding: 0 6px; border-radius: 10px; border: 1px solid var(--line); background: none; color: var(--text); font: inherit; line-height: 1.05; cursor: pointer; }
   .startn b { font-size: 15px; color: var(--accent-text); } .startn b i { font-style: normal; margin-right: 1px; } .startn small { font-size: 11px; color: var(--muted); font-weight: 600; }
   .closelist .cltitle .slidechip { margin-left: 8px; vertical-align: 2px; }
@@ -1712,7 +1722,7 @@ function parseMidi(buf) {
   if (str(4) !== 'MThd') throw new Error('Not a MIDI file');
   const hl = u32(), fmt = u16(), ntr = u16(), div = u16(); p += hl - 6;
   if (div & 0x8000) throw new Error('This MIDI file uses SMPTE timing');
-  const tempos = [{ tick: 0, us: 500000 }], raw = [], names = []; let keySig = null;
+  const tempos = [{ tick: 0, us: 500000 }], raw = [], names = []; let keySig = null, timeSig = null;
   for (let tr = 0; tr < ntr && p < b.length; tr++) {
     if (str(4) !== 'MTrk') break;
     const len = u32(), end = p + len; let tick = 0, run = 0; const on = new Map();
@@ -1722,6 +1732,7 @@ function parseMidi(buf) {
       if (st === 0xff) {
         const type = b[p++], l = vlq();
         if (type === 0x51 && l === 3) tempos.push({ tick, us: b[p] << 16 | b[p + 1] << 8 | b[p + 2] });
+        if (type === 0x58 && l >= 2 && !timeSig) timeSig = { n: b[p], d: 1 << b[p + 1] };   // 3/4, 6/8…
         if (type === 0x59 && l === 2 && !keySig) keySig = { sf: b[p] > 127 ? b[p] - 256 : b[p], minor: b[p + 1] === 1 };   // sharps (+) / flats (−), major/minor
         if (type === 0x03 && !names[tr]) { let s = ''; for (let i = 0; i < l; i++) s += String.fromCharCode(b[p + i]); names[tr] = s.trim(); }
         p += l; continue;
@@ -1746,7 +1757,7 @@ function parseMidi(buf) {
   // the tempo the song starts at (beats per minute), from the file's tempo marks
   const first = raw.reduce((m, x) => Math.min(m, x.s), Infinity);
   const t0 = tempos.filter(x => x.tick <= (isFinite(first) ? first : 0)).pop() || tempos[0];
-  return { notes, duration: notes.reduce((m, x) => Math.max(m, x.t + x.d), 0) + 0.3, voices, fmt, bpm: Math.round(60e6 / t0.us), keySig };
+  return { notes, duration: notes.reduce((m, x) => Math.max(m, x.t + x.d), 0) + 0.3, voices, fmt, bpm: Math.round(60e6 / t0.us), keySig, timeSig };
 }
 // A hymn written as chords in one track (or two, like a piano score): each note is given to Lead, Alto, Tenor or Bass.
 // The top note sounding is the Lead, the bottom one the Bass, and the ones between go to Alto and Tenor; when fewer
@@ -6426,7 +6437,7 @@ function openNote(n, isNew = false) {
 // ---- Starting note: the soprano's first note, from the song's MIDI, in the key it's being sung in, with its
 // shape-note syllable (do re mi fa so la ti; minor keys sing from la). Tap it to hear the note.
 // Cached per MIDI file: { n: MIDI note, t: the MIDI's key (pitch class from C, −1 if it has none), m: minor }
-const startCache = store.get('startNotes', {});
+const startCache = store.get('startNotes2', {});   // (+ ts: '3/4', bpm: quarter notes a minute)
 const SOLF = ['do', 'di', 're', 'me', 'mi', 'fa', 'fi', 'so', 'le', 'la', 'te', 'ti'];
 function startPart(s) {
   const m = (s && s.parts || []).filter(p => p.midi); if (!m.length) return null;
@@ -6465,11 +6476,79 @@ async function loadStartNotes(list) {
         if (!ab) continue;
         const song = parseMidi(ab), n = firstSoprano(song); if (n == null) continue;
         const ks = song.keySig;
-        startCache[id] = { n, t: ks ? ((((ks.sf * 7) % 12) + 12) % 12 + (ks.minor ? 9 : 0)) % 12 : -1, m: !!(ks && ks.minor) }; got = true;
+        startCache[id] = { n, t: ks ? ((((ks.sf * 7) % 12) + 12) % 12 + (ks.minor ? 9 : 0)) % 12 : -1, m: !!(ks && ks.minor),
+          ts: song.timeSig ? song.timeSig.n + '/' + song.timeSig.d : '', bpm: song.bpm || 0 }; got = true;
       } catch {}
     }
   } finally { startLoading = false; }
-  if (got) { store.set('startNotes', startCache); if (editing && $('#notePanel').classList.contains('show')) renderNoteSongs(); }
+  if (got) { store.set('startNotes2', startCache); if (editing && $('#notePanel').classList.contains('show')) renderNoteSongs(); }
+}
+// ---- Beat patterns (song leading): the time signature and tempo from the song's MIDI
+function beatOf(s) {
+  const part = startPart(s), c = part && startCache[part.id + '|' + (part.modified || '')];
+  return c && c.ts ? { ts: c.ts, bpm: c.bpm || 0 } : null;
+}
+// beats as led: [x, y] points (0–200) where each beat lands; 1 is always straight down
+const BEAT_PATTERNS = {
+  2: [[100, 172], [100, 52]],
+  3: [[100, 172], [168, 138], [100, 46]],
+  4: [[100, 172], [38, 140], [166, 140], [100, 46]],
+  6: [[100, 172], [72, 160], [36, 138], [140, 150], [172, 136], [100, 46]],
+};
+// how a time signature is led: beats per bar (in the pattern), what gets a beat, and a slower way when it's quick
+function beatPlan(ts, bpm) {
+  const [n, d] = ts.split('/').map(Number), q = bpm || 90;   // q: quarter notes a minute
+  if (d === 8 && n % 3 === 0 && n > 3) {   // 6/8, 9/8, 12/8: in 6 (each eighth) when slow, else in 2, 3 or 4 (dotted quarters)
+    const eighths = q * 2, big = n / 3;
+    return eighths <= 150 && n === 6 ? { beats: 6, per: eighths, note: 'In 6 (each eighth note). When it moves quickly, lead it in 2.' }
+      : { beats: big, per: eighths / 3, note: `In ${big} (each beat a dotted quarter: three eighth notes).` };
+  }
+  if (d === 2) return { beats: n, per: q / 2, note: n === 2 ? 'Cut time: in 2 (each beat a half note).' : `In ${n} (each beat a half note).` };
+  if (d === 8) return { beats: n, per: q * 2, note: `In ${n} (each beat an eighth note).` };
+  return { beats: n, per: q, note: '' };
+}
+let beatStop = null;
+function showBeat(s) {
+  const b = beatOf(s); if (!b) return;
+  const plan = beatPlan(b.ts, b.bpm), pts = BEAT_PATTERNS[plan.beats] || (plan.beats === 9 ? BEAT_PATTERNS[3] : plan.beats === 12 ? BEAT_PATTERNS[4] : BEAT_PATTERNS[4]);
+  const beats = pts.length, rate = Math.round(plan.per * pts.length / plan.beats);   // (9 and 12: led in 3 and 4)
+  // the path: a curve through the beats, each one a bounce (into the point, then rebounding)
+  const P = (i) => pts[(i + beats) % beats];
+  let d = `M ${P(-1)[0]} ${P(-1)[1]}`;
+  for (let i = 0; i < beats; i++) { const a = P(i - 1), c = P(i); d += ` Q ${(a[0] + c[0]) / 2 + (c[0] === 100 ? 0 : (c[0] - 100) * 0.15)} ${Math.min(a[1], c[1]) - 6}, ${c[0]} ${c[1]}`; }
+  const box = document.createElement('div'); box.className = 'beatbox';
+  box.innerHTML = `<div class="beatcard" role="dialog" aria-label="Beat pattern">
+    <h3>${esc(s.title)}</h3><p class="bsub"><b>${esc(b.ts)}</b>${plan.beats !== beats ? ` · led in ${beats}` : ''}${b.bpm ? ` · ${b.bpm} bpm` : ''}</p>
+    <svg viewBox="0 0 200 210" class="beatsvg"><path d="${d}" class="bpath"/>
+      ${pts.map((q, i) => `<g class="bpt" data-b="${i}"><circle cx="${q[0]}" cy="${q[1]}" r="11"/><text x="${q[0]}" y="${q[1] + 4.5}">${i + 1}</text></g>`).join('')}
+      <circle class="bdot" r="7" cx="${pts[0][0]}" cy="${pts[0][1]}"/></svg>
+    ${plan.note ? `<p class="bnote">${esc(plan.note)}</p>` : ''}
+    <div class="brow"><button class="pbtn ghost" data-b="slow">− Slower</button><span class="btempo">${rate}</span><button class="pbtn ghost" data-b="fast">Faster +</button></div>
+    <div class="brow"><button class="pbtn" data-b="play">Pause</button><button class="pbtn ghost" data-b="close">Close</button></div></div>`;
+  document.body.appendChild(box);
+  const path = box.querySelector('.bpath'), dot = box.querySelector('.bdot'), len = path.getTotalLength();
+  // where each beat lands along the path
+  const at = pts.map(q => { let best = 0, bd = 1e9; for (let L = 0; L <= len; L += 1) { const r = path.getPointAtLength(L), dd = (r.x - q[0]) ** 2 + (r.y - q[1]) ** 2; if (dd < bd) { bd = dd; best = L; } } return best; });
+  let per = rate, playing = true, t0 = performance.now(), raf = 0, last = -1;
+  const frame = now => {
+    const beatLen = 60000 / per, k = ((now - t0) / beatLen), i = Math.floor(k) % beats, f = k - Math.floor(k);
+    const from = i === 0 ? at[beats - 1] - len : at[i - 1], to = at[i], ease = f * f * (3 - 2 * f) * 0.35 + f * f * 0.65;   // speeds into each beat
+    let L = from + (to - from) * ease; if (L < 0) L += len;
+    const r = path.getPointAtLength(L); dot.setAttribute('cx', r.x); dot.setAttribute('cy', r.y);
+    const hit = f > 0.92 ? i : f < 0.12 ? (i - 1 + beats) % beats : -1;
+    if (hit !== last) { box.querySelectorAll('.bpt').forEach(g => g.classList.toggle('on', +g.dataset.b === hit)); last = hit; }
+    if (playing) raf = requestAnimationFrame(frame);
+  };
+  raf = requestAnimationFrame(frame);
+  const close = () => { cancelAnimationFrame(raf); playing = false; box.remove(); beatStop = null; };
+  if (beatStop) beatStop(); beatStop = close;
+  box.addEventListener('click', e => {
+    if (e.target === box) return close();
+    const a = e.target.closest('[data-b]'); if (!a || a.tagName === 'g') return;
+    if (a.dataset.b === 'close') close();
+    else if (a.dataset.b === 'play') { playing = !playing; a.textContent = playing ? 'Pause' : 'Play'; if (playing) { t0 = performance.now(); raf = requestAnimationFrame(frame); } }
+    else { per = Math.max(30, Math.min(220, per + (a.dataset.b === 'fast' ? 4 : -4))); box.querySelector('.btempo').textContent = per; t0 = performance.now(); }
+  });
 }
 function renderNoteSongs() {
   const n = editing;
@@ -6482,7 +6561,7 @@ function renderNoteSongs() {
     const s = songIndex.get(r.key);
     return `<div class="nsong${s ? '' : ' missing'}${noteViewing ? ' view' : ''}" data-i="${i}">
       ${noteViewing ? '' : '<div class="handle" aria-label="Drag to reorder" title="Drag to reorder">≡</div>'}
-      <div class="info"><div class="title t">${esc(songLabel(r))}${s && s.chords && s.chords.length ? '<span class="slidechip first">chords</span>' : ''}${s && s.slides.length ? `<span class="slidechip${s.chords && s.chords.length ? '' : ' first'}${slidesUnchecked(s) ? ' warn' : ''}">slides${slidesUnchecked(s) ? INFO_DOT('Slides not approved yet') : ''}</span>` : ''}</div><div class="sub">${esc(r.book)}${s ? '' : ' · no longer in the library'}${r.arr && r.arr.order && r.arr.order.length ? ` · <span class="listord">${esc(r.arr.order.map(x => x.label).join(' → '))}</span>` : ''}</div></div>
+      <div class="info"><div class="title t">${esc(songLabel(r))}${(() => { const b = s && beatOf(s); return b ? `<button class="slidechip first beatchip" data-act="beat" title="Beat pattern for ${b.ts}">${b.ts}</button>` : ''; })()}${s && s.chords && s.chords.length ? '<span class="slidechip first">chords</span>' : ''}${s && s.slides.length ? `<span class="slidechip${s.chords && s.chords.length ? '' : ' first'}${slidesUnchecked(s) ? ' warn' : ''}">slides${slidesUnchecked(s) ? INFO_DOT('Slides not approved yet') : ''}</span>` : ''}</div><div class="sub">${esc(r.book)}${s ? '' : ' · no longer in the library'}${r.arr && r.arr.order && r.arr.order.length ? ` · <span class="listord">${esc(r.arr.order.map(x => x.label).join(' → '))}</span>` : ''}</div></div>
       <div class="ctl">
         ${(() => { const st = s && !isTextDoc(s) && startNote(s); const how = { '↑': 'hum up from the key note', '↓': 'hum down from the key note', '→': 'the key note itself' }[st.dir] || '';
           return st ? `<button class="startn" data-act="startn" title="The soprano starts on ${esc(st.syl)} (${esc(st.name)})${how ? ': ' + how : ''}. Tap to hear it." aria-label="Soprano starts on ${esc(st.syl)}, ${esc(st.name)}${how ? ', ' + how : ''}. Tap to hear it."><b>${st.dir ? `<i>${st.dir}</i>` : ''}${esc(st.syl)}</b><small>${esc(st.name)}</small></button>` : ''; })()}
@@ -6529,6 +6608,7 @@ $('#noteSongs').addEventListener('click', e => {
   const i = +row.dataset.i, act = e.target.closest('[data-act]')?.dataset.act, r = editing.songs[i], s = songIndex.get(r.key);
   if (act === 'del') { editing.songs.splice(i, 1); markDirty(); renderNoteSongs(); }
   else if (act === 'key' && s) keyTap(s, e.target.closest('[data-act]'));
+  else if (act === 'beat' && s) showBeat(s);
   else if (act === 'startn' && s) { const st = startNote(s); if (st) playPitch(st.p, e.target.closest('[data-act]')); }
   else if (act === 'sheet' && s) { viewerNoteNext = editing.id; openViewer(s, false, editing.songs.map(x => songIndex.get(x.key)).filter(x => x && hasMusic(x))); }
   else if (act === 'order' && s && !s.chords.length) openSlideArrange(editing, s);
@@ -7261,6 +7341,7 @@ window.handleBack = () => {
   if ($('#notesPanel').classList.contains('show')) { closePanel('notesPanel'); return true; }
   if (slidesSel && $('#slidesPanel').classList.contains('show')) { setSlidesSelect(null); return true; }
   if (tpTopic && $('#topicsPanel').classList.contains('show')) { $('#topicsBack').click(); return true; }
+  if (beatStop) { beatStop(); return true; }   // the beat pattern
   if (tgOpen && $('#tunesPanel').classList.contains('show')) { $('#tunesBack').click(); return true; }
   const panel = [...document.querySelectorAll('.panel.show')].pop();   // Library check, Report a problem, …
   if (panel) { if (panel.id === 'songsPanel') document.body.classList.remove('songspanel');
