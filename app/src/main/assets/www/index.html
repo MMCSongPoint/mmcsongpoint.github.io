@@ -3534,7 +3534,8 @@ function simplifyChord(name) {
 }
 const chordOffset = new Map();   // songs with no known key: plain up/down steps (this session)
 // Piano "capo": the keyboard's Transpose does the shifting, so the chart shows the easier key to play in.
-// Per person, per song (kept on this device): song key -> the keyboard's transpose setting (−5…+6).
+// Per person, per song (kept on this device): song key -> the key to play in ('C'); the transpose setting follows the
+// song's key, so changing the key (− +) keeps you playing in C and only the Transpose number moves. (Older: a number.)
 const pianoCapo = new Map(store.get('pianoCapo', []));
 const KEY_ACC = { C: 0, G: 1, D: 2, A: 3, E: 4, B: 5, 'F#': 6, Db: 5, Ab: 4, Eb: 3, Bb: 2, F: 1 };   // sharps or flats in each major key
 // the key to play in for transpose t, while the song sounds in pitch class pc (minor: name it as a minor key)
@@ -3544,16 +3545,23 @@ function capoKey(pc, minor, t) {
 }
 const fmtKey = n => n.replace('b', '♭').replace('#', '♯');
 const fmtTr = t => (t > 0 ? '+' : '−') + Math.abs(t);   // a transpose setting: +3, −2
+// the keyboard transpose for a song now sounding in pitch class pc: from its play-in key (−5…+6), 0 = none
+function capoT(songKey, pc) {
+  const v = pianoCapo.get(songKey); if (v == null) return 0;
+  if (typeof v === 'number') return v;
+  const p = parseKeyName(v); if (!p) return 0;
+  const t = ((pc - p.pc) % 12 + 12) % 12; return t > 6 ? t - 12 : t;
+}
 async function pickPianoCapo(s, k) {
   const minor = /m$/.test(plainKey(k.label)), pc = parseKeyName(plainKey(k.label)).pc;
   const opts = [-5, -4, -3, -2, -1, 1, 2, 3, 4, 5, 6].map(t => ({ t, ...capoKey(pc, minor, t) })).sort((a, b) => a.acc - b.acc || Math.abs(a.t) - Math.abs(b.t));
-  const cur = pianoCapo.get(s.key) || 0;
+  const cur = capoT(s.key, pc);
   const v = await choose('Piano Capo', `The song is in ${k.label}. Pick the key you'd rather play in; set your keyboard's Transpose to the number shown and it sounds in ${k.label}.`,
     [...opts.map(o => ({ label: `Play in ${fmtKey(o.name)} · Transpose ${fmtTr(o.t)}${o.t === cur ? ' ✓' : ''}`, value: String(o.t), primary: o.t === cur })),
       { label: cur ? 'Off (play in ' + k.label + ')' : 'Cancel', value: cur ? '0' : 'cancel' }]);
   if (!v || v === 'cancel') return;
   const t = Number(v);
-  if (t) pianoCapo.set(s.key, t); else pianoCapo.delete(s.key);
+  if (t) pianoCapo.set(s.key, MAJOR_NAMES[capoKey(pc, false, t).pc]); else pianoCapo.delete(s.key);
   store.set('pianoCapo', [...pianoCapo]); drawChords();
 }
 // The key the chart is shown in: the song's chosen key (key button), else its book key, else the chart's own key.
@@ -3672,7 +3680,7 @@ function drawChords() {
   const shownView = arr ? (arr.list ? 'list' : 'arranged') : 'original', lEdit = listEditable();
   const ch = useArr ? arrangedChart(chordChart, arr) : chordChart;
   // piano capo: draw the chords in the key to play in (the sounding key stays as it is for everyone)
-  const pk = parseKeyName(plainKey(k.label)), pt = pk ? pianoCapo.get(s.key) || 0 : 0;
+  const pk = parseKeyName(plainKey(k.label)), pt = pk ? capoT(s.key, pk.pc) : 0;
   const play = pt ? capoKey(pk.pc, /m$/.test(plainKey(k.label)), pt) : null;
   const drawSemis = play ? ((k.semis - pt) % 12 + 12) % 12 : k.semis, drawTable = play ? spellingFor(play.name) : k.table;
   const keyMoved = useArr && arr.key && plainKey(k.label) !== arr.key;
