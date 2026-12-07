@@ -6488,16 +6488,16 @@ function beatOf(s) {
   const part = startPart(s), c = part && startCache[part.id + '|' + (part.modified || '')];
   return c && c.ts ? { ts: c.ts, bpm: c.bpm || 0 } : null;
 }
-// Beats as led in song leading (the New Page Music chart): a tall downstroke from the top to 1, small bounces along
-// the bottom, a little hook up into the last beat and a long curve back to the top. pts: where each beat lands
-// (0–200 box); segs: the curve into each beat (after 1), then back to the top.
+// Beats as led in song leading (the New Page Music chart): the last beat is at the top; from it, a tall downstroke
+// to 1, then small bounces along the bottom, and a hook and long curve back up to the top for the last beat.
+// pts: where each beat lands (0–200 box); segs: the curve into each beat after 1 (the last one ends at the top).
 const BEAT_TOP = [100, 22];
 const BEAT_PATTERNS = {
-  2: { pts: [[100, 172], [134, 150]], segs: ['C 106 192 140 184 134 150', 'C 124 128 104 70 100 22'] },
-  3: { pts: [[100, 170], [152, 172], [154, 158]], segs: ['C 112 150 132 158 152 172', 'C 166 172 172 160 154 158', 'C 128 150 106 80 100 22'] },
-  4: { pts: [[100, 170], [40, 170], [152, 172], [154, 158]], segs: ['C 90 150 50 148 40 170', 'C 62 140 130 150 152 172', 'C 166 172 172 160 154 158', 'C 128 150 106 80 100 22'] },
-  6: { pts: [[100, 170], [74, 170], [48, 170], [126, 170], [156, 172], [158, 158]],
-       segs: ['C 96 158 80 158 74 170', 'C 70 158 54 158 48 170', 'C 40 140 112 140 126 170', 'C 134 162 150 162 156 172', 'C 168 172 174 160 158 158', 'C 130 150 106 80 100 22'] },
+  2: { pts: [[100, 172], BEAT_TOP], segs: ['C 106 192 140 184 134 150 C 124 128 104 70 100 22'] },
+  3: { pts: [[100, 170], [152, 172], BEAT_TOP], segs: ['C 112 150 132 158 152 172', 'C 168 172 172 158 156 158 C 128 152 106 80 100 22'] },
+  4: { pts: [[100, 170], [40, 170], [152, 172], BEAT_TOP], segs: ['C 90 150 50 148 40 170', 'C 62 140 130 150 152 172', 'C 168 172 172 158 156 158 C 128 152 106 80 100 22'] },
+  6: { pts: [[100, 170], [74, 170], [48, 170], [126, 170], [156, 172], BEAT_TOP],
+       segs: ['C 96 158 80 158 74 170', 'C 70 158 54 158 48 170', 'C 40 140 112 140 126 170', 'C 134 162 150 162 156 172', 'C 170 172 174 158 158 158 C 130 152 106 80 100 22'] },
 };
 // how a time signature is led: beats per bar (in the pattern), what gets a beat, and a slower way when it's quick
 function beatPlan(ts, bpm, in6) {
@@ -6524,7 +6524,7 @@ function showBeat(s, in6) {
     <h3>${esc(s.title)}</h3><p class="bsub"><b>${esc(b.ts)}</b>${plan.beats !== beats ? ` · led in ${beats}` : ''}${b.bpm ? ` · ${b.bpm} bpm` : ''}</p>
     <svg viewBox="20 6 175 200" class="beatsvg"><path d="${d}" class="bpath"/>
       <path d="M 96 92 L 100 101 L 104 92" class="barrow"/>
-      ${pts.map((q, i) => `<g class="bpt" data-b="${i}"><circle cx="${q[0]}" cy="${q[1]}" r="3.6"/><text x="${q[0]}" y="${q[1] + (i === beats - 1 && beats > 1 ? -8 : 17)}">${i + 1}</text></g>`).join('')}
+      ${pts.map((q, i) => `<g class="bpt" data-b="${i}"><circle cx="${q[0]}" cy="${q[1]}" r="3.6"/><text x="${q[0] + (i === beats - 1 ? 12 : 0)}" y="${q[1] + (i === beats - 1 ? 4 : 17)}">${i + 1}</text></g>`).join('')}
       <circle class="bdot" r="7" cx="${pts[0][0]}" cy="${pts[0][1]}"/></svg>
     ${plan.note ? `<p class="bnote">${esc(plan.note)}</p>` : ''}
     <div class="brow"><button class="pbtn ghost" data-b="slow">− Slower</button><span class="btempo">${rate}</span><button class="pbtn ghost" data-b="fast">Faster +</button></div>
