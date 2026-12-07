@@ -281,6 +281,7 @@
   .cissue small { color: var(--muted); margin-left: 4px; } .cissue button { float: right; background: none; border: 0; color: var(--muted); font-size: 17px; cursor: pointer; padding: 0 4px; line-height: 1; }
   .cissue .cifix { margin-top: 4px; padding-top: 4px; border-top: 1px dashed var(--line); white-space: pre-wrap; }
   .caimark { margin: 2px 0 8px; padding: 6px 10px; border-left: 3px solid #d9a400; background: rgba(217,164,0,.12); border-radius: 6px; font-size: 13.5px; color: var(--text); }
+  .ccapo { margin: 0 0 8px; padding: 8px 12px; border-radius: 10px; background: var(--accent); color: var(--accent-ink); font-size: 14px; }
   .cbar .ctog.on { background: var(--accent); color: #fff; border-color: var(--accent); }
   .ctitle { font-size: 1.25em; font-weight: 800; margin: 4px 0 2px; }
   .cmeta { color: var(--muted); font-size: .8em; margin: 2px 0; }
@@ -3532,6 +3533,29 @@ function simplifyChord(name) {
   return root + (MINORISH.has(c.q) ? 'm' : '');
 }
 const chordOffset = new Map();   // songs with no known key: plain up/down steps (this session)
+// Piano "capo": the keyboard's Transpose does the shifting, so the chart shows the easier key to play in.
+// Per person, per song (kept on this device): song key -> the keyboard's transpose setting (−5…+6).
+const pianoCapo = new Map(store.get('pianoCapo', []));
+const KEY_ACC = { C: 0, G: 1, D: 2, A: 3, E: 4, B: 5, 'F#': 6, Db: 5, Ab: 4, Eb: 3, Bb: 2, F: 1 };   // sharps or flats in each major key
+// the key to play in for transpose t, while the song sounds in pitch class pc (minor: name it as a minor key)
+function capoKey(pc, minor, t) {
+  const p = ((pc - t) % 12 + 12) % 12, name = (minor ? MINOR_NAMES : MAJOR_NAMES)[p] + (minor ? 'm' : '');
+  return { pc: p, name, acc: KEY_ACC[MAJOR_NAMES[minor ? (p + 3) % 12 : p]] };
+}
+const fmtKey = n => n.replace('b', '♭').replace('#', '♯');
+const fmtTr = t => (t > 0 ? '+' : '−') + Math.abs(t);   // a transpose setting: +3, −2
+async function pickPianoCapo(s, k) {
+  const minor = /m$/.test(plainKey(k.label)), pc = parseKeyName(plainKey(k.label)).pc;
+  const opts = [-5, -4, -3, -2, -1, 1, 2, 3, 4, 5, 6].map(t => ({ t, ...capoKey(pc, minor, t) })).sort((a, b) => a.acc - b.acc || Math.abs(a.t) - Math.abs(b.t));
+  const cur = pianoCapo.get(s.key) || 0;
+  const v = await choose('Piano Capo', `The song is in ${k.label}. Pick the key you'd rather play in; set your keyboard's Transpose to the number shown and it sounds in ${k.label}.`,
+    [...opts.map(o => ({ label: `Play in ${fmtKey(o.name)} · Transpose ${fmtTr(o.t)}${o.t === cur ? ' ✓' : ''}`, value: String(o.t), primary: o.t === cur })),
+      { label: cur ? 'Off (play in ' + k.label + ')' : 'Cancel', value: cur ? '0' : 'cancel' }]);
+  if (!v || v === 'cancel') return;
+  const t = Number(v);
+  if (t) pianoCapo.set(s.key, t); else pianoCapo.delete(s.key);
+  store.set('pianoCapo', [...pianoCapo]); drawChords();
+}
 // The key the chart is shown in: the song's chosen key (key button), else its book key, else the chart's own key.
 function chordKeyState(s, chart) {
   const written = parseKeyName(chart.meta.key) || parseKeyName(s.musicKey);
@@ -3647,13 +3671,19 @@ function drawChords() {
   const L = listArrFor(s), G = chordFile && arrFor(chordFile), arr = viewArr(chordFile), useArr = !!arr;
   const shownView = arr ? (arr.list ? 'list' : 'arranged') : 'original', lEdit = listEditable();
   const ch = useArr ? arrangedChart(chordChart, arr) : chordChart;
+  // piano capo: draw the chords in the key to play in (the sounding key stays as it is for everyone)
+  const pk = parseKeyName(plainKey(k.label)), pt = pk ? pianoCapo.get(s.key) || 0 : 0;
+  const play = pt ? capoKey(pk.pc, /m$/.test(plainKey(k.label)), pt) : null;
+  const drawSemis = play ? ((k.semis - pt) % 12 + 12) % 12 : k.semis, drawTable = play ? spellingFor(play.name) : k.table;
   const keyMoved = useArr && arr.key && plainKey(k.label) !== arr.key;
   const info = [k.label ? `Key of ${k.label}` : '', k.written ? `written in ${k.written}` : '', m.capo && m.capo !== '0' ? `Capo ${m.capo}` : '', m.tempo ? (/bpm/i.test(m.tempo) ? m.tempo : `${m.tempo} bpm`) : '', m.time || ''].filter(Boolean).join(' · ');
   $('#vPages').innerHTML = `<div class="chart${chordsOnly ? ' chordsonly' : ''}" style="font-size:${chordSize}px">
+    ${play ? `<div class="ccapo">🎹 Play in <b>${esc(fmtKey(play.name))}</b> · keyboard Transpose <b>${fmtTr(pt)}</b> · sounds in ${esc(k.label)}</div>` : ''}
     <div class="cbar">
       <div class="cgrp"><button data-c="down" aria-label="Key down">−</button><span class="ckey">${esc(k.label || 'Key')}</span><button data-c="up" aria-label="Key up">+</button>${keyOverrides.has(s.key) || chordOffset.get(s.key) ? '<button data-c="reset" aria-label="Back to the original key" title="Back to the original key">↺</button>' : ''}</div>
       <div class="cgrp"><button data-c="small" aria-label="Smaller text">A−</button><button data-c="big" aria-label="Larger text">A+</button></div>
       <button class="ctog${chordsOnly ? '' : ' on'}" data-c="only" aria-label="Show lyrics" title="${chordsOnly ? 'Show the words' : 'Hide the words (chords only)'}">Lyrics</button>
+      ${pk ? `<button class="ctog${play ? ' on' : ''}" data-c="pcapo" aria-label="Piano capo" title="Play in an easier key, with your keyboard's Transpose doing the rest">🎹 ${play ? esc(fmtKey(play.name)) : 'Capo'}</button>` : ''}
       <button class="ctog${simpleChords ? ' on' : ''}" data-c="simple" aria-label="Simple chords" title="${simpleChords ? 'Show the chords as written' : 'Show every chord as a plain major or minor (easier on guitar)'}">Simple</button>
     </div>
     <div class="cview">
@@ -3672,7 +3702,7 @@ function drawChords() {
     ${m.ai ? `<div class="caimark">✨ ${esc(m.aiNote || 'AI-generated chords. Please check before use.')}</div>` : ''}
     ${chordIssuesHtml(chordFile)}
     <div class="cclear"></div>
-    ${renderChordChart(ch, k.semis, k.table, simpleChords)}
+    ${renderChordChart(ch, drawSemis, drawTable, simpleChords)}
     ${m.copyright || m.ccli ? `<div class="cmeta cfoot">${esc([m.copyright ? (/^©/.test(m.copyright) ? '' : '© ') + m.copyright : '', m.ccli ? 'CCLI Song # ' + m.ccli : ''].filter(Boolean).join(' · '))}</div>` : ''}
     </div>
   </div>`;
@@ -3728,6 +3758,7 @@ $('#vPages').addEventListener('click', e => {
   else if (c === 'reset') { keyOverrides.delete(viewing.key); chordOffset.delete(viewing.key); afterKeyChange(viewing); }
   else if (c === 'small' || c === 'big') { chordSize = Math.max(12, Math.min(34, chordSize + (c === 'big' ? 2 : -2))); store.set('chordSize', chordSize); drawChords(); }
   else if (c === 'only') { chordsOnly = !chordsOnly; drawChords(); }
+  else if (c === 'pcapo') pickPianoCapo(viewing, chordKeyState(viewing, chordChart));
   else if (c === 'simple') { simpleChords = !simpleChords; store.set('simpleChords', simpleChords); drawChords(); toast(simpleChords ? 'Simple chords: plain major and minor' : 'Chords as written', 1800); }
   else if (c === 'arranged' || c === 'original' || c === 'list') { chordView = c; if (c !== 'original') applyArrKey(viewing, viewArr(chordFile)); drawChords(); }
   else if (c === 'arrange') openArrange();
