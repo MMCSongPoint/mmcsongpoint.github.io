@@ -9389,7 +9389,7 @@ applyScores(store.get('scoresIdx', null));
 // only entries that say it IS (or likely is) under copyright: "Yes …", "Likely …", "Copyrighted …" (not "No (public domain)"
 // or "Unclear …")
 const copyrightOf = s => { const x = copyMap.get(scoreKey(s)); return x && /^(yes|likely|copyright)/i.test(x.status) ? x : null; };
-async function loadScores() { try { const r = await api('scoresIndex'); if (r.ok) { applyScores(r); if ($('#checkPanel').classList.contains('show')) renderCheck(); } } catch {} }
+async function loadScores(fresh) { try { const r = await api('scoresIndex', fresh ? { fresh: true } : {}); if (r.ok) { applyScores(r); if ($('#checkPanel').classList.contains('show')) renderCheck(); } } catch {} }
 const CHECKS = [
   { id: 'midi', label: 'MIDI', test: s => !s.parts.some(p => p.midi) && !isTextDoc(s) },   // a MIDI for every song, SFP too
   { id: 'sheet', label: 'Sheet Music', test: s => !s.sheets.length },
@@ -9443,7 +9443,7 @@ async function loadIgnored() {
   loadTextDocs();
 }
 $('#checkBtn').onclick = () => { closeSheet(); checkLimit = 150; renderCheck(); openPanel('checkPanel'); loadIgnored(); loadScores(); };
-$('#checkRefresh').onclick = () => { loadIgnored(); sync(true); };
+$('#checkRefresh').onclick = () => { loadIgnored(); loadScores(true); sync(true); };   // (scores straight from Drive, not the 15-minute copy)
 $('#checkShowIgn').onchange = renderCheck;
 $('#checkQ').oninput = () => { checkLimit = 150; renderCheck(); };
 $('#checkPanel').addEventListener('click', async e => {
