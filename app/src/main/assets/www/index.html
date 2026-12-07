@@ -331,6 +331,8 @@
   .kpgrid button.on { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
   .tprow { display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; background: none; border: 0; border-top: 1px solid var(--line); padding: 12px 2px; font: inherit; color: inherit; cursor: pointer; }
   .tprow:first-child { border-top: 0; } .tprow b { flex: 1; font-weight: 600; } .tprow small { color: var(--muted); }
+  .tgmain { flex: none; margin-right: 6px; padding: 0 2px; border: 0; background: none; color: var(--muted); font-size: 18px; line-height: 1; cursor: pointer; }
+  .tgmain.on { color: #e0b030; }
   .tgknown { margin-left: 6px; padding: 2px 8px; border-radius: 999px; border: 1px solid #3a8f4f; background: none; color: #4caf68; font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; }
   .tgknown.on { background: #3a8f4f; color: #fff; }
   .tgalso { display: block; font-weight: 400; font-size: 13px; color: var(--muted); margin-top: 2px; }
@@ -2298,7 +2300,7 @@ function tuneGroupsFromRows(rows) {
 }
 function applyTuneMains(map) {
   const was = JSON.stringify(tuneMains); tuneMains = map || {}; store.set('tuneMains', tuneMains);
-  if (was !== JSON.stringify(tuneMains)) render();
+  if (was !== JSON.stringify(tuneMains)) { render(); if ($('#tunesPanel').classList.contains('show')) renderTunes(); }
 }
 // admins: this song is (or isn't) the one its group's melody is known by
 async function setTuneMain(s, on) {
@@ -8165,7 +8167,11 @@ function tgSongHtml(x, m) {
   const kn = isAdmin()   // admins: tap to mark it a song we know (or not), as in the ⋯ menu
     ? `<small><button class="tgknown${isKnown(x) ? ' on' : ''}" data-tknown="${esc(x.key)}" title="${isKnown(x) ? 'Tap: not a song we know' : 'Tap: mark it a song we know'}">${isKnown(x) ? '✓ Song we know' : '＋ Song we know'}</button></small>`
     : isKnown(x) ? ' <small>✓ a song we know</small>' : '<small></small>';
-  return `<div class="tpsong"><div class="tt">${x === m ? '★ ' : ''}${esc(x.title)}${kn}${add}</div>
+  // library admins: ☆ / ★ Main Tune (as in the ⋯ menu); others just see the ★
+  const star = isLibAdmin()
+    ? `<button class="tgmain${tuneMains[x.key] === true ? ' on' : ''}" data-tmain="${esc(x.key)}" title="${tuneMains[x.key] === true ? 'The main tune (tap to clear: the app suggests one)' : x === m ? 'Suggested main tune. Tap to make it the main tune' : 'Make this the main tune'}">${x === m ? '★' : '☆'}</button>`
+    : x === m ? '★ ' : '';
+  return `<div class="tpsong"><div class="tt">${star}${esc(x.title)}${kn}${add}</div>
     <div class="tpbooks"><button class="chip" data-tk="${esc(x.key)}" title="Open it">${esc(tgNum(x))}</button></div></div>`;
 }
 function renderTunes() {
@@ -8200,6 +8206,7 @@ $('#tunesBack').onclick = () => {
 };
 $('#tunesList').addEventListener('click', e => {
   const t = e.target.closest('[data-tg]');
+  const mt = e.target.closest('[data-tmain]'); if (mt) { const s = songIndex.get(mt.dataset.tmain); if (s) setTuneMain(s, tuneMains[s.key] !== true).then(renderTunes); renderTunes(); return; }
   const k = e.target.closest('[data-tknown]'); if (k) { const s = songIndex.get(k.dataset.tknown); if (s) { setKnownSong(s, !isKnown(s)); renderTunes(); } return; }
   if (e.target.closest('#tgHideBtn')) { tgHide(tgOpen, !tgHidden.has(tgId(tgOpen))).then(renderTunes); renderTunes(); return; }
   if (t) { tgBackTo = { q: $('#tunesQ').value, y: $('#tunesPanel .pbody').scrollTop }; tgOpen = tgAll()[+t.dataset.tg].g; $('#tunesQ').value = ''; renderTunes(); $('#tunesPanel .pbody').scrollTop = 0; return; }
