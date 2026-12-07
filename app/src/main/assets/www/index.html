@@ -137,7 +137,7 @@
   .closelist { list-style: none; margin: 0; padding: 0; }
   .closelist li { padding: 6px 6px; min-height: 48px; border-top: 1px solid var(--line); font-size: 16px; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
   .closelist li:first-child { border-top: none; }
-  .beatchip { cursor: pointer; font: inherit; border: 0; }
+  .beatchip { cursor: pointer; font: inherit; font-size: 12px; font-weight: 700; line-height: 1; margin-right: 7px; padding: 3px 7px; border-radius: 999px; border: 1px solid var(--accent); background: none; color: var(--accent-text); vertical-align: 1px; }
   .beatbox { position: fixed; inset: 0; z-index: 300; background: rgba(0,0,0,.55); display: flex; align-items: center; justify-content: center; padding: 16px; }
   .beatcard { width: min(380px, 100%); background: var(--panel); border: 1px solid var(--line); border-radius: 20px; padding: 18px 18px 14px; text-align: center; }
   .beatcard h3 { margin: 0; font-size: 18px; } .bsub { margin: 4px 0 6px; color: var(--muted); }
@@ -6562,7 +6562,7 @@ function renderNoteSongs() {
     const s = songIndex.get(r.key);
     return `<div class="nsong${s ? '' : ' missing'}${noteViewing ? ' view' : ''}" data-i="${i}">
       ${noteViewing ? '' : '<div class="handle" aria-label="Drag to reorder" title="Drag to reorder">≡</div>'}
-      <div class="info"><div class="title t">${esc(songLabel(r))}${(() => { const b = s && beatOf(s); return b ? `<button class="slidechip first beatchip" data-act="beat" title="Beat pattern for ${b.ts}">${b.ts}</button>` : ''; })()}${s && s.chords && s.chords.length ? '<span class="slidechip first">chords</span>' : ''}${s && s.slides.length ? `<span class="slidechip${s.chords && s.chords.length ? '' : ' first'}${slidesUnchecked(s) ? ' warn' : ''}">slides${slidesUnchecked(s) ? INFO_DOT('Slides not approved yet') : ''}</span>` : ''}</div><div class="sub">${esc(r.book)}${s ? '' : ' · no longer in the library'}${r.arr && r.arr.order && r.arr.order.length ? ` · <span class="listord">${esc(r.arr.order.map(x => x.label).join(' → '))}</span>` : ''}</div></div>
+      <div class="info"><div class="title t">${esc(songLabel(r))}${s && s.chords && s.chords.length ? '<span class="slidechip first">chords</span>' : ''}${s && s.slides.length ? `<span class="slidechip${s.chords && s.chords.length ? '' : ' first'}${slidesUnchecked(s) ? ' warn' : ''}">slides${slidesUnchecked(s) ? INFO_DOT('Slides not approved yet') : ''}</span>` : ''}</div><div class="sub">${(() => { const b = s && beatOf(s); return b ? `<button class="beatchip" data-act="beat" title="Beat pattern for ${b.ts}" aria-label="Beat pattern, ${b.ts}">${b.ts}</button>` : ''; })()}${esc(r.book)}${s ? '' : ' · no longer in the library'}${r.arr && r.arr.order && r.arr.order.length ? ` · <span class="listord">${esc(r.arr.order.map(x => x.label).join(' → '))}</span>` : ''}</div></div>
       <div class="ctl">
         ${(() => { const st = s && !isTextDoc(s) && startNote(s); const how = st ? { '↑': 'hum up from the key note', '↓': 'hum down from the key note', '→': 'the key note itself' }[st.dir] || '' : '';
           return st ? `<button class="startn" data-act="startn" title="The soprano starts on ${esc(st.syl)} (${esc(st.name)})${how ? ': ' + how : ''}. Tap to hear it." aria-label="Soprano starts on ${esc(st.syl)}, ${esc(st.name)}${how ? ', ' + how : ''}. Tap to hear it."><b>${st.dir ? `<i>${st.dir}</i>` : ''}${esc(st.syl)}</b><small>${esc(st.name)}</small></button>` : ''; })()}
