@@ -6424,10 +6424,10 @@ function openNote(n, isNew = false) {
   renderNoteSongs(); openPanel('notePanel');
 }
 // ---- Starting note: the soprano's first note, from the song's MIDI, in the key it's being sung in, with its
-// shape-note syllable (do re mi fa sol la ti; minor keys sing from la). Tap it to hear the note.
+// shape-note syllable (do re mi fa so la ti; minor keys sing from la). Tap it to hear the note.
 // Cached per MIDI file: { n: MIDI note, t: the MIDI's key (pitch class from C, −1 if it has none), m: minor }
 const startCache = store.get('startNotes', {});
-const SOLF = ['do', 'di', 're', 'me', 'mi', 'fa', 'fi', 'sol', 'le', 'la', 'te', 'ti'];
+const SOLF = ['do', 'di', 're', 'me', 'mi', 'fa', 'fi', 'so', 'le', 'la', 'te', 'ti'];
 function startPart(s) {
   const m = (s && s.parts || []).filter(p => p.midi); if (!m.length) return null;
   return m.find(p => /soprano|lead|melody/i.test(p.part)) || m.find(p => /all parts|standard/i.test(p.part)) || m[0];
