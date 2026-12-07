@@ -137,6 +137,8 @@
   .closelist { list-style: none; margin: 0; padding: 0; }
   .closelist li { padding: 6px 6px; min-height: 48px; border-top: 1px solid var(--line); font-size: 16px; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
   .closelist li:first-child { border-top: none; }
+  .startn { display: inline-flex; flex-direction: column; align-items: center; justify-content: center; min-width: 40px; height: 40px; padding: 0 6px; border-radius: 10px; border: 1px solid var(--line); background: none; color: var(--text); font: inherit; line-height: 1.05; cursor: pointer; }
+  .startn b { font-size: 15px; } .startn small { font-size: 11px; color: var(--accent-text); font-weight: 700; }
   .closelist .cltitle .slidechip { margin-left: 8px; vertical-align: 2px; }
   .closelist .clacts { display: flex; align-items: center; gap: 6px; flex: none; } .closelist .clpres { font-size: 13px; padding: 5px 10px; }
   /* Turned off for now (the presenter covers it): Build PowerPoint, the PowerPoints menu item. Song list export /
@@ -1710,7 +1712,7 @@ function parseMidi(buf) {
   if (str(4) !== 'MThd') throw new Error('Not a MIDI file');
   const hl = u32(), fmt = u16(), ntr = u16(), div = u16(); p += hl - 6;
   if (div & 0x8000) throw new Error('This MIDI file uses SMPTE timing');
-  const tempos = [{ tick: 0, us: 500000 }], raw = [], names = [];
+  const tempos = [{ tick: 0, us: 500000 }], raw = [], names = []; let keySig = null;
   for (let tr = 0; tr < ntr && p < b.length; tr++) {
     if (str(4) !== 'MTrk') break;
     const len = u32(), end = p + len; let tick = 0, run = 0; const on = new Map();
@@ -1720,6 +1722,7 @@ function parseMidi(buf) {
       if (st === 0xff) {
         const type = b[p++], l = vlq();
         if (type === 0x51 && l === 3) tempos.push({ tick, us: b[p] << 16 | b[p + 1] << 8 | b[p + 2] });
+        if (type === 0x59 && l === 2 && !keySig) keySig = { sf: b[p] > 127 ? b[p] - 256 : b[p], minor: b[p + 1] === 1 };   // sharps (+) / flats (−), major/minor
         if (type === 0x03 && !names[tr]) { let s = ''; for (let i = 0; i < l; i++) s += String.fromCharCode(b[p + i]); names[tr] = s.trim(); }
         p += l; continue;
       }
@@ -1743,7 +1746,7 @@ function parseMidi(buf) {
   // the tempo the song starts at (beats per minute), from the file's tempo marks
   const first = raw.reduce((m, x) => Math.min(m, x.s), Infinity);
   const t0 = tempos.filter(x => x.tick <= (isFinite(first) ? first : 0)).pop() || tempos[0];
-  return { notes, duration: notes.reduce((m, x) => Math.max(m, x.t + x.d), 0) + 0.3, voices, fmt, bpm: Math.round(60e6 / t0.us) };
+  return { notes, duration: notes.reduce((m, x) => Math.max(m, x.t + x.d), 0) + 0.3, voices, fmt, bpm: Math.round(60e6 / t0.us), keySig };
 }
 // A hymn written as chords in one track (or two, like a piano score): each note is given to Lead, Alto, Tenor or Bass.
 // The top note sounding is the Lead, the bottom one the Bass, and the ones between go to Alto and Tenor; when fewer
@@ -6420,6 +6423,52 @@ function openNote(n, isNew = false) {
   $('#noteTitle').value = editing.title; $('#noteDate').value = editing.date; $('#noteText').value = editing.text || '';
   renderNoteSongs(); openPanel('notePanel');
 }
+// ---- Starting note: the soprano's first note, from the song's MIDI, in the key it's being sung in, with its
+// shape-note syllable (do re mi fa sol la ti; minor keys sing from la). Tap it to hear the note.
+// Cached per MIDI file: { n: MIDI note, t: the MIDI's key (pitch class from C, −1 if it has none), m: minor }
+const startCache = store.get('startNotes', {});
+const SOLF = ['do', 'di', 're', 'me', 'mi', 'fa', 'fi', 'sol', 'le', 'la', 'te', 'ti'];
+function startPart(s) {
+  const m = (s && s.parts || []).filter(p => p.midi); if (!m.length) return null;
+  return m.find(p => /soprano|lead|melody/i.test(p.part)) || m.find(p => /all parts|standard/i.test(p.part)) || m[0];
+}
+function firstSoprano(song) {
+  const ns = song.notes.filter(x => x.ch !== 9); if (!ns.length) return null;
+  const sop = ns.filter(x => /^(soprano|lead|melody)/i.test(x.vo || ''));
+  if (sop.length) return sop[0].n;
+  const t0 = ns[0].t; return Math.max(...ns.filter(x => x.t - t0 < 0.03).map(x => x.n));   // no named part: the top note of the first chord
+}
+// what to show for song s: { p (to play, from middle C), name, syl } or null
+function startNote(s) {
+  const part = startPart(s), c = part && startCache[part.id + '|' + (part.modified || '')]; if (!c) return null;
+  const k = songKeyState(s), written = basePitch(s);
+  const midiKey = c.t >= 0 ? c.t : written; if (midiKey < 0) return null;
+  const minor = c.t >= 0 ? c.m : /m$/.test(s.musicKey || '');
+  const shift = k.p >= 0 && written >= 0 ? k.p - written : 0;   // the key it's sung in vs. the written key
+  const p = c.n - 60 + shift + (c.t >= 0 && written >= 0 ? nearPitch(written - c.t, 0) : 0);   // (a MIDI in another key: to the written key)
+  const pc = ((p % 12) + 12) % 12, tonic = (((k.p >= 0 ? k.p : midiKey) % 12) + 12) % 12, doPc = (tonic + (minor ? 3 : 0)) % 12;
+  return { p, name: pitchName(pc, !/[#♯]/.test(k.label || s.musicKey || '')), syl: SOLF[(pc - doPc + 12) % 12] };
+}
+let startLoading = false;
+async function loadStartNotes(list) {
+  if (startLoading) return; startLoading = true; let got = false;
+  try {
+    for (const r of list) {
+      const s = songIndex.get(r.key), part = startPart(s); if (!part) continue;
+      const id = part.id + '|' + (part.modified || ''); if (startCache[id]) continue;
+      try {
+        let ab = null;
+        try { if (driveBlocked()) throw 0; const res = await fetch(sourceFor(part)); if (!res.ok) throw 0; ab = await res.arrayBuffer(); }
+        catch { if (canRelay()) ab = await (await fetch(await relayFile(part.id))).arrayBuffer(); }
+        if (!ab) continue;
+        const song = parseMidi(ab), n = firstSoprano(song); if (n == null) continue;
+        const ks = song.keySig;
+        startCache[id] = { n, t: ks ? ((((ks.sf * 7) % 12) + 12) % 12 + (ks.minor ? 9 : 0)) % 12 : -1, m: !!(ks && ks.minor) }; got = true;
+      } catch {}
+    }
+  } finally { startLoading = false; }
+  if (got) { store.set('startNotes', startCache); if (editing && $('#notePanel').classList.contains('show')) renderNoteSongs(); }
+}
 function renderNoteSongs() {
   const n = editing;
   $('#noteHead').textContent = noteViewing ? (n.title || 'Song list') : n.isNew ? 'New Song List' : 'Edit Song List';
@@ -6433,12 +6482,14 @@ function renderNoteSongs() {
       ${noteViewing ? '' : '<div class="handle" aria-label="Drag to reorder" title="Drag to reorder">≡</div>'}
       <div class="info"><div class="title t">${esc(songLabel(r))}${s && s.chords && s.chords.length ? '<span class="slidechip first">chords</span>' : ''}${s && s.slides.length ? `<span class="slidechip${s.chords && s.chords.length ? '' : ' first'}${slidesUnchecked(s) ? ' warn' : ''}">slides${slidesUnchecked(s) ? INFO_DOT('Slides not approved yet') : ''}</span>` : ''}</div><div class="sub">${esc(r.book)}${s ? '' : ' · no longer in the library'}${r.arr && r.arr.order && r.arr.order.length ? ` · <span class="listord">${esc(r.arr.order.map(x => x.label).join(' → '))}</span>` : ''}</div></div>
       <div class="ctl">
+        ${(() => { const st = s && !isTextDoc(s) && startNote(s); return st ? `<button class="startn" data-act="startn" title="The soprano's first note: ${esc(st.name)} (${st.syl}). Tap to hear it." aria-label="Soprano starts on ${esc(st.name)}, ${st.syl}. Tap to hear it."><b>${esc(st.name)}</b><small>${st.syl}</small></button>` : ''; })()}
         ${s ? keyButton(s) : ''}
         ${s && (s.chords.length || s.slides.length) && canEditList(n) ? `<button data-act="order" class="sm${r.arr ? ' on' : ''}" aria-label="Section order for this list" title="Section order for this song list only">${ICON_ORDER}</button>` : ''}
         ${s && hasMusic(s) ? `<button data-act="sheet" class="sm" aria-label="Sheet Music">${ICON_MUSIC.replace(/20/g, '18')}</button>` : ''}
         ${noteViewing ? '' : '<button data-act="del" aria-label="Remove">✕</button>'}
       </div></div>`;
   }).join('') : `<div class="empty" style="padding:22px"><b>No songs yet</b>Tap “+ Add songs”, then tap + next to each song.</div>`;
+  if (n.songs.some(r => { const x = songIndex.get(r.key), pt = startPart(x); return pt && !startCache[pt.id + '|' + (pt.modified || '')]; })) setTimeout(() => loadStartNotes(n.songs.slice()), 300);
   $('#notePlay').disabled = !n.songs.some(r => (songIndex.get(r.key) || {}).parts?.length);
   $('#noteChords').style.display = n.songs.some(r => (songIndex.get(r.key) || {}).chords?.length) ? '' : 'none';
   $('#noteHost').style.display = n.songs.some(r => { const x = songIndex.get(r.key); return x && hasMusic(x); }) ? '' : 'none';
@@ -6475,6 +6526,7 @@ $('#noteSongs').addEventListener('click', e => {
   const i = +row.dataset.i, act = e.target.closest('[data-act]')?.dataset.act, r = editing.songs[i], s = songIndex.get(r.key);
   if (act === 'del') { editing.songs.splice(i, 1); markDirty(); renderNoteSongs(); }
   else if (act === 'key' && s) keyTap(s, e.target.closest('[data-act]'));
+  else if (act === 'startn' && s) { const st = startNote(s); if (st) playPitch(st.p, e.target.closest('[data-act]')); }
   else if (act === 'sheet' && s) { viewerNoteNext = editing.id; openViewer(s, false, editing.songs.map(x => songIndex.get(x.key)).filter(x => x && hasMusic(x))); }
   else if (act === 'order' && s && !s.chords.length) openSlideArrange(editing, s);
   else if (act === 'order' && s) { viewerNoteNext = editing.id; arrangeWhenReady = s.key; if (chordView === 'original') chordView = 'list'; openViewer(s, false, editing.songs.map(x => songIndex.get(x.key)).filter(x => x && hasMusic(x)), 'chords'); }
