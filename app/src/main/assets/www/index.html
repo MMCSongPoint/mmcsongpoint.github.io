@@ -331,6 +331,7 @@
   .kpgrid button.on { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
   .tprow { display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; background: none; border: 0; border-top: 1px solid var(--line); padding: 12px 2px; font: inherit; color: inherit; cursor: pointer; }
   .tprow:first-child { border-top: 0; } .tprow b { flex: 1; font-weight: 600; } .tprow small { color: var(--muted); }
+  .tgalso { display: block; font-weight: 400; font-size: 13px; color: var(--muted); margin-top: 2px; }
   .tpsong { padding: 10px 2px; border-top: 1px solid var(--line); } .tpsong:first-child { border-top: 0; }
   .tpsong .tt { font-weight: 600; } .tpsong .tt small { color: var(--muted); font-weight: 400; margin-left: 6px; }
   .tpknown { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; margin: 0 0 10px; cursor: pointer; } .tpknown input { width: 18px; height: 18px; accent-color: var(--accent); }
@@ -1320,6 +1321,7 @@
   <button class="ditem" id="dRemote"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="2" width="10" height="20" rx="3"/><path d="M10.5 7.5 13.5 9.5 10.5 11.5z"/><path d="M10 16h4"/></svg>Remote Control</button>
   <button class="ditem" id="dClosing"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M8 6h12M8 12h12M8 18h12"/><circle cx="4" cy="6" r="1"/><circle cx="4" cy="12" r="1"/><circle cx="4" cy="18" r="1"/></svg>Closing Songs</button>
   <button class="ditem" id="dTopics"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h4M4 12h4M4 19h4M12 5h8M12 12h8M12 19h8"/></svg>Topical Index</button>
+  <button class="ditem" id="dTunes"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>Index of Tunes</button>
   <button class="ditem" id="dFavs"><span class="dstar">★</span>Favorites<small id="dFavCount"></small></button>
   <button class="ditem" id="dSwitch" hidden><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M17 8h5m0 0-2-2m2 2-2 2M22 15h-5m0 0 2-2m-2 2 2 2"/></svg>Switch User</button>
   <button class="ditem" id="dTheory"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>Music Theory</button>
@@ -1417,6 +1419,15 @@
     <h2 id="topicsTitle">Topical Index</h2>
   </div>
   <div class="pbody"><input id="topicsQ" type="search" placeholder="Find a Topic" autocomplete="off" style="width:100%;box-sizing:border-box;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--text);font:inherit;margin-bottom:10px"><label class="tpknown"><input type="checkbox" id="topicsKnown"> Songs We Know</label><div id="topicsList"></div></div>
+</div>
+<div class="panel" id="tunesPanel">
+  <div class="phead">
+    <button class="icon" id="tunesBack" aria-label="Back"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M15 5l-7 7 7 7"/></svg></button>
+    <h2 id="tunesTitle">Index of Tunes</h2>
+  </div>
+  <div class="pbody"><input id="tunesQ" type="search" placeholder="Find a Tune or Song" autocomplete="off" style="width:100%;box-sizing:border-box;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--text);font:inherit;margin-bottom:10px">
+    <p class="tphead">Hymns sung to the same melody, named by the one it's best known by (★). From the Hymn tune index.</p>
+    <div id="tunesList"></div></div>
 </div>
 <div class="panel" id="installPanel">
   <div class="phead">
@@ -6676,7 +6687,7 @@ function tpListSave(n) {
   pendingIds.add(n.id); saveNotes(); renderNotes();
   if (navigator.onLine) flushLists().then(renderNotes);
   logEntry({ event: 'note saved', noteId: n.id, noteTitle: n.title, dateUsed: n.date, version: n.version, comment: n.text, songs: n.songs });
-  renderTopics();   // (the ＋ List buttons show what's in it)
+  renderTopics(); if ($('#tunesPanel').classList.contains('show')) renderTunes();   // (the ＋ List buttons show what's in it)
 }
 function removeFromTpList(key) {
   const n = tpList(); if (!n) return;
@@ -6737,7 +6748,7 @@ function togglePick(s) {
 }
 function finishPicking() {
   document.body.classList.remove('picking'); $('#pickBar').classList.remove('show');
-  editing = picking; picking = null; search(); closePanel('topicsPanel');   // (if songs were being added from the Topical Index)
+  editing = picking; picking = null; search(); closePanel('topicsPanel'); closePanel('tunesPanel');   // (if songs were being added from an index)
   openPanel('notesPanel'); openPanel('notePanel'); renderNoteSongs(); markDirty();
 }
 $('#pickDone').onclick = finishPicking;
@@ -7191,6 +7202,7 @@ window.handleBack = () => {
   if ($('#notesPanel').classList.contains('show')) { closePanel('notesPanel'); return true; }
   if (slidesSel && $('#slidesPanel').classList.contains('show')) { setSlidesSelect(null); return true; }
   if (tpTopic && $('#topicsPanel').classList.contains('show')) { $('#topicsBack').click(); return true; }
+  if (tgOpen && $('#tunesPanel').classList.contains('show')) { $('#tunesBack').click(); return true; }
   const panel = [...document.querySelectorAll('.panel.show')].pop();   // Library check, Report a problem, …
   if (panel) { if (panel.id === 'songsPanel') document.body.classList.remove('songspanel');
     if (panel.id === 'bugPanel' && bugRec && bugRec.state === 'recording') bugRec.stop(); closePanel(panel.id); return true; }
@@ -8126,6 +8138,56 @@ $('#dTopics').onclick = async () => {
 };
 $('#topicsQ').addEventListener('input', renderTopics);
 $('#topicsKnown').onchange = e => { tpKnown = e.target.checked; store.set('topicsKnown', tpKnown); renderTopics(); };
+// ---- Index of Tunes: the tune groups (Hymn tune index.xlsx) as an index, each named by its main tune; tap one for its
+// hymns, which open like the Topical Index's (with ＋ List)
+let tgOpen = null, tgBackTo = null;
+const tgAll = () => [...new Set(tuneIndex().values())].map(g => ({ g, m: tuneMain(g) })).sort((a, b) => a.m.nTitle.localeCompare(b.m.nTitle));
+const tgNum = x => `${TUNE_SHORT[x.collection] || x.collection} ${x.number}`;
+function tgSongHtml(x, m) {
+  const cur = auth.token && !isGuest() && !isVisitor() && tpList(), inIt = cur && cur.songs.find(r => r.key === x.key);
+  const add = !auth.token || isGuest() || isVisitor() ? '' : inIt
+    ? `<button class="tpadd on" data-tdel="${esc(x.key)}" title="In “${esc(cur.title)}”. Tap to take it out.">✓ List</button>`
+    : `<button class="tpadd" data-tadd="${esc(x.key)}" title="${cur ? `Add to “${esc(cur.title)}”` : 'Add to a song list'}">＋ List</button>`;
+  return `<div class="tpsong"><div class="tt">${x === m ? '★ ' : ''}${esc(x.title)}${isKnown(x) ? ' <small>✓ a song we know</small>' : '<small></small>'}${add}</div>
+    <div class="tpbooks"><button class="chip" data-tk="${esc(x.key)}" title="Open it">${esc(tgNum(x))}</button></div></div>`;
+}
+function renderTunes() {
+  const q = normalize($('#tunesQ').value || ''), box = $('#tunesList');
+  $('#tunesTitle').textContent = tgOpen ? tuneMain(tgOpen).title : 'Index of Tunes';
+  $('#tunesQ').placeholder = tgOpen ? 'Find a Song' : 'Find a Tune or Song';
+  $('#tunesPanel .tphead').style.display = tgOpen ? 'none' : '';
+  if (!tuneGroups.length) { box.innerHTML = '<div class="vmsg">Loading the tune index…</div>'; return; }
+  const hit = x => !q || x.nTitle.includes(q) || normalize(tgNum(x)) === q || String(x.number) === q;
+  if (tgOpen) {
+    const m = tuneMain(tgOpen), list = tgOpen.slice().sort((a, b) => (b === m) - (a === m) || isKnown(b) - isKnown(a) || a.nTitle.localeCompare(b.nTitle)).filter(hit);
+    const cur = auth.token && !isGuest() && !isVisitor() && tpList();
+    box.innerHTML = (cur ? `<div class="tplist">Adding to <b>${esc(cur.title || 'Untitled')}</b> · ${cur.songs.length} song${cur.songs.length === 1 ? '' : 's'}${cur === picking ? '' : '<button id="tpListChange" class="linkbtn">Change</button>'}</div>` : '')
+      + `<p class="tphead" style="display:block">${tgOpen.length} hymns to this melody${tuneChosen(tgOpen) ? '' : ' · ★ suggested'}</p>` + list.map(x => tgSongHtml(x, m)).join('');
+    return;
+  }
+  const all = tgAll(), rows = all.filter(t => t.g.some(hit));
+  box.innerHTML = rows.map(t => {
+    const i = all.indexOf(t), also = [...new Set(t.g.filter(x => normalize(baseTitle(x.title)) !== normalize(baseTitle(t.m.title))).map(x => x.title))];
+    return `<button class="tprow" data-tg="${i}"><b>${esc(t.m.title)}${also.length ? `<span class="tgalso">Also: ${esc(also.slice(0, 3).join(' · '))}${also.length > 3 ? ` +${also.length - 3}` : ''}</span>` : ''}</b><small>${t.g.length}</small></button>`;
+  }).join('') || '<div class="vmsg">Nothing found.</div>';
+}
+$('#dTunes').onclick = () => { closeDrawer(); tgOpen = null; $('#tunesQ').value = ''; openPanel('tunesPanel'); renderTunes(); $('#tunesPanel .pbody').scrollTop = 0; if (!tuneGroups.length) loadTunes().then(renderTunes); };
+$('#tunesQ').addEventListener('input', renderTunes);
+$('#tunesBack').onclick = () => {
+  if (!tgOpen) return closePanel('tunesPanel');
+  tgOpen = null; $('#tunesQ').value = tgBackTo ? tgBackTo.q : ''; renderTunes();
+  $('#tunesPanel .pbody').scrollTop = tgBackTo ? tgBackTo.y : 0; tgBackTo = null;
+};
+$('#tunesList').addEventListener('click', e => {
+  const t = e.target.closest('[data-tg]');
+  if (t) { tgBackTo = { q: $('#tunesQ').value, y: $('#tunesPanel .pbody').scrollTop }; tgOpen = tgAll()[+t.dataset.tg].g; $('#tunesQ').value = ''; renderTunes(); $('#tunesPanel .pbody').scrollTop = 0; return; }
+  const a = e.target.closest('[data-tadd]'); if (a) { const s = songIndex.get(a.dataset.tadd); if (s) addToListFrom(s); return; }
+  const d = e.target.closest('[data-tdel]'); if (d) { removeFromTpList(d.dataset.tdel); return; }
+  if (e.target.closest('#tpListChange')) { addToListFrom(null); return; }
+  const b = e.target.closest('[data-tk]'); if (!b) return;
+  const s = songIndex.get(b.dataset.tk); if (!s) return;
+  if (hasMusic(s)) openViewer(s); else { closePanel('tunesPanel'); $('#q').value = (s.number || ''); collection = s.collection; search(); }
+});
 let tpBackTo = null;   // the topic list's search and scroll, for coming back to it from a topic
 $('#topicsBack').onclick = () => {
   if (!tpTopic) return closePanel('topicsPanel');
