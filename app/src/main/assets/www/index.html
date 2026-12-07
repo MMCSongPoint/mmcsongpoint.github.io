@@ -6514,6 +6514,7 @@ function beatPlan(ts, bpm, in6) {
 let beatStop = null;
 function showBeat(s, in6) {
   const b = beatOf(s); if (!b) return;
+  const plan = beatPlan(b.ts, b.bpm, in6);
   const pat = BEAT_PATTERNS[plan.beats] || (plan.beats === 9 ? BEAT_PATTERNS[3] : BEAT_PATTERNS[4]), pts = pat.pts;
   const beats = pts.length, rate = Math.round(plan.per * pts.length / plan.beats);   // (9 and 12: led in 3 and 4)
   // the path: from the top straight down to 1, then each beat's curve, then back up to the top
