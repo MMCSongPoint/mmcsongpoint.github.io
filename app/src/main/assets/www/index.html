@@ -2273,7 +2273,7 @@ function tuneLine(s) {
   return m && m !== s && !same ? ` · <span class="tuneln" title="Same melody as ${esc(tuneName(m))}">♪ Tune: ${esc(m.title)}</span>` : '';
 }
 async function loadTunes() {
-  try { const r = await api('getTuneMains'); if (r.ok) applyTuneMains(r.mains); } catch {}
+  try { const r = await api('getTuneMains'); if (r.ok) { applyTuneMains(r.mains); if (r.hidden) { tgHidden = new Set(r.hidden); store.set('tuneHidden', r.hidden); } } } catch {}
   try {
     const c = store.get('tuneXlsx', null), r = await api('tuneFile', { mod: c && c.groups ? c.mod : '' });
     if (!r.ok || r.same) return;
@@ -8140,11 +8140,19 @@ $('#topicsQ').addEventListener('input', renderTopics);
 $('#topicsKnown').onchange = e => { tpKnown = e.target.checked; store.set('topicsKnown', tpKnown); renderTopics(); };
 // ---- Index of Tunes: the tune groups (Hymn tune index.xlsx) as an index, each named by its main tune; tap one for its
 // hymns, which open like the Topical Index's (with ＋ List)
-let tgOpen = null, tgBackTo = null;
+let tgOpen = null, tgBackTo = null, tgShowHidden = false;
+let tgHidden = new Set(store.get('tuneHidden', []));   // tunes the Super Admin left out of the index (from the server)
+const tgId = g => g.map(x => x.key).sort().join(' + ');
+async function tgHide(g, hide) {
+  const id = tgId(g); hide ? tgHidden.add(id) : tgHidden.delete(id); store.set('tuneHidden', [...tgHidden]);
+  toast(hide ? `“${tuneMain(g).title}” left out of the Index of Tunes` : `“${tuneMain(g).title}” is back in the Index of Tunes`);
+  try { const r = await api('setTuneHidden', { id, hide }); if (r.ok) { tgHidden = new Set(r.hidden); store.set('tuneHidden', r.hidden); } else toast(r.error || 'Couldn\'t save that'); }
+  catch { toast('Couldn\'t reach the server. Check your internet connection.'); }
+}
 // (a title loosely: "A Shelter in the Time of Storm" = "A Shelter in Time of Storm"; tunes whose hymns all have one
 // title are left out: the same hymn in several books, nothing to look up)
 const tgKey = t => normalize(baseTitle(t)).replace(/\b(the|a|an|o|oh)\b/g, ' ').replace(/\s+/g, ' ').trim();
-const tgAll = () => [...new Set(tuneIndex().values())].filter(g => new Set(g.map(x => tgKey(x.title))).size > 1)
+const tgAll = () => [...new Set(tuneIndex().values())].filter(g => new Set(g.map(x => tgKey(x.title))).size > 1 && (tgShowHidden || !tgHidden.has(tgId(g))))
   .map(g => ({ g, m: tuneMain(g) })).sort((a, b) => a.m.nTitle.localeCompare(b.m.nTitle));
 const tgNum = x => `${TUNE_SHORT[x.collection] || x.collection} ${x.number}`;
 function tgSongHtml(x, m) {
@@ -8166,17 +8174,20 @@ function renderTunes() {
     const m = tuneMain(tgOpen), list = tgOpen.slice().sort((a, b) => (b === m) - (a === m) || isKnown(b) - isKnown(a) || a.nTitle.localeCompare(b.nTitle)).filter(hit);
     const cur = auth.token && !isGuest() && !isVisitor() && tpList();
     box.innerHTML = (cur ? `<div class="tplist">Adding to <b>${esc(cur.title || 'Untitled')}</b> · ${cur.songs.length} song${cur.songs.length === 1 ? '' : 's'}${cur === picking ? '' : '<button id="tpListChange" class="linkbtn">Change</button>'}</div>` : '')
-      + `<p class="tphead" style="display:block">${tgOpen.length} hymns to this melody${tuneChosen(tgOpen) ? '' : ' · ★ suggested'}</p>` + list.map(x => tgSongHtml(x, m)).join('');
+      + `<p class="tphead" style="display:block">${tgOpen.length} hymns to this melody${tuneChosen(tgOpen) ? '' : ' · ★ suggested'}</p>` + list.map(x => tgSongHtml(x, m)).join('')
+      + (isSuper() ? `<p style="margin-top:18px"><button class="pbtn ghost" id="tgHideBtn">${tgHidden.has(tgId(tgOpen)) ? 'Show This Tune in the Index' : 'Hide This Tune from the Index'}</button></p>` : '');
     return;
   }
   const all = tgAll(), rows = all.filter(t => t.g.some(hit));
-  box.innerHTML = rows.map(t => {
+  const nHid = isSuper() ? [...new Set(tuneIndex().values())].filter(g => tgHidden.has(tgId(g))).length : 0;
+  box.innerHTML = (nHid ? `<label class="tphead" style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="tgShowHid"${tgShowHidden ? ' checked' : ''}> Show hidden tunes (${nHid})</label>` : '') + rows.map(t => {
     const i = all.indexOf(t), also = [...new Map(t.g.filter(x => tgKey(x.title) !== tgKey(t.m.title)).map(x => [tgKey(x.title), x.title])).values()];
-    return `<button class="tprow" data-tg="${i}"><b>${esc(t.m.title)}${also.length ? `<span class="tgalso">Also: ${esc(also.slice(0, 3).join(' · '))}${also.length > 3 ? ` +${also.length - 3}` : ''}</span>` : ''}</b><small>${t.g.length}</small></button>`;
+    return `<button class="tprow" data-tg="${i}"${tgHidden.has(tgId(t.g)) ? ' style="opacity:.5"' : ''}><b>${tgHidden.has(tgId(t.g)) ? '🚫 ' : ''}${esc(t.m.title)}${also.length ? `<span class="tgalso">Also: ${esc(also.slice(0, 3).join(' · '))}${also.length > 3 ? ` +${also.length - 3}` : ''}</span>` : ''}</b><small>${t.g.length}</small></button>`;
   }).join('') || '<div class="vmsg">Nothing found.</div>';
 }
 $('#dTunes').onclick = () => { closeDrawer(); tgOpen = null; $('#tunesQ').value = ''; openPanel('tunesPanel'); renderTunes(); $('#tunesPanel .pbody').scrollTop = 0; if (!tuneGroups.length) loadTunes().then(renderTunes); };
 $('#tunesQ').addEventListener('input', renderTunes);
+$('#tunesList').addEventListener('change', e => { if (e.target.id === 'tgShowHid') { tgShowHidden = e.target.checked; renderTunes(); } });
 $('#tunesBack').onclick = () => {
   if (!tgOpen) return closePanel('tunesPanel');
   tgOpen = null; $('#tunesQ').value = tgBackTo ? tgBackTo.q : ''; renderTunes();
@@ -8184,6 +8195,7 @@ $('#tunesBack').onclick = () => {
 };
 $('#tunesList').addEventListener('click', e => {
   const t = e.target.closest('[data-tg]');
+  if (e.target.closest('#tgHideBtn')) { tgHide(tgOpen, !tgHidden.has(tgId(tgOpen))).then(renderTunes); renderTunes(); return; }
   if (t) { tgBackTo = { q: $('#tunesQ').value, y: $('#tunesPanel .pbody').scrollTop }; tgOpen = tgAll()[+t.dataset.tg].g; $('#tunesQ').value = ''; renderTunes(); $('#tunesPanel .pbody').scrollTop = 0; return; }
   const a = e.target.closest('[data-tadd]'); if (a) { const s = songIndex.get(a.dataset.tadd); if (s) addToListFrom(s); return; }
   const d = e.target.closest('[data-tdel]'); if (d) { removeFromTpList(d.dataset.tdel); return; }

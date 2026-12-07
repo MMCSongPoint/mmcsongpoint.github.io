@@ -260,7 +260,7 @@ function activityStats_() {
 }
 
 // ------------------------------------------------------------------ request handling
-function doGet() { return json_({ ok: true, app: 'MMC SongPoint server', version: 90 }); }
+function doGet() { return json_({ ok: true, app: 'MMC SongPoint server', version: 91 }); }
 
 function doPost(e) {
   var d;
@@ -348,7 +348,8 @@ function handle_(d) {
   if (a === 'listChurches') return me.super ? { ok: true, churches: churches_().map(churchPublic_) } : { ok: false, error: 'Only the Super Admin can do that.' };
   if (a === 'saveChurch') return me.super ? saveChurch_(d) : { ok: false, error: 'Only the Super Admin can do that.' };
   if (a === 'setUserChurch') return me.super ? setUserChurch_(d) : { ok: false, error: 'Only the Super Admin can do that.' };
-  if (a === 'getTuneMains') return { ok: true, mains: tuneMains_() };
+  if (a === 'getTuneMains') return { ok: true, mains: tuneMains_(), hidden: tuneHidden_() };
+  if (a === 'setTuneHidden') return setTuneHidden_(me, d);
   if (a === 'mp3IssueAdd') return mp3IssueAdd_(me, d);   // anyone signed in can flag a problem with a track (their name is saved with it)
   // notes on problems with a chord sheet (anyone signed in; their own, or an admin, can remove one)
   if (a === 'chordIssues') return { ok: true, issues: chordIssues_(d.fileId) };
@@ -931,6 +932,18 @@ function tuneMains_() {
   if (n < 1) return out;
   sh.getRange(2, 1, n, 2).getValues().forEach(function (r) { if (r[0]) out[String(r[0])] = r[1] === true || r[1] === 'TRUE'; });
   return out;
+}
+// Tunes the Super Admin left out of the Index of Tunes: each a tune group's song keys (sorted, joined with " + ")
+function tuneHidden_() { try { return JSON.parse(PropertiesService.getScriptProperties().getProperty('TUNE_HIDDEN') || '[]'); } catch (e) { return []; } }
+function setTuneHidden_(me, d) {
+  if (!me.super) return { ok: false, error: 'Only the Super Admin can do that.' };
+  var id = String(d.id || '').slice(0, 2000); if (!id) return { ok: false, error: 'No tune given.' };
+  var lock = LockService.getScriptLock(); lock.waitLock(20000);
+  try {
+    var l = tuneHidden_().filter(function (x) { return x !== id; }); if (d.hide) l.push(id);
+    PropertiesService.getScriptProperties().setProperty('TUNE_HIDDEN', JSON.stringify(l));
+    return { ok: true, hidden: l };
+  } finally { lock.releaseLock(); }
 }
 // d.key: the song; d.main: true (this is the group's main tune) or false (no choice: the app suggests one);
 // d.others: the other songs in its group (no longer the main one when this one is)
