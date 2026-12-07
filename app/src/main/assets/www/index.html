@@ -331,6 +331,8 @@
   .kpgrid button.on { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
   .tprow { display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; background: none; border: 0; border-top: 1px solid var(--line); padding: 12px 2px; font: inherit; color: inherit; cursor: pointer; }
   .tprow:first-child { border-top: 0; } .tprow b { flex: 1; font-weight: 600; } .tprow small { color: var(--muted); }
+  .tgknown { margin-left: 6px; padding: 2px 8px; border-radius: 999px; border: 1px solid #3a8f4f; background: none; color: #4caf68; font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; }
+  .tgknown.on { background: #3a8f4f; color: #fff; }
   .tgalso { display: block; font-weight: 400; font-size: 13px; color: var(--muted); margin-top: 2px; }
   .tpsong { padding: 10px 2px; border-top: 1px solid var(--line); } .tpsong:first-child { border-top: 0; }
   .tpsong .tt { font-weight: 600; } .tpsong .tt small { color: var(--muted); font-weight: 400; margin-left: 6px; }
@@ -2245,7 +2247,7 @@ const knownBase = s => !!(s && (!church || church.id === HOME_CHURCH) && (/^misc
 const isKnown = s => !!s && (s.key in knownEdits ? !!knownEdits[s.key] : knownBase(s));
 function applyKnown(map) {
   const was = JSON.stringify(knownEdits); knownEdits = map || {}; store.set('knownEdits', knownEdits);
-  if (was !== JSON.stringify(knownEdits)) { if (filterBy === 'known') search(); else render(); if (typeof rvRender === 'function' && $('#mp3Panel').classList.contains('show')) rvRender(); }
+  if (was !== JSON.stringify(knownEdits)) { if (filterBy === 'known') search(); else render(); if (typeof rvRender === 'function' && $('#mp3Panel').classList.contains('show')) rvRender(); if ($('#tunesPanel').classList.contains('show')) renderTunes(); }
 }
 // ---- Hymn tune index: songs that share a melody ("Hymn tune index.xlsx" in the SongPoint folder, through the server).
 // A group's main tune is the hymn people know that melody by: chosen by an admin (★ Main Tune, shared through the
@@ -8160,7 +8162,10 @@ function tgSongHtml(x, m) {
   const add = !auth.token || isGuest() || isVisitor() ? '' : inIt
     ? `<button class="tpadd on" data-tdel="${esc(x.key)}" title="In “${esc(cur.title)}”. Tap to take it out.">✓ List</button>`
     : `<button class="tpadd" data-tadd="${esc(x.key)}" title="${cur ? `Add to “${esc(cur.title)}”` : 'Add to a song list'}">＋ List</button>`;
-  return `<div class="tpsong"><div class="tt">${x === m ? '★ ' : ''}${esc(x.title)}${isKnown(x) ? ' <small>✓ a song we know</small>' : '<small></small>'}${add}</div>
+  const kn = isAdmin()   // admins: tap to mark it a song we know (or not), as in the ⋯ menu
+    ? `<small><button class="tgknown${isKnown(x) ? ' on' : ''}" data-tknown="${esc(x.key)}" title="${isKnown(x) ? 'Tap: not a song we know' : 'Tap: mark it a song we know'}">${isKnown(x) ? '✓ Song we know' : '＋ Song we know'}</button></small>`
+    : isKnown(x) ? ' <small>✓ a song we know</small>' : '<small></small>';
+  return `<div class="tpsong"><div class="tt">${x === m ? '★ ' : ''}${esc(x.title)}${kn}${add}</div>
     <div class="tpbooks"><button class="chip" data-tk="${esc(x.key)}" title="Open it">${esc(tgNum(x))}</button></div></div>`;
 }
 function renderTunes() {
@@ -8195,6 +8200,7 @@ $('#tunesBack').onclick = () => {
 };
 $('#tunesList').addEventListener('click', e => {
   const t = e.target.closest('[data-tg]');
+  const k = e.target.closest('[data-tknown]'); if (k) { const s = songIndex.get(k.dataset.tknown); if (s) { setKnownSong(s, !isKnown(s)); renderTunes(); } return; }
   if (e.target.closest('#tgHideBtn')) { tgHide(tgOpen, !tgHidden.has(tgId(tgOpen))).then(renderTunes); renderTunes(); return; }
   if (t) { tgBackTo = { q: $('#tunesQ').value, y: $('#tunesPanel .pbody').scrollTop }; tgOpen = tgAll()[+t.dataset.tg].g; $('#tunesQ').value = ''; renderTunes(); $('#tunesPanel .pbody').scrollTop = 0; return; }
   const a = e.target.closest('[data-tadd]'); if (a) { const s = songIndex.get(a.dataset.tadd); if (s) addToListFrom(s); return; }
