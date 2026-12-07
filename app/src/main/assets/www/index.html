@@ -6496,11 +6496,11 @@ const BEAT_PATTERNS = {
   6: [[100, 172], [72, 160], [36, 138], [140, 150], [172, 136], [100, 46]],
 };
 // how a time signature is led: beats per bar (in the pattern), what gets a beat, and a slower way when it's quick
-function beatPlan(ts, bpm) {
+function beatPlan(ts, bpm, in6) {
   const [n, d] = ts.split('/').map(Number), q = bpm || 90;   // q: quarter notes a minute
   if (d === 8 && n % 3 === 0 && n > 3) {   // 6/8, 9/8, 12/8: in 6 (each eighth) when slow, else in 2, 3 or 4 (dotted quarters)
     const eighths = q * 2, big = n / 3;
-    return eighths <= 150 && n === 6 ? { beats: 6, per: eighths, note: 'In 6 (each eighth note). When it moves quickly, lead it in 2.' }
+    return (in6 != null ? in6 : eighths <= 150) && n === 6 ? { beats: 6, per: eighths, note: 'In 6 (each eighth note). When it moves quickly, lead it in 2.' }
       : { beats: big, per: eighths / 3, note: `In ${big} (each beat a dotted quarter: three eighth notes).` };
   }
   if (d === 2) return { beats: n, per: q / 2, note: n === 2 ? 'Cut time: in 2 (each beat a half note).' : `In ${n} (each beat a half note).` };
@@ -6508,9 +6508,9 @@ function beatPlan(ts, bpm) {
   return { beats: n, per: q, note: '' };
 }
 let beatStop = null;
-function showBeat(s) {
+function showBeat(s, in6) {
   const b = beatOf(s); if (!b) return;
-  const plan = beatPlan(b.ts, b.bpm), pts = BEAT_PATTERNS[plan.beats] || (plan.beats === 9 ? BEAT_PATTERNS[3] : plan.beats === 12 ? BEAT_PATTERNS[4] : BEAT_PATTERNS[4]);
+  const plan = beatPlan(b.ts, b.bpm, in6), pts = BEAT_PATTERNS[plan.beats] || (plan.beats === 9 ? BEAT_PATTERNS[3] : plan.beats === 12 ? BEAT_PATTERNS[4] : BEAT_PATTERNS[4]);
   const beats = pts.length, rate = Math.round(plan.per * pts.length / plan.beats);   // (9 and 12: led in 3 and 4)
   // the path: a curve through the beats, each one a bounce (into the point, then rebounding)
   const P = (i) => pts[(i + beats) % beats];
@@ -6524,7 +6524,7 @@ function showBeat(s) {
       <circle class="bdot" r="7" cx="${pts[0][0]}" cy="${pts[0][1]}"/></svg>
     ${plan.note ? `<p class="bnote">${esc(plan.note)}</p>` : ''}
     <div class="brow"><button class="pbtn ghost" data-b="slow">− Slower</button><span class="btempo">${rate}</span><button class="pbtn ghost" data-b="fast">Faster +</button></div>
-    <div class="brow"><button class="pbtn" data-b="play">Pause</button><button class="pbtn ghost" data-b="close">Close</button></div></div>`;
+    <div class="brow"><button class="pbtn" data-b="play">Pause</button>${b.ts === '6/8' ? `<button class="pbtn ghost" data-b="alt">${beats === 6 ? 'Lead in 2' : 'Lead in 6'}</button>` : ''}<button class="pbtn ghost" data-b="close">Close</button></div></div>`;
   document.body.appendChild(box);
   const path = box.querySelector('.bpath'), dot = box.querySelector('.bdot'), len = path.getTotalLength();
   // where each beat lands along the path
@@ -6546,6 +6546,7 @@ function showBeat(s) {
     if (e.target === box) return close();
     const a = e.target.closest('[data-b]'); if (!a || a.tagName === 'g') return;
     if (a.dataset.b === 'close') close();
+    else if (a.dataset.b === 'alt') { close(); showBeat(s, beats !== 6); }
     else if (a.dataset.b === 'play') { playing = !playing; a.textContent = playing ? 'Pause' : 'Play'; if (playing) { t0 = performance.now(); raf = requestAnimationFrame(frame); } }
     else { per = Math.max(30, Math.min(220, per + (a.dataset.b === 'fast' ? 4 : -4))); box.querySelector('.btempo').textContent = per; t0 = performance.now(); }
   });
