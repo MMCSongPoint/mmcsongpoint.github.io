@@ -8141,7 +8141,11 @@ $('#topicsKnown').onchange = e => { tpKnown = e.target.checked; store.set('topic
 // ---- Index of Tunes: the tune groups (Hymn tune index.xlsx) as an index, each named by its main tune; tap one for its
 // hymns, which open like the Topical Index's (with ＋ List)
 let tgOpen = null, tgBackTo = null;
-const tgAll = () => [...new Set(tuneIndex().values())].map(g => ({ g, m: tuneMain(g) })).sort((a, b) => a.m.nTitle.localeCompare(b.m.nTitle));
+// (a title loosely: "A Shelter in the Time of Storm" = "A Shelter in Time of Storm"; tunes whose hymns all have one
+// title are left out: the same hymn in several books, nothing to look up)
+const tgKey = t => normalize(baseTitle(t)).replace(/\b(the|a|an|o|oh)\b/g, ' ').replace(/\s+/g, ' ').trim();
+const tgAll = () => [...new Set(tuneIndex().values())].filter(g => new Set(g.map(x => tgKey(x.title))).size > 1)
+  .map(g => ({ g, m: tuneMain(g) })).sort((a, b) => a.m.nTitle.localeCompare(b.m.nTitle));
 const tgNum = x => `${TUNE_SHORT[x.collection] || x.collection} ${x.number}`;
 function tgSongHtml(x, m) {
   const cur = auth.token && !isGuest() && !isVisitor() && tpList(), inIt = cur && cur.songs.find(r => r.key === x.key);
@@ -8167,7 +8171,7 @@ function renderTunes() {
   }
   const all = tgAll(), rows = all.filter(t => t.g.some(hit));
   box.innerHTML = rows.map(t => {
-    const i = all.indexOf(t), also = [...new Set(t.g.filter(x => normalize(baseTitle(x.title)) !== normalize(baseTitle(t.m.title))).map(x => x.title))];
+    const i = all.indexOf(t), also = [...new Map(t.g.filter(x => tgKey(x.title) !== tgKey(t.m.title)).map(x => [tgKey(x.title), x.title])).values()];
     return `<button class="tprow" data-tg="${i}"><b>${esc(t.m.title)}${also.length ? `<span class="tgalso">Also: ${esc(also.slice(0, 3).join(' · '))}${also.length > 3 ? ` +${also.length - 3}` : ''}</span>` : ''}</b><small>${t.g.length}</small></button>`;
   }).join('') || '<div class="vmsg">Nothing found.</div>';
 }
