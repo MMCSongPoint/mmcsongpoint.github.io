@@ -6490,11 +6490,12 @@ function beatOf(s) {
 }
 // Beats as led in song leading (the New Page Music chart): the last beat is at the top; from it, a tall downstroke
 // to 1, sharp bounces along the bottom (each beat a point), and from the last of them a long curve back up to the top.
-// 2 is a J: down the stem, round the bottom and up to the hook's tip (1), then back up to the top (2).
+// 2 is a backwards J: down the stem, round the bottom to the right and up to the hook's tip (1), then its own curve
+// back up to the top (2).
 // pts: where each beat lands (0–200 box); segs: the path after 1, ending at the top; lab: a label beside instead of below.
 const BEAT_TOP = [100, 22];
 const BEAT_PATTERNS = {
-  2: { pts: [[66, 150], BEAT_TOP], stem: 'L 100 148 C 100 178 72 182 66 150', segs: ['C 72 182 100 178 100 148 L 100 22'], lab: { 0: [-12, 4] } },
+  2: { pts: [[136, 148], BEAT_TOP], stem: 'L 100 140 C 100 178 130 180 136 148', segs: ['C 128 118 106 70 100 22'], lab: { 0: [11, 5] } },
   3: { pts: [[100, 172], [154, 168], BEAT_TOP], segs: ['C 114 150 138 150 154 168', 'C 140 140 106 80 100 22'] },
   4: { pts: [[100, 172], [40, 168], [156, 168], BEAT_TOP], segs: ['C 88 150 56 150 40 168', 'C 62 136 132 140 156 168', 'C 142 140 106 80 100 22'] },
   6: { pts: [[100, 172], [74, 170], [48, 170], [128, 170], [158, 168], BEAT_TOP],
