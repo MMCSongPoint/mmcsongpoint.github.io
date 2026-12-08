@@ -293,6 +293,9 @@
   :root[data-theme="dark"] .vbody { background: #0b0809; }
   @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .vbody { background: #0b0809; } }
   .pages { width: 100%; margin: 0 auto; }
+  /* room under the last page to scroll it clear of the key, solfège and zoom buttons */
+  .pages { padding-bottom: calc(120px + env(safe-area-inset-bottom)); }
+  .viewer.chordmode .pages, .viewer.slidemode .pages { padding-bottom: calc(68px + env(safe-area-inset-bottom)); }
   .pages img { display: block; width: 100%; height: auto; background: #fff; margin: 0 auto 8px; }
   /* wide screens (computers, tablets sideways): each page fits the screen's height; zoom makes it bigger from there */
   .pages.fit { width: max-content !important; min-width: 100%; }
