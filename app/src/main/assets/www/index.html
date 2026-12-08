@@ -783,7 +783,7 @@
   .ssres { border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; margin: 8px 0; background: var(--panel); font-size: 14px; } .ssres b { font-size: 15px; } .ssres .warn { color: #c0392b; } .ssres small { color: var(--muted); }
   .sshead { margin: 22px 0 4px; font-size: 16px; }
   .lockver { margin-top: 14px; font-size: 12px; color: var(--muted); text-align: center; opacity: .8; }
-  #menuBtn.sqdot { position: relative; } #menuBtn.sqdot::after { content: ''; position: absolute; top: 6px; right: 6px; width: 9px; height: 9px; border-radius: 50%; background: #e5484d; }
+  #menuBtn.sqdot, #whoAv.sqdot { position: relative; } #menuBtn.sqdot::after, #whoAv.sqdot::after { content: ''; position: absolute; top: 6px; right: 6px; width: 9px; height: 9px; border-radius: 50%; background: #e5484d; }
   .shslist label { display: flex; gap: 10px; align-items: center; padding: 9px 4px; border-bottom: 1px solid var(--line); font-size: 15px; cursor: pointer; } .shslist input { width: 18px; height: 18px; accent-color: var(--accent); }
   .ulistl { display: inline-flex; gap: 6px; align-items: center; margin-left: 6px; }
   .usesum { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 8px; margin-bottom: 12px; }
@@ -952,7 +952,7 @@
     <div class="brand"><i id="brandIcon" role="button" aria-label="SongPoint">♪<b class="updbadge" aria-hidden="true"></b></i><span id="appName">SongPoint</span><svg id="syncIcon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-label="Syncing"><path d="M20 12a8 8 0 1 1-2.34-5.66"/><path d="M20 4v4h-4"/></svg></div>
     <button class="hbtn" id="joinBtn" title="Join a Performance" aria-label="Join a Performance"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="2"/><path d="M8.5 15.5a5 5 0 0 1 0-7M15.5 8.5a5 5 0 0 1 0 7M5.6 18.4a9 9 0 0 1 0-12.8M18.4 5.6a9 9 0 0 1 0 12.8"/></svg></button>
     <button class="hbtn" id="pipeBtn" title="Pitch Pipe" aria-label="Pitch Pipe"><span id="pipeBtnIcon"></span></button>
-    <button class="hbtn avbtn" id="whoAv" style="display:none" title="Switch user or sign out" aria-label="Switch user or sign out"></button>
+    <button class="hbtn avbtn" id="whoAv" style="display:none" title="Menu" aria-label="Menu"></button>
     <button class="hbtn" id="menuBtn" title="Menu" aria-label="Menu"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
   </header>
   <div class="welcome" id="welcome"></div>
@@ -7313,8 +7313,10 @@ function renderWelcome() {
   const n = userName();
   // who's signed in: their first initial, in the header (tap it to switch user or sign out)
   $('#welcome').innerHTML = '';
+  // signed in, their initial is the menu button (Switch User is in the menu)
   $('#whoAv').textContent = n ? (n.trim()[0] || '?').toUpperCase() : ''; $('#whoAv').style.display = n ? '' : 'none';
-  $('#whoAv').title = n ? `${n}: switch user or sign out` : '';
+  $('#menuBtn').style.display = n ? 'none' : ''; $('#dSwitch').hidden = !n;
+  $('#whoAv').title = n ? `Menu (signed in as ${n})` : '';
   $('#acctLine').textContent = auth.user ? `Signed in as ${auth.user.name} (${auth.user.username})${church && church.name ? ' · ' + church.name : ''}${auth.user.super ? ' · Super Admin' : auth.user.admin ? ' · Admin' : ''}${auth.user.guest ? ' · Guest' : ''}` : '';
   document.body.classList.toggle('guest', isGuest());
   document.body.classList.toggle('visitor', isVisitor() || visitorEnded);
@@ -7346,7 +7348,7 @@ function signOut(expired = false) {
 }
 $('#signOutBtn').onclick = async () => { const c = await choose(`Sign Out ${auth.user ? auth.user.name : ''}?`, 'Your song lists stay saved on the server.', [{ label: 'Sign Out', value: 'go', primary: true }, { label: 'Cancel', value: 'cancel' }]); if (c === 'go') signOut(); };
 $('#switchUserBtn').onclick = () => { closeSheet(); accountMenu(); };
-$('#whoAv').onclick = () => accountMenu();
+$('#whoAv').onclick = () => openDrawer();
 $('#changePwBtn').onclick = () => { closeSheet(); showLock('change'); };
 
 // Users (admins only)
@@ -9751,7 +9753,7 @@ const sqWaiting = () => slideQueue.filter(x => x.status === 'waiting');
 function renderSqBtn() {
   const n = isSuper() ? sqWaiting().length + midiPending.length : 0, b = $('#sqBtn');
   if (b) { b.style.display = isSuper() ? '' : 'none'; b.textContent = n ? `Waiting for Claude (${n})` : 'Waiting for Claude'; }
-  $('#menuBtn').classList.toggle('sqdot', n > 0);
+  $('#menuBtn').classList.toggle('sqdot', n > 0); $('#whoAv').classList.toggle('sqdot', n > 0);
 }
 function applySlideQueue(list, midi) {
   const seen = new Set(store.get('sqSeen', [])), fresh = list.filter(x => x.status === 'waiting' && !seen.has(x.id)), freshM = (midi || []).filter(x => !seen.has('m' + x.id));
@@ -10081,7 +10083,7 @@ const TUTOR = [
     { el: () => tFirst('.song [data-act=sheet]'), t: 'Sheet Music', x: 'Opens the song: sheet music, chords and slides.' },
     { el: () => tFirst('.song [data-act=more]'), t: 'More', x: 'Favorites, save for offline, and chord sheet options.' },
     { el: '#pipeBtn', t: 'Pitch Pipe', x: 'Play any starting note.' },
-    { el: '#menuBtn', t: 'Menu', x: 'Song lists, performing together, settings, and this tutorial.' } ] },
+    { el: () => $('#menuBtn').style.display === 'none' ? $('#whoAv') : $('#menuBtn'), t: 'Menu', x: 'Your initial opens the menu: song lists, performing together, settings, switching user, and this tutorial.' } ] },
   { id: 'viewer', icon: '♫', t: 'Sheet Music and Chords', d: 'Changing key, lyrics, section order, moving through a song', steps: [
     { go: () => tSong('chords'), wait: 700, el: '#vTabs', t: 'Views', x: 'Switch between sheet music, chords and slides.' },
     { el: () => tFirst('#vPages .cbar .cgrp'), t: 'Change Key', x: 'Move the song up or down. The chords and starting note change to match.' },
