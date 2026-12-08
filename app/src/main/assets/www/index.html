@@ -160,7 +160,7 @@
   select { background: var(--row); color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 5px 8px; font: inherit; font-size: 13.5px; }
 
   .list { border: 1px solid var(--line); border-radius: 14px; overflow: hidden; background: var(--panel); }
-  .song { display: grid; grid-template-columns: 42px 1fr auto; align-items: center; gap: 4px 10px; padding: 10px 8px 10px 10px; border-top: 1px solid var(--line); }
+  .song { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 4px 10px; padding: 10px 8px 10px 10px; border-top: 1px solid var(--line); }
   .song:first-child { border-top: none; }
   .song.sel { background: var(--row); }
   .play { width: 40px; height: 40px; border-radius: 50%; border: none; background: var(--row); display: grid; place-items: center; }
@@ -171,8 +171,8 @@
   .num { color: var(--muted); font-variant-numeric: tabular-nums; font-weight: 500; margin-right: 6px; }
   .sub { color: var(--muted); font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .song.open .title, .song.open .sub { white-space: normal; overflow: visible; }
-  .song.open .info { grid-column: 2 / 4; }
-  .song.open .acts { grid-column: 2 / 4; justify-self: end; }
+  .song.open .info { grid-column: 1 / 3; }
+  .song.open .acts { grid-column: 1 / 3; justify-self: end; }
   .song.open .sub .slidechip { margin-top: 2px; }
   /* the line under a song's title: book and number, the key (tap: its note; hold: change key), the soprano's starting
      note in solfège (tap: hear it), then the rest (file chips, last used, length; on a phone only when the row is open) */
@@ -182,14 +182,24 @@
   .song.open .sub2 { flex-wrap: wrap; }
   .sub2 .keyb, .sub2 .startn { flex: none; height: 24px; min-width: 0; padding: 0 8px; border-radius: 12px; font-size: 13px; line-height: 22px; margin: 0; display: inline-flex; align-items: center; gap: 3px; flex-direction: row; }
   .sub2 .keyb .kspk { display: none; }
+  /* ▶ on the right, beside the sheet music icon (a gap keeps the icons lined up on songs with no recording) */
+  .acts { display: flex; align-items: center; gap: 2px; }
+  .acts .play { width: 36px; height: 36px; margin-right: 4px; flex: none; } .acts .play svg { width: 15px; height: 15px; }
+  .acts .playgap { width: 40px; flex: none; }
+  html.listen .song .acts > :not(.play) { display: none; } html.listen .song .acts .playgap { display: none; }
+  html.listen .sub2 .keyb, html.listen .sub2 .stwait, html.listen .sub2 .startn { display: none; }
+  /* swipe a song to the right to play it */
+  .list { position: relative; }
+  .song.swiping { position: relative; z-index: 1; background: var(--panel); }
+  .swipebg { position: absolute; left: 0; right: 0; z-index: 0; background: var(--accent); color: var(--accent-ink); display: flex; align-items: center; gap: 8px; padding-left: 18px; font-weight: 600; pointer-events: none; }
+  html:not(.listen) #list .song { touch-action: pan-y; }
   /* songs with sheet music have no ⋮: hold the sheet music icon (or the song's name) for the song's menu */
   .song:has(.acts [data-act=sheet]) .dl.more { display: none; }
   .song [data-act=sheet], .song .info { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
   .sub2 .keyb .pipe { width: 15px; height: 15px; }
   .sub2 .startn b { font-size: 13px; } .sub2 .startn b i { margin: 0 0 0 2px; }
   @media (max-width: 640px) {
-    .song { grid-template-columns: 34px 1fr auto; gap: 4px 8px; }
-    .song .play { width: 34px; height: 34px; } .song .play svg { width: 15px; height: 15px; }
+    .song { gap: 4px 6px; padding-left: 14px; }
     .song:not(.open) .sub2 .xtra { display: none; }
     .tab small { display: none; }
   }
@@ -218,7 +228,7 @@
   .sm { color: var(--text); }
   :root[data-theme="dark"] .welcome b { color: var(--text); }
   @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .welcome b { color: var(--text); } }
-  .parts { grid-column: 2 / 4; display: flex; gap: 6px; flex-wrap: wrap; }
+  .parts { grid-column: 1 / 3; display: flex; gap: 6px; flex-wrap: wrap; }
   .pp { background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 4px 10px; font-size: 13px; color: var(--muted); white-space: nowrap; }
   .pp.mine { color: var(--text); border-color: var(--accent-text); }
   .pp.now { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); font-weight: 600; }
@@ -976,7 +986,7 @@
   .sheet h3 { margin: 0 0 4px; font-size: 18px; }
   .sheet p { color: var(--muted); font-size: 14px; margin: 4px 0 14px; }
   html.listen #joinBtn, html.listen #pipeBtn, html.listen #menuBtn, html.listen #welcome, html.listen #updCard, html.listen #installTip,
-  html.listen #filt, html.listen #sfBtn, html.listen #dlTabBtn, html.listen .song .acts, html.listen #listenBtn, html.listen #musicBtn, html.listen #moreBtn,
+  html.listen #filt, html.listen #sfBtn, html.listen #dlTabBtn, html.listen #listenBtn, html.listen #musicBtn, html.listen #moreBtn,
   html.listen #lock, html.listen .tutor { display: none !important; }
   html.listen #brandIcon { pointer-events: none; }
   html.listen .song .slidechip { display: none; }
@@ -3015,14 +3025,12 @@ function songRow(s, i, words = [], fuzzy = false, inPanel = false, tuneOf = null
   // the part buttons (Soprano, Alto…) only show on the song that's playing
   const showParts = s.parts.length > 1 && playing;
   return `<div class="song${openRows.has(s.key) ? ' open' : ''}${i === sel && !inPanel ? ' sel' : ''}${playing ? ' playing' : ''}${isKnown(s) ? ' known' : ''}" data-i="${i}">
-    ${audioLess ? '<span></span>'
-      : `<button class="play" data-act="play" aria-label="Play">${playing && !audio.paused ? ICON_PAUSE : ICON_PLAY}</button>`}
     <div class="info"${audioLess && hasMusic(s) ? ' data-act="sheet"' : ''}>
       <div class="title">${highlight(s.title, words)}${fuzzy ? '<span class="badge">close match</span>' : ''}${tuneOf ? `<span class="badge" title="Same melody as ${esc(tuneOf.title)}">same tune</span>` : ''}</div>
       ${lyric && s.firstLine ? `<div class="sub fline">“${highlight(s.firstLine, words)}…”</div>` : ''}
       <div class="sub sub2"><span class="bk">${highlight(bookShort(s.collection), words)}${s.number ? ' ' + highlight(s.number, words) : ''}</span>${keyButton(s)}${solButton(s)}<span class="xtra">${picking ? fileChips(s) + tuneLine(s) : `${s.subfolder ? esc(s.subfolder) : ''}${fileChips(s)}${tuneLine(s)}${usageMap[s.key] ? ` · <span class="used">used ${shortDate(usageMap[s.key].last)}</span>` : ''}${mine.duration ? ' · ' + fmt(mine.duration) : ''}`}</span></div>
     </div>
-    <div class="acts">${picking ? `<button class="dl pick${picking.songs.some(x => x.key === s.key) ? ' on' : ''}" data-act="pick" aria-label="Add to song list">${picking.songs.some(x => x.key === s.key) ? '✓' : '+'}</button>` : ''}${hasMusic(s) ? `<button class="dl sm" data-act="sheet" aria-label="Sheet Music">${ICON_MUSIC}</button>` : ''}<button class="dl more${isFav(s) ? ' fav' : ''}${busy ? ' busy' : ''}" data-act="more" aria-label="More options"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="19" r="2"/></svg></button></div>
+    <div class="acts">${audioLess ? '<span class="playgap"></span>' : `<button class="play" data-act="play" aria-label="Play">${playing && !audio.paused ? ICON_PAUSE : ICON_PLAY}</button>`}${picking ? `<button class="dl pick${picking.songs.some(x => x.key === s.key) ? ' on' : ''}" data-act="pick" aria-label="Add to song list">${picking.songs.some(x => x.key === s.key) ? '✓' : '+'}</button>` : ''}${hasMusic(s) ? `<button class="dl sm" data-act="sheet" aria-label="Sheet Music">${ICON_MUSIC}</button>` : ''}<button class="dl more${isFav(s) ? ' fav' : ''}${busy ? ' busy' : ''}" data-act="more" aria-label="More options"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="19" r="2"/></svg></button></div>
     ${showParts ? `<div class="parts">${s.parts.map(p =>
       `<button class="pp${(playing ? now.part === p : chosenPart.get(s.key) === p.id) ? ' now' : ''}${isMine && p === mine ? ' mine' : ''}" data-act="part" data-id="${esc(p.id)}">${highlight(p.part, words)}</button>`).join('')}</div>` : ''}
   </div>`;
@@ -9125,6 +9133,42 @@ function placeRowMenu(btn) {
     m.style.overflowY = 'auto';
   }
 }
+// swipe a song to the right to play it (the main list; not on the listening page)
+(() => {
+  const list = $('#list'); let sw = null;
+  list.addEventListener('pointerdown', e => {
+    if (LISTEN || (e.button && e.button !== 0) || e.target.closest('button')) return;
+    const row = e.target.closest('.song'); if (!row) return;
+    sw = { row, x0: e.clientX, y0: e.clientY, dx: 0, on: false, id: e.pointerId };
+  });
+  list.addEventListener('pointermove', e => {
+    if (!sw || e.pointerId !== sw.id) return;
+    const dx = e.clientX - sw.x0, dy = e.clientY - sw.y0;
+    if (!sw.on) {
+      if (Math.abs(dy) > 12) { sw = null; return; }
+      if (dx < 14 || dx < Math.abs(dy) * 1.5) return;
+      const s = results[+sw.row.dataset.i] && results[+sw.row.dataset.i].s; if (!s || !s.parts.length) { sw = null; return; }
+      sw.on = true; sw.row.classList.add('swiping');
+      const playing = now && s.parts.includes(now.part) && !audio.paused;
+      sw.bg = Object.assign(document.createElement('div'), { className: 'swipebg', innerHTML: (playing ? ICON_PAUSE : ICON_PLAY) + (playing ? 'Pause' : 'Play') });
+      sw.bg.style.top = sw.row.offsetTop + 'px'; sw.bg.style.height = sw.row.offsetHeight + 'px'; list.appendChild(sw.bg);
+      try { sw.row.setPointerCapture(e.pointerId); } catch {}
+    }
+    sw.dx = Math.max(0, Math.min(140, dx)); sw.row.style.transform = `translateX(${sw.dx}px)`;
+    sw.bg.style.opacity = Math.min(1, sw.dx / 80);
+  });
+  const end = e => {
+    if (!sw || (e && e.pointerId !== sw.id)) return;
+    const { row, bg, dx, on } = sw; sw = null; if (!on) return;
+    row.style.transition = 'transform .18s'; row.style.transform = '';
+    setTimeout(() => { row.style.transition = ''; row.classList.remove('swiping'); bg && bg.remove(); }, 200);
+    swipedAt = Date.now();
+    if (dx >= 80) { const s = results[+row.dataset.i].s; if (navigator.vibrate) navigator.vibrate(15); playSong(s); }
+  };
+  list.addEventListener('pointerup', end); list.addEventListener('pointercancel', end);
+  let swipedAt = 0;   // the tap that ends a swipe doesn't also open the row
+  list.addEventListener('click', e => { if (Date.now() - swipedAt < 400) { e.stopPropagation(); e.preventDefault(); } }, true);
+})();
 // press and hold a song's sheet music icon, or its name, for the song's menu (what ⋮ used to open)
 (() => {
   let t = 0, x0 = 0, y0 = 0, held = 0;
