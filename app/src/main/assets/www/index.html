@@ -8372,11 +8372,19 @@ function renderTopics() {
     const [score, via] = q ? match(t, q) : [1, ''];
     return { name: t[0], n: tpSongs(t[1]).length, score, via };
   }).filter(t => t.n && t.score);
+  // a phrase that found nothing: each word on its own, whole words only (losing isn't Closing)
   const qw = q.split(' ').filter(w => w.length > 2 && !TP_STOP.has(w));
+  let loose = false;
   if (q && !scored.length && qw.length && qw.join(' ') !== q) {
+    loose = true;
+    const whole = (text, w) => words(text).includes(w);
     scored = window.TOPICS.map(t => {
       let score = 0, via = '';
-      for (const w of qw) { const [s1, v] = match(t, w); if (s1) { score += s1; via = via || v || ''; } }
+      for (const w of qw) {
+        if (whole(t[0], w)) { score += 2; continue; }
+        const hit = (TOPIC_WORDS[t[0]] || '').split(',').map(x => x.trim()).find(x => x && whole(x, w));
+        if (hit) { score += 1; via = via || hit; }
+      }
       return { name: t[0], n: tpSongs(t[1]).length, score, via };
     }).filter(t => t.n && t.score);
   }
@@ -8388,15 +8396,17 @@ function renderTopics() {
     for (const [name, , z] of mean) {
       if (z < TP_Z_MIN || z < top - TP_Z_GAP) break;
       const t = window.TOPICS.find(x => x[0] === name), n = t ? tpSongs(t[1]).length : 0;
-      if (n && !have.has(name)) scored.push({ name, n, score: 0, via: '', mean: true });
+      if (n && !have.has(name)) scored.push({ name, n, score: loose ? 9 : 0, via: '', mean: true });
       if (scored.filter(x => x.mean).length >= 4) break;
     }
+    // after a loose word-by-word try, meaning matches lead (they read the whole phrase)
+    if (loose) scored.sort((a, b) => b.score - a.score || a.name.localeCompare(b.name));
   }
   const html = scored.map(t => `<button class="tprow" data-tp="${esc(t.name)}"><b>${esc(t.name)}${t.via ? `<span class="tgalso">${esc(t.via.replace(/(^|\s)\S/g, c => c.toUpperCase()))}</span>` : t.mean ? '<span class="tgalso">Similar meaning</span>' : ''}</b><small>${t.n}</small></button>`).join('');
   box.innerHTML = html || (q.length >= 3 && tpMeanBusy.has(q) ? '<div class="vmsg">Searching by meaning…</div>' : '<div class="vmsg">Nothing found.</div>');
 }
 // words left out when a phrase is tried a word at a time
-const TP_STOP = new Set('the and for with about our you your his her they them their this that from into when what who how are was were has have had not but all can will just more most very much better good best some any its it\'s songs song hymn hymns'.split(' '));
+const TP_STOP = new Set('god lord jesus christ one far feel feeling like need want get make way day time thing things really always never ever still the and for with about our you your his her they them their this that from into when what who how are was were has have had not but all can will just more most very much better good best some any its it\'s songs song hymn hymns'.split(' '));
 // how far a topic must stand above the average topic (z, from the server) to be shown. Calibrated on real searches: the
 // right topic stood 2.4 to 4.6 above (when im scared: Guidance and Protection 3.5, Refuge and Strength 3.0; losing a loved
 // one: Funeral 4.2, Brevity of Life 3.2, Comfort 3.1); nonsense peaked at 2.25 to 2.7 (computer software, asdfgh)
