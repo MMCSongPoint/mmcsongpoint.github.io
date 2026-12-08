@@ -8356,23 +8356,76 @@ function renderTopics() {
     return;
   }
   // the topic's name first (whole name, then a word starting with it, then anywhere in it), then a related word (Christmas:
-  // Birth of Christ), shown beside it
-  const words = n => normalize(n).split(/\s+/), scored = window.TOPICS.map(t => {
-    const name = normalize(t[0]); let score = 0, via = '';
-    if (!q) score = 1;
-    else if (name === q) score = 5;
-    else if (name.startsWith(q) || words(t[0]).some(w => w.startsWith(q))) score = 4;
-    else if (name.includes(q)) score = 3;
-    else {
-      const syn = (TOPIC_WORDS[t[0]] || '').split(',').map(w => w.trim()).filter(Boolean);
-      const hit = syn.find(w => normalize(w) === q) || syn.find(w => normalize(w).startsWith(q) || words(w).some(x => x.startsWith(q))) || (q.length > 3 && syn.find(w => normalize(w).includes(q)));
-      if (hit) { score = normalize(hit) === q ? 2 : 1; via = hit; }
-    }
+  // Birth of Christ), shown beside it. A phrase that finds nothing is tried a word at a time (better together: Together).
+  // Then topics close in meaning (the server asks an AI model; see tpMeaning), after the word matches.
+  const words = n => normalize(n).split(/\s+/);
+  const match = (t, q) => {
+    const name = normalize(t[0]);
+    if (name === q) return [5, ''];
+    if (name.startsWith(q) || words(t[0]).some(w => w.startsWith(q))) return [4, ''];
+    if (name.includes(q)) return [3, ''];
+    const syn = (TOPIC_WORDS[t[0]] || '').split(',').map(w => w.trim()).filter(Boolean);
+    const hit = syn.find(w => normalize(w) === q) || syn.find(w => normalize(w).startsWith(q) || words(w).some(x => x.startsWith(q))) || (q.length > 3 && syn.find(w => normalize(w).includes(q)));
+    return hit ? [normalize(hit) === q ? 2 : 1, hit] : [0, ''];
+  };
+  let scored = window.TOPICS.map(t => {
+    const [score, via] = q ? match(t, q) : [1, ''];
     return { name: t[0], n: tpSongs(t[1]).length, score, via };
   }).filter(t => t.n && t.score);
+  const qw = q.split(' ').filter(w => w.length > 2 && !TP_STOP.has(w));
+  if (q && !scored.length && qw.length && qw.join(' ') !== q) {
+    scored = window.TOPICS.map(t => {
+      let score = 0, via = '';
+      for (const w of qw) { const [s1, v] = match(t, w); if (s1) { score += s1; via = via || v || ''; } }
+      return { name: t[0], n: tpSongs(t[1]).length, score, via };
+    }).filter(t => t.n && t.score);
+  }
   if (q) scored.sort((a, b) => b.score - a.score || a.name.localeCompare(b.name));
-  const html = scored.map(t => `<button class="tprow" data-tp="${esc(t.name)}"><b>${esc(t.name)}${t.via ? `<span class="tgalso">${esc(t.via.replace(/(^|\s)\S/g, c => c.toUpperCase()))}</span>` : ''}</b><small>${t.n}</small></button>`).join('');
-  box.innerHTML = html || '<div class="vmsg">Nothing found.</div>';
+  const mean = q.length >= 3 ? tpMeaning(q) : null;   // [[topic, closeness]] (null while asking)
+  if (mean && mean.length && mean[0][1] >= TP_MEAN_MIN) {
+    const have = new Set(scored.map(t => t.name)), top = mean[0][1];
+    for (const [name, s] of mean) {
+      if (s < TP_MEAN_MIN || s < top - TP_MEAN_GAP || have.has(name)) continue;
+      const t = window.TOPICS.find(x => x[0] === name), n = t ? tpSongs(t[1]).length : 0;
+      if (n) scored.push({ name, n, score: 0, via: '', mean: true });
+      if (scored.filter(x => x.mean).length >= 5) break;
+    }
+  }
+  const html = scored.map(t => `<button class="tprow" data-tp="${esc(t.name)}"><b>${esc(t.name)}${t.via ? `<span class="tgalso">${esc(t.via.replace(/(^|\s)\S/g, c => c.toUpperCase()))}</span>` : t.mean ? '<span class="tgalso">Similar meaning</span>' : ''}</b><small>${t.n}</small></button>`).join('');
+  box.innerHTML = html || (q.length >= 3 && tpMeanBusy.has(q) ? '<div class="vmsg">Searching by meaning…</div>' : '<div class="vmsg">Nothing found.</div>');
+}
+// words left out when a phrase is tried a word at a time
+const TP_STOP = new Set('the and for with about our you your his her they them their this that from into when what who how are was were has have had not but all can will just more most very much better good best some any its it\'s songs song hymn hymns'.split(' '));
+const TP_MEAN_MIN = 0.5, TP_MEAN_GAP = 0.06;   // how close in meaning a topic must be (calibrated on real searches)
+// search by meaning: the server's answer for each search, kept on this device; asked once the typing stops
+const tpMeanSeen = new Map(Object.entries(store.get('tpMeaning', {}))), tpMeanBusy = new Set();
+let tpMeanTimer = 0, tpMeanOff = false;
+const tpTopicSet = () => {   // the topics as sent to the server, and a short name for that set (changes when they do)
+  const list = window.TOPICS.map(t => [t[0], t[0] + '. ' + (TOPIC_WORDS[t[0]] || '')]);
+  let h = 0; for (const c of JSON.stringify(list)) h = (h * 31 + c.charCodeAt(0)) | 0;
+  return { list, set: (h >>> 0).toString(36) };
+};
+function tpMeaning(q) {
+  const { set } = tpTopicSet(), k = set + '|' + q;
+  if (tpMeanSeen.has(k)) return tpMeanSeen.get(k);
+  if (tpMeanOff || !auth.token || isVisitor() || !navigator.onLine || LISTEN) return null;
+  tpMeanBusy.add(q); clearTimeout(tpMeanTimer);
+  tpMeanTimer = setTimeout(async () => {
+    const still = () => normalize($('#topicsQ').value || '') === q && !tpTopic;
+    if (!still()) { tpMeanBusy.delete(q); return; }
+    try {
+      let r = await api('topicMeaning', { q, set });
+      if (r.needTopics) r = await api('topicMeaning', { q, set, topics: tpTopicSet().list });
+      if (r.nokey) tpMeanOff = true;
+      if (r.ok) {
+        tpMeanSeen.set(k, r.topics);
+        const keep = [...tpMeanSeen].slice(-300); store.set('tpMeaning', Object.fromEntries(keep));
+      }
+    } catch {}
+    tpMeanBusy.delete(q);
+    if (still()) renderTopics();
+  }, 500);
+  return null;
 }
 $('#dTopics').onclick = async () => {
   closeDrawer(); tpTopic = null; $('#topicsQ').value = ''; $('#topicsKnown').checked = tpKnown; openPanel('topicsPanel'); renderTopics();

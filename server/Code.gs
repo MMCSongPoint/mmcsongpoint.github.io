@@ -282,6 +282,63 @@ function aiChords_() {
   c.put('aiChords', JSON.stringify(ids), 600);
   return { ok: true, ids: ids };
 }
+// ------------------------------------------------------------------ Topical Index: search by meaning
+// Google's Gemini embedding model turns text into numbers that capture what it means. Each topic (its name and related
+// words, sent by the app) is turned into numbers once and kept in the TopicVectors tab; a search is turned into numbers
+// the same way, and the topics closest in meaning come back. Needs the script property GEMINI_KEY (a Gemini API key from
+// aistudio.google.com). Answers are kept 6 hours, and at most 800 new searches a day are sent (the free allowance).
+var TVHEAD = ['Set', 'Topic', 'Vector'], GEMINI_EMBED = 'https://generativelanguage.googleapis.com/v1beta/models/gemini-embedding-001';
+function gemEmbed_(key, texts, task, titles) {
+  var r = UrlFetchApp.fetch(GEMINI_EMBED + ':batchEmbedContents', { method: 'post', contentType: 'application/json', muteHttpExceptions: true,
+    headers: { 'x-goog-api-key': key },
+    payload: JSON.stringify({ requests: texts.map(function (t, i) {
+      var q = { model: 'models/gemini-embedding-001', content: { parts: [{ text: t }] }, taskType: task, outputDimensionality: 768 };
+      if (titles) q.title = titles[i];
+      return q;
+    }) }) });
+  if (r.getResponseCode() !== 200) throw new Error('Gemini ' + r.getResponseCode() + ': ' + r.getContentText().slice(0, 200));
+  return JSON.parse(r.getContentText()).embeddings.map(function (e) {   // made length 1, then kept as one byte a number
+    var v = e.values, n = Math.sqrt(v.reduce(function (a, x) { return a + x * x; }, 0)) || 1;
+    return v.map(function (x) { return x / n; });
+  });
+}
+function vecPack_(v) { return Utilities.base64Encode(v.map(function (x) { var b = Math.max(-127, Math.min(127, Math.round(x * 400))); return b; })); }
+function vecUnpack_(s) { return Utilities.base64Decode(s).map(function (b) { return b / 400; }); }
+function topicVectors_(key, set, topics) {
+  var c = CacheService.getScriptCache(), hit = c.get('tv:' + set); if (hit) return JSON.parse(hit);
+  var sh = tab_('TopicVectors', TVHEAD), n = sh.getLastRow() - 1, rows = n > 0 ? sh.getRange(2, 1, n, 3).getValues() : [];
+  var have = rows.filter(function (r) { return r[0] === set; }).map(function (r) { return [r[1], r[2]]; });
+  if (!have.length) {
+    if (!topics) return null;   // the app sends its topics when asked
+    var lock = LockService.getScriptLock(); lock.waitLock(30000);
+    try {
+      var vs = [];
+      for (var i = 0; i < topics.length; i += 50) vs = vs.concat(gemEmbed_(key, topics.slice(i, i + 50).map(function (t) { return t[1]; }), 'RETRIEVAL_DOCUMENT', topics.slice(i, i + 50).map(function (t) { return t[0]; })));
+      have = topics.map(function (t, i) { return [t[0], vecPack_(vs[i])]; });
+      if (n > 0) sh.getRange(2, 1, n, 3).clearContent();
+      sh.getRange(2, 1, have.length, 3).setValues(have.map(function (h) { return [set, h[0], h[1]]; }));
+    } finally { lock.releaseLock(); }
+  }
+  try { c.put('tv:' + set, JSON.stringify(have), 21600); } catch (e) {}
+  return have;
+}
+function topicMeaning_(d) {
+  var key = PropertiesService.getScriptProperties().getProperty('GEMINI_KEY'); if (!key) return { ok: false, nokey: true };
+  var q = String(d.q || '').toLowerCase().replace(/\s+/g, ' ').trim().slice(0, 120), set = String(d.set || '').slice(0, 40);
+  if (q.length < 3 || !set) return { ok: true, topics: [] };
+  var c = CacheService.getScriptCache(), ck = 'tq:' + set + ':' + Utilities.base64EncodeWebSafe(Utilities.computeDigest(Utilities.DigestAlgorithm.MD5, q));
+  var hit = c.get(ck); if (hit) return { ok: true, topics: JSON.parse(hit) };
+  var tv = topicVectors_(key, set, Array.isArray(d.topics) ? d.topics.slice(0, 300).map(function (t) { return [String(t[0]).slice(0, 100), String(t[1]).slice(0, 1000)]; }) : null);
+  if (!tv) return { ok: false, needTopics: true };
+  var day = 'tqn:' + Utilities.formatDate(new Date(), 'America/Los_Angeles', 'yyyyMMdd'), used = +(c.get(day) || 0);
+  if (used >= 800) return { ok: false, limit: true };
+  c.put(day, String(used + 1), 90000);
+  var qv = gemEmbed_(key, [q], 'RETRIEVAL_QUERY')[0];
+  var out = tv.map(function (t) { var v = vecUnpack_(t[1]), s = 0; for (var i = 0; i < v.length; i++) s += v[i] * qv[i]; return [t[0], Math.round(s * 1000) / 1000]; })
+    .sort(function (a, b) { return b[1] - a[1]; }).slice(0, 12);
+  c.put(ck, JSON.stringify(out), 21600);
+  return { ok: true, topics: out };
+}
 function activityStats_() {
   var tz = Session.getScriptTimeZone(), dayOf = function (ms) { return Utilities.formatDate(new Date(ms), tz, 'yyyy-MM-dd'); };
   var nowMs = Date.now(), d7 = dayOf(nowMs - 6 * 864e5), d30 = dayOf(nowMs - 29 * 864e5);
@@ -313,7 +370,7 @@ function activityStats_() {
 }
 
 // ------------------------------------------------------------------ request handling
-function doGet() { return json_({ ok: true, app: 'MMC SongPoint server', version: 95 }); }
+function doGet() { return json_({ ok: true, app: 'MMC SongPoint server', version: 96 }); }
 
 function doPost(e) {
   var d;
@@ -343,6 +400,7 @@ function handle_(d) {
   touch_(me, d);   // when each person last used the app (Activity tab)
   if (a === 'useTime') return useTime_(me, d);
   if (a === 'aiChords') return aiChords_();
+  if (a === 'topicMeaning') return topicMeaning_(d);
   if (a === 'me') return { ok: true, user: publicUser_(me), church: churchPublic_(church_(me.church)) };
   if (me.visitor && VISITOR_OK.indexOf(a) < 0) return { ok: false, error: 'Visitors can only follow the performance.' };
   if (me.visitor && a === 'perfJoin' && String(d.code || '').replace(/\D/g, '') !== me.username.slice(8)) return { ok: false, error: 'Visitors can only follow the performance they joined.' };
