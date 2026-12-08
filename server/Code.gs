@@ -236,12 +236,13 @@ function activityStats_() {
   var tz = Session.getScriptTimeZone(), dayOf = function (ms) { return Utilities.formatDate(new Date(ms), tz, 'yyyy-MM-dd'); };
   var nowMs = Date.now(), d7 = dayOf(nowMs - 6 * 864e5), d30 = dayOf(nowMs - 29 * 864e5);
   var sh = tab_(ACT, AHEAD), n = sh.getLastRow() - 1, rows = n > 0 ? sh.getRange(2, 1, n, AHEAD.length).getValues() : [];
-  var by = {}, daily = {};
+  var by = {}, daily = {}, dayMin = {};   // dayMin: day -> username -> minutes
   rows.forEach(function (r) {
     var day = day_(r[0]).replace(/^'/, ''), u = String(r[1]); if (!u || !day) return;
     var x = by[u] = by[u] || { days: 0, days7: 0, days30: 0, spans30: 0, first: '', last: '', apps: {} };
     x.days++; if (day >= d7) x.days7++;
-    if (day >= d30) { x.days30++; x.spans30 += Number(r[6]) || 0; (daily[day] = daily[day] || {})[u] = 1; }
+    if (day >= d30) { x.days30++; x.spans30 += Number(r[6]) || 0; (daily[day] = daily[day] || {})[u] = 1;
+      var dm = dayMin[day] = dayMin[day] || {}; dm[u] = (dm[u] || 0) + (Number(r[6]) || 0) * 10; }
     var f = r[4] instanceof Date ? r[4].toISOString() : '', l = r[5] instanceof Date ? r[5].toISOString() : '';
     if (f && (!x.first || f < x.first)) x.first = f;
     if (l && (!x.last || l > x.last)) { x.last = l; }
@@ -255,12 +256,12 @@ function activityStats_() {
       lastSeen: x.last, firstSeen: x.first, lastLogin: u.lastLogin ? new Date(u.lastLogin).toISOString() : '',
       days: x.days, days7: x.days7, days30: x.days30, minutes30: x.spans30 * 10, apps: apps };
   });
-  var out = []; for (var i = 29; i >= 0; i--) { var dd = dayOf(nowMs - i * 864e5); out.push({ day: dd, n: Object.keys(daily[dd] || {}).length }); }
+  var out = []; for (var i = 29; i >= 0; i--) { var dd = dayOf(nowMs - i * 864e5); out.push({ day: dd, n: Object.keys(daily[dd] || {}).length, m: dayMin[dd] || {} }); }
   return { ok: true, users: users, daily: out, since: rows.length ? day_(rows[0][0]).replace(/^'/, '') : '' };
 }
 
 // ------------------------------------------------------------------ request handling
-function doGet() { return json_({ ok: true, app: 'MMC SongPoint server', version: 91 }); }
+function doGet() { return json_({ ok: true, app: 'MMC SongPoint server', version: 92 }); }
 
 function doPost(e) {
   var d;

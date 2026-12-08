@@ -758,6 +758,14 @@
   .usesum div { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 8px 12px; } .usesum b { display: block; font-size: 22px; } .usesum small { color: var(--muted); font-size: 12.5px; }
   .usechart { display: flex; align-items: flex-end; gap: 3px; height: 90px; padding: 6px 8px 0; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; }
   .usechart i { flex: 1; background: var(--accent); border-radius: 3px 3px 0 0; min-height: 2px; opacity: .85; } .usechart i.z { opacity: .2; }
+  .usehd { font-size: 14px; margin: 16px 0 6px; }
+  .usetime { display: flex; align-items: flex-end; gap: 3px; height: 150px; padding: 6px; border: 1px solid var(--line); border-radius: 12px; }
+  .usetime .col { flex: 1; height: 100%; display: flex; flex-direction: column-reverse; min-width: 0; }
+  .usetime .col i { display: block; width: 100%; min-height: 1px; } .usetime .col i:last-child { border-radius: 3px 3px 0 0; }
+  .uselegend { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0 4px; }
+  .uselegend button { display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border-radius: 999px; border: 1px solid var(--line); background: none; color: var(--text); font: inherit; font-size: 13px; cursor: pointer; }
+  .uselegend button i { width: 10px; height: 10px; border-radius: 3px; } .uselegend button small { color: var(--muted); }
+  .uselegend button.off { opacity: .45; text-decoration: line-through; } .uselegend .linkbtn { border: 0; color: var(--accent-text); font-weight: 600; }
   .usecap { display: flex; justify-content: space-between; color: var(--muted); font-size: 11.5px; margin: 3px 2px 0; }
   .useu { display: grid; grid-template-columns: 1fr auto; gap: 2px 12px; padding: 9px 4px; border-bottom: 1px solid var(--line); font-size: 14px; }
   .useu small { color: var(--muted); font-size: 12.5px; } .useu .r { text-align: right; } .useu.off { opacity: .55; }
@@ -1165,6 +1173,9 @@
   <div class="pbody">
     <div id="useSum" class="usesum"></div>
     <div id="useChart" class="usechart"></div>
+    <h3 class="usehd">Time in the app each day</h3>
+    <div id="useTime" class="usetime"></div><div id="useTimeCap" class="usecap"></div>
+    <div id="useLegend" class="uselegend"></div>
     <div style="display:flex;gap:8px;flex-wrap:wrap;margin:10px 0 8px"><input id="useQ" type="search" placeholder="Filter by name or church" style="flex:1 1 200px;min-width:0;padding:9px 12px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--text);font:inherit">
       <select id="useChurch" style="font:inherit;padding:8px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--text)"><option value="">All churches</option></select></div>
     <div id="useList"><div class="vmsg">Loading…</div></div>
@@ -9241,6 +9252,33 @@ async function loadUsageStats() {
   try { const r = await api('activityStats'); if (!r.ok) throw new Error(r.error); usage30 = r; renderUsageStats(); }
   catch (e) { $('#useList').innerHTML = `<div class="vmsg">Couldn't load it${e && e.message ? ': ' + esc(e.message) : ''}.</div>`; }
 }
+// Time in the app each day: a stacked bar a day, a colour for each person (tap a name below to leave them out;
+// the church filter applies too)
+const USE_COLORS = ['#e0607e', '#4ea8de', '#f2a541', '#5cc28b', '#a57be0', '#e57a44', '#3fbfb5', '#d4c14a', '#8f9bb3', '#c46fb1', '#6f8de0', '#9bc45a'];
+let useHidden = new Set(store.get('useHidden', []));
+function renderUseTime(r) {
+  if (!r.daily[0] || !r.daily[0].m) { $('#useTime').innerHTML = '<div class="vmsg" style="padding:16px">Updating the server…</div>'; return; }
+  const cf = $('#useChurch').value, byU = Object.fromEntries(r.users.map(u => [u.username, u]));
+  const tot = {}; r.daily.forEach(d => Object.entries(d.m).forEach(([u, m]) => { tot[u] = (tot[u] || 0) + m; }));
+  const people = Object.keys(tot).filter(u => byU[u] && (!cf || byU[u].church === cf)).sort((a, b) => tot[b] - tot[a]);
+  const color = u => USE_COLORS[people.indexOf(u) % USE_COLORS.length];
+  const shown = people.filter(u => !useHidden.has(u));
+  const dayTot = d => shown.reduce((t, u) => t + (d.m[u] || 0), 0), max = Math.max(10, ...r.daily.map(dayTot));
+  const hm = m => m < 60 ? `${m} min` : `${Math.floor(m / 60)} h${m % 60 ? ' ' + (m % 60) + ' min' : ''}`;
+  const lbl = d => new Date(d + 'T12:00').toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
+  $('#useTime').innerHTML = r.daily.map(d => {
+    const t = dayTot(d), segs = shown.filter(u => d.m[u]).map(u => `<i style="height:${(d.m[u] / max * 100).toFixed(2)}%;background:${color(u)}" title="${esc((byU[u].name || u) + ': ' + hm(d.m[u]))}"></i>`).join('');
+    return `<div class="col" title="${esc(lbl(d.day) + (t ? ': ' + hm(t) : ': nobody'))}">${segs}</div>`;
+  }).join('');
+  $('#useTimeCap').innerHTML = `<span>${new Date(r.daily[0].day + 'T12:00').toLocaleDateString(undefined, { month: 'short', day: 'numeric' })}</span><span>Busiest day: ${hm(Math.max(0, ...r.daily.map(dayTot)))}</span><span>Today</span>`;
+  $('#useLegend').innerHTML = people.length ? people.map(u => `<button class="${useHidden.has(u) ? 'off' : ''}" data-useu="${esc(u)}" title="${useHidden.has(u) ? 'Show' : 'Leave out'} ${esc(byU[u].name || u)}"><i style="background:${color(u)}"></i>${esc(byU[u].name || u)} <small>${hm(tot[u])}</small></button>`).join('')
+    + (useHidden.size ? '<button class="linkbtn" data-useu="*">Show everyone</button>' : '') : '<small style="color:var(--muted)">No time recorded in the last 30 days.</small>';
+}
+$('#useLegend').addEventListener('click', e => {
+  const b = e.target.closest('[data-useu]'); if (!b) return; const u = b.dataset.useu;
+  if (u === '*') useHidden.clear(); else useHidden.has(u) ? useHidden.delete(u) : useHidden.add(u);
+  store.set('useHidden', [...useHidden]); renderUseTime(usage30);
+});
 function renderUsageStats() {
   const r = usage30; if (!r) return;
   const day = 864e5, seenIn = (u, d) => u.lastSeen && Date.now() - Date.parse(u.lastSeen) < d * day;
@@ -9250,8 +9288,9 @@ function renderUsageStats() {
     [active.filter(u => !u.lastSeen).length, 'not seen yet']].map(([n, t]) => `<div><b>${n}</b><small>${t}</small></div>`).join('');
   const max = Math.max(1, ...r.daily.map(d => d.n)), lbl = d => new Date(d + 'T12:00').toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
   $('#useChart').innerHTML = r.daily.map(d => `<i class="${d.n ? '' : 'z'}" style="height:${Math.round(d.n / max * 100)}%" title="${lbl(d.day)}: ${d.n} ${d.n === 1 ? 'person' : 'people'}"></i>`).join('');
-  const cap = document.querySelector('.usecap') || $('#useChart').insertAdjacentElement('afterend', Object.assign(document.createElement('div'), { className: 'usecap' }));
+  const cap = $('#useDayCap') || $('#useChart').insertAdjacentElement('afterend', Object.assign(document.createElement('div'), { className: 'usecap', id: 'useDayCap' }));
   cap.innerHTML = `<span>${lbl(r.daily[0].day)}</span><span>People using the app each day (most: ${max})</span><span>Today</span>`;
+  renderUseTime(r);
   const ch = $('#useChurch'), churches = [...new Set(r.users.map(u => u.church))].sort();
   if (ch.options.length !== churches.length + 1) { const v = ch.value; ch.innerHTML = '<option value="">All churches</option>' + churches.map(c => `<option>${esc(c)}</option>`).join(''); ch.value = v; }
   const q = normalize($('#useQ').value || ''), cf = ch.value;
