@@ -347,7 +347,7 @@
   .tgmain.on { color: #e0b030; }
   .tgknown { margin-left: 6px; padding: 2px 8px; border-radius: 999px; border: 1px solid #3a8f4f; background: none; color: #4caf68; font: inherit; font-size: 12px; font-weight: 600; cursor: pointer; }
   .tgknown.on { background: #3a8f4f; color: #fff; }
-  .mmean { padding: 0 16px 16px; max-width: 520px; margin: 0 auto; } .mmean > small { display: block; text-align: center; color: var(--muted); }
+  .mmhead { padding: 10px 14px; color: var(--muted); font-size: 14px; } .mmhead .linkbtn { background: none; border: 0; padding: 0; font: inherit; font-weight: 600; color: var(--accent-text); cursor: pointer; }
   .tgalso { display: block; font-weight: 400; font-size: 13px; color: var(--muted); margin-top: 2px; }
   .tpsong { padding: 10px 2px; border-top: 1px solid var(--line); } .tpsong:first-child { border-top: 0; }
   .tpsong .tt { font-weight: 600; } .tpsong .tt small { color: var(--muted); font-weight: 400; margin-left: 6px; }
@@ -2720,6 +2720,17 @@ function search() {
   if (LISTEN) {}
   else if (filterBy === 'chords') results = results.filter(r => r.s.chords && r.s.chords.length);
   else if (filterBy === 'known') results = results.filter(r => isKnown(r.s));
+  meanTopics = null; meanBusy = false;
+  if (!LISTEN && !results.length && lastQ.trim()) {   // nothing by title: songs from the topics that fit what was typed
+    const m = mainMeaning(lastQ);
+    if (m && m.busy) meanBusy = true;
+    else if (m) {
+      meanTopics = m.topics; results = m.results;
+      if (filterBy === 'chords') results = results.filter(r => r.s.chords && r.s.chords.length);
+      else if (filterBy === 'known') results = results.filter(r => isKnown(r.s));
+      if (!results.length) meanTopics = null;
+    }
+  }
   sel = -1;
   render();
 }
@@ -2890,15 +2901,17 @@ function render() {
     list.innerHTML = collection === '__fav' && !lastQ
       ? `<div class="empty"><b>No favorites yet</b>Tap ⋮ next to a song, then “Add to favorites”.</div>`
       : collection === '__ai' && !lastQ ? `<div class="empty"><b>${aiScanning ? 'Checking the chord sheets…' : 'No AI-made chord sheets'}</b>Chord sheets with {meta: ai_generated yes} show here.</div>`
-      : `<div class="empty"><b>No matches${lastQ ? ` for “${esc(lastQ)}”` : ''}</b>${collection ? 'Try the “All” tab, or fewer words.' : 'Try fewer words.'}</div>` + mainMeaning(lastQ);
+      : meanBusy ? `<div class="empty"><b>Looking for songs that fit…</b>No titles match “${esc(lastQ)}”.</div>`
+      : `<div class="empty"><b>No matches${lastQ ? ` for “${esc(lastQ)}”` : ''}</b>${collection ? 'Try the “All” tab, or fewer words.' : 'Try fewer words.'}</div>`;
   } else {
-    list.innerHTML = results.slice(0, limit).map(({ s, fuzzy, tune, lyric }, i) => songRow(s, i, words, fuzzy, false, tune, lyric)).join('') + (results.length > limit ? `<div class="empty" style="padding:18px"><button class="chip" id="moreBtn">Show more (${results.length - limit})</button></div>` : '');
+    list.innerHTML = (meanTopics ? `<div class="mmhead">No titles match. Songs about ${meanTopics.map(t => `<button class="linkbtn" data-mtp="${esc(t)}">${esc(t)}</button>`).join(', ')}</div>` : '')
+      + results.slice(0, limit).map(({ s, fuzzy, tune, lyric }, i) => songRow(s, i, words, fuzzy, false, tune, lyric)).join('') + (results.length > limit ? `<div class="empty" style="padding:18px"><button class="chip" id="moreBtn">Show more (${results.length - limit})</button></div>` : '');
   }
   if ($('#songsPanel').classList.contains('show')) renderSongsPanel();
   if (viewing) renderViewerKey();
   const n = results.length;
   $('#status').textContent = lastQ.trim()
-    ? `${n} song${n === 1 ? '' : 's'}${results.some(r => r.fuzzy) ? ' (incl. close matches)' : ''}`
+    ? `${n} song${n === 1 ? '' : 's'}${meanTopics ? ' from topics that fit' : results.some(r => r.fuzzy) ? ' (incl. close matches)' : ''}`
     : `${n} song${n === 1 ? '' : 's'}`;
   renderDlTab();
 }
@@ -8441,23 +8454,33 @@ function tpMeaning(q, still = () => normalize($('#topicsQ').value || '') === q &
   }, 500);
   return null;
 }
-// the main search found no songs: topics from the Topical Index that fit what was typed (search by meaning, the same as
-// the Topical Index's); tap one to see its songs
+// the main search found no songs: the songs of the Topical Index topics closest in meaning to what was typed (the same
+// search by meaning as the Topical Index's). Returns { topics, results }, { busy } while asking, or null.
 function mainMeaning(raw) {
   const q = normalize(raw || '');
-  if (q.length < 4 || /^\d/.test(q) || collection === '__fav' || collection === '__ai' || picking || LISTEN) return '';
-  if (!window.TOPICS) { tpLoad().then(() => { if (window.TOPICS && normalize($('#q').value) === q) render(); }).catch(() => {}); return ''; }
-  const mean = tpMeaning(q, () => normalize($('#q').value || '') === q && !results.length, render);
-  if (!mean) return tpMeanBusy.has(q) ? '<div class="mmean"><small>Looking for topics that fit…</small></div>' : '';
-  if (!mean.length || mean[0][2] < TP_Z_TOP) return '';
-  const top = mean[0][2], rows = [];
+  if (q.length < 4 || /^\d/.test(q) || collection === '__fav' || collection === '__ai' || picking || LISTEN) return null;
+  if (!window.TOPICS) { tpLoad().then(() => { if (window.TOPICS && normalize($('#q').value) === q) search(); }).catch(() => {}); return null; }
+  const mean = tpMeaning(q, () => normalize($('#q').value || '') === q, search);
+  if (!mean) return tpMeanBusy.has(q) ? { busy: true } : null;
+  if (!mean.length || mean[0][2] < TP_Z_TOP) return null;
+  const top = mean[0][2], topics = [], out = [], seen = new Set();
+  const books = TP_BOOKS_ALL.filter(([col]) => bookOk(col));
   for (const [name, , z] of mean) {
-    if (z < TP_Z_MIN || z < top - TP_Z_GAP || rows.length >= 4) break;
-    const t = window.TOPICS.find(x => x[0] === name), n = t ? tpSongs(t[1]).length : 0;
-    if (n) rows.push(`<button class="tprow" data-mtp="${esc(name)}"><b>${esc(name)}</b><small>${n}</small></button>`);
+    if (z < TP_Z_MIN || z < top - TP_Z_GAP || topics.length >= 3) break;
+    const t = window.TOPICS.find(x => x[0] === name); if (!t) continue;
+    let n = 0;
+    for (const r of tpSongs(t[1])) {
+      const k = books.flatMap(([col, , i]) => (r[i] ? r[i].split(' ') : []).map(x => col + '|#' + x))
+        .find(k => songIndex.has(k) && (!collection || k.startsWith(collection + '|')));
+      const so = k && songIndex.get(k);
+      if (!so || seen.has(so.key)) continue;
+      seen.add(so.key); out.push({ s: so, fuzzy: false, meaning: name }); n++;
+    }
+    if (n) topics.push(name);
   }
-  return rows.length ? `<div class="mmean"><p class="tphead">Topics that fit</p>${rows.join('')}</div>` : '';
+  return topics.length ? { topics, results: out } : null;
 }
+let meanTopics = null, meanBusy = false;
 $('#list').addEventListener('click', async e => {
   const b = e.target.closest('[data-mtp]'); if (!b) return;
   e.stopPropagation();
