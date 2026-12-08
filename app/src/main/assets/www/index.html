@@ -2765,7 +2765,7 @@ function renderTabs() {
   const main = songs.filter(s => !isTextDoc(s));
   for (const s of main) counts[s.collection] = (counts[s.collection] || 0) + 1;
   const favCount = songs.filter(isFav).length;
-  if (collection && !counts[collection]) collection = '';
+  if (collection && collection !== '__ai' && !counts[collection]) collection = '';   // (AI Chords isn't a book: it stays)
 
   // every book with songs, including ones that only have chords / sheet music / slides so far (e.g. "Worship Team")
   const all = [...library.collections, ...Object.keys(counts).filter(c => !library.collections.includes(c)).sort()];
@@ -2814,17 +2814,27 @@ function renderTabs() {
 // For now (Jadon, Derek and Brent only): a tab with the songs whose chord sheets were made by AI, to check them. Chord sheets
 // are only known to be AI-made once their text is on this device, so opening the tab fetches any it hasn't seen yet.
 function aiTabOk() { const u = curUser().toLowerCase(), n = (store.get('auth', {}).user || {}).name || ''; return ['jadon1676', 'derek', 'brent'].includes(u) || /^(derek|brent)\b/i.test(n); }
-function hasAiChords(s) { return !!(s.chords && s.chords.some(aiChord)); }
+// Which they are comes from the server (one Drive search: aiChords), so opening the tab downloads nothing; only if the
+// server can't say does it fall back to reading the chord sheets here.
+var aiIds = null;
+try { aiIds = (store.get('aiChordIds', null) || null) && new Set(store.get('aiChordIds', [])); } catch {}
+function hasAiChords(s) { return !!(s.chords && s.chords.some(f => aiIds ? aiIds.has(f.id) : aiChord(f))); }
 var aiScanning = false;
 async function aiChordScan() {
   if (aiScanning || !navigator.onLine) return; aiScanning = true;
   try {
+    const r = await api('aiChords').catch(() => null);
+    if (r && r.ok && Array.isArray(r.ids)) {
+      const was = aiIds ? [...aiIds].sort().join() : null; aiIds = new Set(r.ids); store.set('aiChordIds', r.ids);
+      if (was !== [...aiIds].sort().join()) { renderTabs(); if (collection === '__ai') search(); }
+      return;
+    }
     const todo = songs.flatMap(s => s.chords || []).filter(f => { const k = 'cho:' + f.id + ':' + (f.modified || ''); if (chordText.has(k)) return false; try { return localStorage.getItem(k) == null; } catch { return true; } });
     if (todo.length) toast(`Checking ${todo.length} chord sheet${todo.length === 1 ? '' : 's'} for AI-made ones…`, 3000);
     let i = 0, n = 0;
     await Promise.all(Array.from({ length: 6 }, async () => { while (i < todo.length) { const f = todo[i++]; try { await loadChordText(f); } catch {} if (++n % 40 === 0 && collection === '__ai') { renderTabs(); search(); } } }));
   } finally { aiScanning = false; }
-  renderTabs(); if (collection === '__ai') search();
+  if (!aiIds) { renderTabs(); if (collection === '__ai') search(); }
 }
 $('#tabs').addEventListener('click', e => {
   const t = e.target.closest('.tab'); if (!t) return;

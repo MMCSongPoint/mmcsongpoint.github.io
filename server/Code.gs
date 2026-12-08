@@ -268,6 +268,20 @@ function useTime_(me, d) {
   } finally { lock.releaseLock(); }
   return { ok: true };
 }
+// The chord sheets made by AI ({meta: ai_generated yes}), for the app's AI Chords tab: one Drive search inside the files'
+// text finds the few that mention it, then each is read to make sure it says yes (not "ai_generated no"). Kept 10 minutes.
+function aiChords_() {
+  var c = CacheService.getScriptCache(), hit = c.get('aiChords'); if (hit) return { ok: true, ids: JSON.parse(hit) };
+  var ids = [], it = DriveApp.searchFiles("fullText contains 'ai_generated' and trashed = false");
+  var yes = /\{\s*(meta\s*[:\s]\s*)?(x_)?ai[_ -]?generated\b(?![^}]*\b(no|false)\s*\})/i, n = 0;
+  while (it.hasNext() && n < 2000) {
+    var f = it.next(); n++;
+    if (!/\.(chordpro|cho|chopro|pro|txt)$/i.test(f.getName())) continue;
+    try { if (yes.test(f.getBlob().getDataAsString())) ids.push(f.getId()); } catch (e) {}
+  }
+  c.put('aiChords', JSON.stringify(ids), 600);
+  return { ok: true, ids: ids };
+}
 function activityStats_() {
   var tz = Session.getScriptTimeZone(), dayOf = function (ms) { return Utilities.formatDate(new Date(ms), tz, 'yyyy-MM-dd'); };
   var nowMs = Date.now(), d7 = dayOf(nowMs - 6 * 864e5), d30 = dayOf(nowMs - 29 * 864e5);
@@ -299,7 +313,7 @@ function activityStats_() {
 }
 
 // ------------------------------------------------------------------ request handling
-function doGet() { return json_({ ok: true, app: 'MMC SongPoint server', version: 94 }); }
+function doGet() { return json_({ ok: true, app: 'MMC SongPoint server', version: 95 }); }
 
 function doPost(e) {
   var d;
@@ -328,6 +342,7 @@ function handle_(d) {
   if (!me) return { ok: false, error: 'Please sign in again.', signedOut: true };
   touch_(me, d);   // when each person last used the app (Activity tab)
   if (a === 'useTime') return useTime_(me, d);
+  if (a === 'aiChords') return aiChords_();
   if (a === 'me') return { ok: true, user: publicUser_(me), church: churchPublic_(church_(me.church)) };
   if (me.visitor && VISITOR_OK.indexOf(a) < 0) return { ok: false, error: 'Visitors can only follow the performance.' };
   if (me.visitor && a === 'perfJoin' && String(d.code || '').replace(/\D/g, '') !== me.username.slice(8)) return { ok: false, error: 'Visitors can only follow the performance they joined.' };
