@@ -8381,14 +8381,15 @@ function renderTopics() {
     }).filter(t => t.n && t.score);
   }
   if (q) scored.sort((a, b) => b.score - a.score || a.name.localeCompare(b.name));
-  const mean = q.length >= 3 ? tpMeaning(q) : null;   // [[topic, closeness]] (null while asking)
-  if (mean && mean.length && mean[0][1] >= TP_MEAN_MIN) {
-    const have = new Set(scored.map(t => t.name)), top = mean[0][1];
-    for (const [name, s] of mean) {
-      if (s < TP_MEAN_MIN || s < top - TP_MEAN_GAP || have.has(name)) continue;
+  // (a single word that already found topics isn't asked: "pea" is someone still typing Peace)
+  const mean = q.length >= 3 && (q.includes(' ') || !scored.length) ? tpMeaning(q) : null;   // [[topic, closeness, z]] (null while asking)
+  if (mean && mean.length && mean[0][2] >= TP_Z_TOP) {
+    const have = new Set(scored.map(t => t.name)), top = mean[0][2];
+    for (const [name, , z] of mean) {
+      if (z < TP_Z_MIN || z < top - TP_Z_GAP) break;
       const t = window.TOPICS.find(x => x[0] === name), n = t ? tpSongs(t[1]).length : 0;
-      if (n) scored.push({ name, n, score: 0, via: '', mean: true });
-      if (scored.filter(x => x.mean).length >= 5) break;
+      if (n && !have.has(name)) scored.push({ name, n, score: 0, via: '', mean: true });
+      if (scored.filter(x => x.mean).length >= 4) break;
     }
   }
   const html = scored.map(t => `<button class="tprow" data-tp="${esc(t.name)}"><b>${esc(t.name)}${t.via ? `<span class="tgalso">${esc(t.via.replace(/(^|\s)\S/g, c => c.toUpperCase()))}</span>` : t.mean ? '<span class="tgalso">Similar meaning</span>' : ''}</b><small>${t.n}</small></button>`).join('');
@@ -8396,9 +8397,12 @@ function renderTopics() {
 }
 // words left out when a phrase is tried a word at a time
 const TP_STOP = new Set('the and for with about our you your his her they them their this that from into when what who how are was were has have had not but all can will just more most very much better good best some any its it\'s songs song hymn hymns'.split(' '));
-const TP_MEAN_MIN = 0.5, TP_MEAN_GAP = 0.06;   // how close in meaning a topic must be (calibrated on real searches)
+// how far a topic must stand above the average topic (z, from the server) to be shown. Calibrated on real searches: the
+// right topic stood 2.4 to 4.6 above (when im scared: Guidance and Protection 3.5, Refuge and Strength 3.0; losing a loved
+// one: Funeral 4.2, Brevity of Life 3.2, Comfort 3.1); nonsense peaked at 2.25 to 2.7 (computer software, asdfgh)
+const TP_Z_TOP = 2.4, TP_Z_MIN = 2.2, TP_Z_GAP = 1.1;
 // search by meaning: the server's answer for each search, kept on this device; asked once the typing stops
-const tpMeanSeen = new Map(Object.entries(store.get('tpMeaning', {}))), tpMeanBusy = new Set();
+const tpMeanSeen = new Map(Object.entries(store.get('tpMeaning2', {}))), tpMeanBusy = new Set();
 let tpMeanTimer = 0, tpMeanOff = false;
 const tpTopicSet = () => {   // the topics as sent to the server, and a short name for that set (changes when they do)
   const list = window.TOPICS.map(t => [t[0], t[0] + '. ' + (TOPIC_WORDS[t[0]] || '')]);
@@ -8406,7 +8410,7 @@ const tpTopicSet = () => {   // the topics as sent to the server, and a short na
   return { list, set: (h >>> 0).toString(36) };
 };
 function tpMeaning(q) {
-  const { set } = tpTopicSet(), k = set + '|' + q;
+  const { set } = tpTopicSet(), k = set + '|2|' + q;
   if (tpMeanSeen.has(k)) return tpMeanSeen.get(k);
   if (tpMeanOff || !auth.token || isVisitor() || !navigator.onLine || LISTEN) return null;
   tpMeanBusy.add(q); clearTimeout(tpMeanTimer);
@@ -8419,7 +8423,7 @@ function tpMeaning(q) {
       if (r.nokey) tpMeanOff = true;
       if (r.ok) {
         tpMeanSeen.set(k, r.topics);
-        const keep = [...tpMeanSeen].slice(-300); store.set('tpMeaning', Object.fromEntries(keep));
+        const keep = [...tpMeanSeen].slice(-300); store.set('tpMeaning2', Object.fromEntries(keep));
       }
     } catch {}
     tpMeanBusy.delete(q);
