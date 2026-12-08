@@ -8396,7 +8396,7 @@ function renderTopics() {
     for (const [name, , z] of mean) {
       if (z < TP_Z_MIN || z < top - TP_Z_GAP) break;
       const t = window.TOPICS.find(x => x[0] === name), n = t ? tpSongs(t[1]).length : 0;
-      if (n && !have.has(name)) scored.push({ name, n, score: loose ? 9 : 0, via: '', mean: true });
+      if (n && !have.has(name)) scored.push({ name, n, score: loose ? 9 + z / 100 : 0, via: '', mean: true });
       if (scored.filter(x => x.mean).length >= 4) break;
     }
     // after a loose word-by-word try, meaning matches lead (they read the whole phrase)
