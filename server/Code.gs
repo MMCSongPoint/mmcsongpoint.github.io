@@ -326,16 +326,22 @@ function topicMeaning_(d) {
   var key = PropertiesService.getScriptProperties().getProperty('GEMINI_KEY'); if (!key) return { ok: false, nokey: true };
   var q = String(d.q || '').toLowerCase().replace(/\s+/g, ' ').trim().slice(0, 120), set = String(d.set || '').slice(0, 40);
   if (q.length < 3 || !set) return { ok: true, topics: [] };
-  var c = CacheService.getScriptCache(), ck = 'tq:' + set + ':' + Utilities.base64EncodeWebSafe(Utilities.computeDigest(Utilities.DigestAlgorithm.MD5, q));
+  var c = CacheService.getScriptCache(), ck = 'tq2:' + set + ':' + Utilities.base64EncodeWebSafe(Utilities.computeDigest(Utilities.DigestAlgorithm.MD5, q));
   var hit = c.get(ck); if (hit) return { ok: true, topics: JSON.parse(hit) };
   var tv = topicVectors_(key, set, Array.isArray(d.topics) ? d.topics.slice(0, 300).map(function (t) { return [String(t[0]).slice(0, 100), String(t[1]).slice(0, 1000)]; }) : null);
   if (!tv) return { ok: false, needTopics: true };
   var day = 'tqn:' + Utilities.formatDate(new Date(), 'America/Los_Angeles', 'yyyyMMdd'), used = +(c.get(day) || 0);
   if (used >= 800) return { ok: false, limit: true };
   c.put(day, String(used + 1), 90000);
-  var qv = gemEmbed_(key, [q], 'RETRIEVAL_QUERY')[0];
-  var out = tv.map(function (t) { var v = vecUnpack_(t[1]), s = 0; for (var i = 0; i < v.length; i++) s += v[i] * qv[i]; return [t[0], Math.round(s * 1000) / 1000]; })
-    .sort(function (a, b) { return b[1] - a[1]; }).slice(0, 12);
+  var qv;
+  try { qv = gemEmbed_(key, [q], 'RETRIEVAL_QUERY')[0]; } catch (e) { return { ok: false, busy: /Gemini 429/.test(e.message), error: e.message }; }
+  var all = tv.map(function (t) { var v = vecUnpack_(t[1]), s = 0; for (var i = 0; i < v.length; i++) s += v[i] * qv[i]; return [t[0], s]; });
+  // closeness alone doesn't tell a real match from noise (every topic scores about the same for "asdfgh"), so each comes
+  // with how far it stands above the rest: z, in standard deviations from the average topic
+  var mean = all.reduce(function (a, t) { return a + t[1]; }, 0) / all.length;
+  var sd = Math.sqrt(all.reduce(function (a, t) { return a + (t[1] - mean) * (t[1] - mean); }, 0) / all.length) || 1;
+  var out = all.sort(function (a, b) { return b[1] - a[1]; }).slice(0, 12)
+    .map(function (t) { return [t[0], Math.round(t[1] * 1000) / 1000, Math.round((t[1] - mean) / sd * 100) / 100]; });
   c.put(ck, JSON.stringify(out), 21600);
   return { ok: true, topics: out };
 }
@@ -370,7 +376,7 @@ function activityStats_() {
 }
 
 // ------------------------------------------------------------------ request handling
-function doGet() { return json_({ ok: true, app: 'MMC SongPoint server', version: 96 }); }
+function doGet() { return json_({ ok: true, app: 'MMC SongPoint server', version: 97 }); }
 
 function doPost(e) {
   var d;
