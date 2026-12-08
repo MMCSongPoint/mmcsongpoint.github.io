@@ -286,7 +286,7 @@
   .vline .vnum { color: var(--muted); font-size: 14px; font-weight: 500; margin-left: 8px; white-space: nowrap; }
   /* bottom right, by the thumb: the key and the soprano's starting note over the zoom buttons, all the same size */
   .vfloat { position: absolute; right: 12px; bottom: calc(14px + env(safe-area-inset-bottom)); display: grid; grid-template-columns: 44px 44px; gap: 8px; justify-items: center; z-index: 5; }
-  .vfloat .zoom { position: static; display: contents; }
+  .vfloat .zoom { display: none !important; }   /* pinch to zoom */
   #vDownload { display: none !important; }   /* saving is in the song's ⋮ menu */
   .vfloat #vKey { display: contents; }
   .vfloat #vKey:empty { display: none; }
@@ -300,7 +300,7 @@
   @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .vbody { background: #0b0809; } }
   .pages { width: 100%; margin: 0 auto; }
   /* room under the last page to scroll it clear of the key, solfège and zoom buttons */
-  .pages { padding-bottom: calc(120px + env(safe-area-inset-bottom)); }
+  .pages { padding-bottom: calc(68px + env(safe-area-inset-bottom)); }
   .viewer.chordmode .pages, .viewer.slidemode .pages { padding-bottom: calc(68px + env(safe-area-inset-bottom)); }
   .pages img { display: block; width: 100%; height: auto; background: #fff; margin: 0 auto 8px; }
   /* wide screens (computers, tablets sideways): each page fits the screen's height; zoom makes it bigger from there */
