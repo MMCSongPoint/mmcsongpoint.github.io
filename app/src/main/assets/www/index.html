@@ -8371,7 +8371,7 @@ function renderTopics() {
     return { name: t[0], n: tpSongs(t[1]).length, score, via };
   }).filter(t => t.n && t.score);
   if (q) scored.sort((a, b) => b.score - a.score || a.name.localeCompare(b.name));
-  const html = scored.map(t => `<button class="tprow" data-tp="${esc(t.name)}"><b>${esc(t.name)}${t.via ? `<span class="tgalso">${esc(t.via.replace(/\b\w/g, c => c.toUpperCase()))}</span>` : ''}</b><small>${t.n}</small></button>`).join('');
+  const html = scored.map(t => `<button class="tprow" data-tp="${esc(t.name)}"><b>${esc(t.name)}${t.via ? `<span class="tgalso">${esc(t.via.replace(/(^|\s)\S/g, c => c.toUpperCase()))}</span>` : ''}</b><small>${t.n}</small></button>`).join('');
   box.innerHTML = html || '<div class="vmsg">Nothing found.</div>';
 }
 $('#dTopics').onclick = async () => {
