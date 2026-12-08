@@ -841,15 +841,29 @@
   .drawer { overflow-y: auto; overscroll-behavior: contain; } .drawer > * { flex-shrink: 0; }   /* scrolls when the phone is sideways */
   .dhead { display: flex; align-items: center; justify-content: space-between; padding: 4px 4px 8px 10px; }
   .dhead b { font-size: 18px; }
-  /* who's signed in, at the top of the menu (tap: switch user or sign out) */
-  .dacct { flex: 1; min-width: 0; display: flex; align-items: center; gap: 12px; background: var(--row); border: 1px solid var(--line); border-radius: 14px; padding: 10px 12px; margin-right: 6px; font: inherit; color: var(--text); text-align: left; cursor: pointer; }
-  .dav { width: 40px; height: 40px; flex: none; border-radius: 50%; background: var(--accent); color: var(--accent-ink); display: grid; place-items: center; font-weight: 700; font-size: 17px; }
-  .dwho { flex: 1; min-width: 0; display: flex; flex-direction: column; }
-  .dwho b { font-size: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .dwho small { color: var(--muted); font-size: 12.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .dswap { flex: none; color: var(--muted); }
-  .dhead:has(.dacct:not([hidden])) { padding-left: 0; }
+  /* the menu, like a Google app's account menu: who's signed in on a big card (tap it to switch user or sign out), then
+     each item on its own rounded card */
+  .drawer { background: var(--bg); padding-left: 14px; padding-right: 14px; gap: 8px; }
+  @media (max-width: 640px) { .drawer { width: 100vw; } }
+  .dhead { justify-content: flex-end; padding: 2px 0 4px; }
+  .dhead:has(#dTitle:not([hidden])) { justify-content: space-between; padding-left: 10px; }
+  .dacct { background: var(--row); border-radius: 28px; margin-bottom: 6px; overflow: hidden; }
+  .dacctTop { width: 100%; display: flex; align-items: center; gap: 16px; background: none; border: 0; padding: 16px 16px 16px 14px; font: inherit; color: var(--text); text-align: left; cursor: pointer; }
+  .dacctTop .dswap svg { transition: transform .2s; } .dacct.open .dacctTop .dswap svg { transform: rotate(180deg); }
+  .daccts { display: none; } .dacct.open .daccts { display: block; }
+  .daccts button { width: 100%; display: flex; align-items: center; gap: 16px; background: none; border: 0; border-top: 2px solid var(--bg); padding: 13px 18px; font: inherit; color: var(--text); text-align: left; cursor: pointer; }
+  .daccts button:active, .daccts button:hover { background: var(--line); }
+  .daccts .dsm { width: 40px; height: 40px; flex: none; border-radius: 50%; display: grid; place-items: center; font-weight: 700; font-size: 17px; color: #fff; background: var(--panel); }
+  .daccts .dwho b { font-size: 16px; } .daccts .dwho small { font-size: 13.5px; }
+  .dacct[hidden] { display: none; }
+  .dav { width: 60px; height: 60px; flex: none; border-radius: 50%; background: var(--accent); color: var(--accent-ink); display: grid; place-items: center; font-weight: 700; font-size: 26px; box-shadow: 0 0 0 3px var(--row), 0 0 0 6px var(--accent-text); margin: 4px; }
+  .dwho { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+  .dwho b { font-size: 20px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .dwho small { color: var(--muted); font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .dswap { flex: none; width: 40px; height: 48px; border-radius: 16px; background: var(--panel); display: grid; place-items: center; color: var(--text); }
   body.visitor .dacct { display: none; }
+  .drawer .ditem { background: var(--row); border-radius: 22px; padding: 16px 18px; font-size: 16.5px; gap: 16px; }
+  .drawer .ditem:active, .drawer .ditem:hover { background: var(--line); }
   .mt { max-width: 520px; margin: 0 auto; display: flex; flex-direction: column; gap: 12px; padding: 4px 2px 30px; }
   .mthead { display: flex; align-items: center; justify-content: space-between; gap: 10px; } .mthead b { font-size: 18px; }
   .mtmode button { padding: 7px 14px; } .mtmode button.on { background: var(--accent); color: #fff; border-color: var(--accent); }
@@ -1401,7 +1415,11 @@
 <!-- Menu (slides in from the right) -->
 <div class="drawer-bg" id="drawerBg"></div>
 <nav class="drawer" id="drawer" aria-label="Menu">
-  <div class="dhead"><b id="dTitle">Menu</b><button class="dacct" id="dAcct" hidden title="Switch user or sign out"><span class="dav" id="dAv"></span><span class="dwho"><b id="dName"></b><small id="dWhere"></small></span><svg class="dswap" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m7 15 5 5 5-5M7 9l5-5 5 5"/></svg></button><button class="icon" id="drawerClose" aria-label="Close menu"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+  <div class="dhead"><b id="dTitle">Menu</b><button class="icon" id="drawerClose" aria-label="Close menu"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
+  <div class="dacct" id="dAcct" hidden>
+    <button class="dacctTop" id="dAcctTop" aria-expanded="false" title="Switch user or sign out"><span class="dav" id="dAv"></span><span class="dwho"><b id="dName"></b><small id="dWhere"></small></span><span class="dswap"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></span></button>
+    <div class="daccts" id="dAccts"></div>
+  </div>
   <button class="ditem" id="dNotes"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M6 3h9l4 4v14H6z"/><path d="M9 11h7M9 15h7M9 7h3"/></svg>Song Lists</button>
   <button class="ditem" id="dSlides"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M12 17v4M8 21h8M7 9h6M7 12h10"/></svg>PowerPoints</button>
   <button class="ditem" id="dPresent"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M12 16v4M8 20h8"/><circle cx="9" cy="9" r="1.5"/><path d="m21 13-5-4-7 6"/></svg>Present Slides</button>
@@ -7983,7 +8001,7 @@ $('#copyLinkBtn').onclick = async () => {
 };
 // ------------------------------------------------------------------ menu (from the right)
 function openDrawer() { $('#dFavCount').textContent = songs.filter(isFav).length || ''; $('#drawer').classList.add('show'); $('#drawerBg').classList.add('show'); }
-function closeDrawer() { $('#drawer').classList.remove('show'); $('#drawerBg').classList.remove('show'); }
+function closeDrawer() { $('#dAcct').classList.remove('open'); $('#drawer').classList.remove('show'); $('#drawerBg').classList.remove('show'); }
 $('#menuBtn').onclick = openDrawer;
 $('#drawerBg').onclick = closeDrawer;
 $('#drawerClose').onclick = closeDrawer;
@@ -8396,7 +8414,27 @@ $('#rmRefresh').onclick = () => openRemote('');
 $('#dRemote').onclick = () => openRemote(rmCode);
 $('#dPresent').onclick = presentFresh;
 $('#dSwitch').onclick = () => { closeDrawer(); accountMenu(); };
-$('#dAcct').onclick = () => { closeDrawer(); accountMenu(); };
+// the account card: its arrow shows the other people signed in on this device (tap one to switch), adding someone,
+// and signing out
+function renderAcctList() {
+  const others = otherAccounts(), chName = a => { const id = a.user.church || HOME_CHURCH; const c = (churchList || []).find(x => x.id === id); return c ? c.name : ''; };
+  const row = (act, icon, name, sub, bg) => `<button data-a="${esc(act)}"><span class="dsm"${bg ? ` style="background:${esc(bg)}"` : ''}>${icon}</span><span class="dwho"><b>${esc(name)}</b>${sub ? `<small>${esc(sub)}</small>` : ''}</span></button>`;
+  $('#dAccts').innerHTML = others.map(a => row('u:' + a.user.username, esc((a.user.name || '?').trim()[0].toUpperCase()), a.user.name, [chName(a), a.user.username].filter(Boolean).join(' · '), acctColor(a) || '#555')).join('')
+    + row('add', '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>', 'Add another account', '')
+    + row('out', '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 4h4v16h-4M10 8l-4 4 4 4M6 12h11"/></svg>', `Sign out ${auth.user ? auth.user.name : ''}`, '');
+}
+$('#dAcctTop').onclick = () => {
+  const open = !$('#dAcct').classList.contains('open');
+  if (open) renderAcctList();
+  $('#dAcct').classList.toggle('open', open); $('#dAcctTop').setAttribute('aria-expanded', open);
+};
+$('#dAccts').onclick = e => {
+  const b = e.target.closest('[data-a]'); if (!b) return;
+  const a = b.dataset.a; closeDrawer(); $('#dAcct').classList.remove('open');
+  if (a.startsWith('u:')) return switchUser(a.slice(2));
+  if (a === 'add') return addAccount();
+  if (a === 'out') return signOut();
+};
 // ---- Topical Index (Menu): topics from the three hymnals, each with its songs and their numbers in each book.
 // Tap a book's number to open that song. topics.js is loaded the first time it's opened.
 const TP_BOOKS_ALL = [['SFP', 'SFP', 3], ["Zion's Praises", 'ZP', 2], ['Christian Hymnal', 'CH', 1]];   // [collection, short name, column]
