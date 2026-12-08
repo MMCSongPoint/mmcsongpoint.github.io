@@ -2875,6 +2875,8 @@ function pickPart(s, prefer = myPart) {
 // a book's short name (CH, ZP, SFP), for tabs and song rows; other books keep their name
 const BOOK_SHORT = { 'Christian Hymnal': 'CH', "Zion's Praises": 'ZP', 'SFP': 'SFP', 'Songs of Faith and Praise': 'SFP' };
 const bookShort = c => BOOK_SHORT[c] || BOOK_SHORT[bookLabel(c)] || bookLabel(c);
+// the three hymnals everyone has (Share with Someone is only for songs in a custom list: My Songs, Worship Team…)
+const isHymnal = c => ['Christian Hymnal', "Zion's Praises", 'SFP', 'Songs of Faith and Praise'].includes(c);
 function renderTabs() {
   const counts = {};
   const main = songs.filter(s => !isTextDoc(s));
@@ -9067,7 +9069,7 @@ function openRowMenu(s, btn) {
     + (isAdmin() ? `<button data-m="savedkey"><span class="ic">♯</span>Change Saved Key${s.musicKey ? ` (${esc(s.musicKey.replace('b', '♭').replace('#', '♯'))})` : ''}</button>` : '')
     + (isAdmin() ? `<button data-m="known"><span class="ic known">▍</span>${isKnown(s) ? 'Not a Song We Know' : 'Mark as a Song We Know'}</button>` : '')
     + (s.collection === myPrivate() && auth.token && !isVisitor() ? `<button data-m="mydel"><span class="ic">🗑</span>Delete from My Songs</button>` : '')
-    + (auth.token && !isGuest() && !isVisitor() && (s.chords.length || s.sheets.length || s.slides.length) ? `<button data-m="share"><span class="ic">⇪</span>Share with Someone…</button>` : '')
+    + (auth.token && !isGuest() && !isVisitor() && !isHymnal(s.collection) && (s.chords.length || s.sheets.length || s.slides.length) ? `<button data-m="share"><span class="ic">⇪</span>Share with Someone…</button>` : '')
     + (tuneMates(s) ? `<button data-m="tune"><span class="ic">♫</span>Same Tune As… (${tuneMates(s).length - 1})</button>` : '')
     + (tuneMates(s) && isLibAdmin() ? `<button data-m="tunemain"><span class="ic star">${tuneMains[s.key] === true ? '★' : '☆'}</span>${tuneMains[s.key] === true ? 'Not the Main Tune' : 'Make This the Main Tune'}</button>` : '')
     + (myLive && !(perf && perf.role === 'host') ? liveBtn(myLive) : '');
