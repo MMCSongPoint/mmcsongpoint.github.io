@@ -17,7 +17,7 @@ var UHEAD = ['Username', 'Name', 'Admin', 'Salt', 'Hash', 'Must change password'
 // own colour and app name (no books picked = no books). The song library itself is shared. Martindale (the home church) looks after the library.
 var SUPER = ['jadon1676'], HOME_CHURCH = 'martindale';
 var DEFAULT_CHURCHES = [
-  { id: 'martindale', name: 'Martindale Mennonite', appName: 'MMC SongPoint', accent: '', books: null },
+  { id: 'martindale', name: 'Martindale Mennonite', appName: 'SongPoint', accent: '', books: null },
   { id: 'cambridge', name: 'Cambridge Mennonite', appName: 'Cambridge SongPoint', accent: '#0071bb', books: null },
   { id: 'ephrata', name: 'Ephrata Bible Chapel', appName: 'EBC SongPoint', accent: '#2e7683', books: null },
   { id: 'parkview', name: 'Parkview Mennonite', appName: 'Parkview SongPoint', accent: '#7e2c18', books: null },

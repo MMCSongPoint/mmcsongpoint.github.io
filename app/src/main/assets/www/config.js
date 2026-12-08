@@ -1,6 +1,6 @@
 // MMC SongPoint settings. Edit these, then rebuild the app.
 window.HYMNAL_CONFIG = {
-  appName: "MMC SongPoint",
+  appName: "SongPoint",
 
   // Google API key (Google Cloud console > APIs & Services > Credentials),
   // restricted to the Google Drive API. It can only read folders shared as
