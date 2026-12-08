@@ -9025,9 +9025,18 @@ async function sendToLive(s) {
 }
 function placeRowMenu(btn) {
   const m = $('#rowMenu');
-  const r = btn.getBoundingClientRect(), w = m.offsetWidth, h = m.offsetHeight;
-  m.style.left = Math.max(8, Math.min(window.innerWidth - w - 8, r.right - w)) + 'px';
-  m.style.top = (r.bottom + h + 8 > window.innerHeight ? r.top - h - 4 : r.bottom + 4) + 'px';
+  m.style.maxHeight = ''; m.style.overflowY = '';
+  const r = btn.getBoundingClientRect(), w = m.offsetWidth, h = m.offsetHeight, vh = window.innerHeight, pad = 8;
+  m.style.left = Math.max(pad, Math.min(window.innerWidth - w - pad, r.right - w)) + 'px';
+  // below the ⋮ if it fits, else above it; a menu taller than the room on either side stays on screen and scrolls
+  const below = vh - r.bottom - pad - 4, above = r.top - pad - 4;
+  if (h <= below) m.style.top = r.bottom + 4 + 'px';
+  else if (h <= above) m.style.top = r.top - h - 4 + 'px';
+  else {
+    if (h > vh - 2 * pad) { m.style.top = pad + 'px'; m.style.maxHeight = vh - 2 * pad + 'px'; }
+    else m.style.top = Math.max(pad, Math.min(vh - h - pad, below >= above ? r.bottom + 4 : r.top - h - 4)) + 'px';
+    m.style.overflowY = 'auto';
+  }
 }
 function closeRowMenu() { $('#rowMenu').classList.remove('show'); rowMenuSong = null; }
 document.addEventListener('pointerdown', e => { if ($('#rowMenu').classList.contains('show') && !e.target.closest('#rowMenu') && !e.target.closest('[data-act=more]')) closeRowMenu(); }, true);
