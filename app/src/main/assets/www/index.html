@@ -146,7 +146,7 @@
   .bpt.on circle { fill: var(--accent-text); stroke: var(--accent-text); r: 5.5; } .bpt.on text { fill: var(--accent-text); font-weight: 800; }
   .bdot { fill: var(--accent-text); }
   .bnote { font-size: 13.5px; color: var(--muted); margin: 4px 0 8px; }
-  .brow { display: flex; gap: 8px; justify-content: center; align-items: center; margin-top: 8px; } .btempo { min-width: 3em; font-weight: 700; }
+  .brow { display: flex; gap: 8px; justify-content: center; align-items: center; margin-top: 8px; } .btempo { min-width: 3em; font-weight: 700; display: inline-flex; flex-direction: column; line-height: 1.1; } .btempo small { font-size: 10.5px; font-weight: 500; color: var(--muted); }
   .startn { display: inline-flex; flex-direction: column; align-items: center; justify-content: center; min-width: 40px; height: 40px; padding: 0 6px; border-radius: 10px; border: 1px solid var(--line); background: none; color: var(--text); font: inherit; line-height: 1.05; cursor: pointer; }
   .startn b { font-size: 15px; color: var(--accent-text); } .startn b i { font-style: normal; margin-right: 1px; } .startn small { font-size: 11px; color: var(--muted); font-weight: 600; }
   .closelist .cltitle .slidechip { margin-left: 8px; vertical-align: 2px; }
@@ -6509,12 +6509,12 @@ function beatPlan(ts, bpm, in6) {
   const [n, d] = ts.split('/').map(Number), q = bpm || 90;   // q: quarter notes a minute
   if (d === 8 && n % 3 === 0 && n > 3) {   // 6/8, 9/8, 12/8: in 6 (each eighth) when slow, else in 2, 3 or 4 (dotted quarters)
     const eighths = q * 2, big = n / 3;
-    return (in6 != null ? in6 : eighths <= 150) && n === 6 ? { beats: 6, per: eighths, note: 'In 6 (each eighth note). When it moves quickly, lead it in 2.' }
-      : { beats: big, per: eighths / 3, note: `In ${big} (each beat a dotted quarter: three eighth notes).` };
+    return (in6 != null ? in6 : eighths <= 150) && n === 6 ? { beats: 6, per: eighths, unit: '♪', note: 'In 6 (each eighth note). When it moves quickly, lead it in 2.' }
+      : { beats: big, per: eighths / 3, unit: '♩.', note: `In ${big} (each beat a dotted quarter: three eighth notes).` };
   }
-  if (d === 2) return { beats: n, per: q / 2, note: n === 2 ? 'Cut time: in 2 (each beat a half note).' : `In ${n} (each beat a half note).` };
-  if (d === 8) return { beats: n, per: q * 2, note: `In ${n} (each beat an eighth note).` };
-  return { beats: n, per: q, note: '' };
+  if (d === 2) return { beats: n, per: q / 2, unit: 'half note', note: n === 2 ? 'Cut time: in 2 (each beat a half note).' : `In ${n} (each beat a half note).` };
+  if (d === 8) return { beats: n, per: q * 2, unit: '♪', note: `In ${n} (each beat an eighth note).` };
+  return { beats: n, per: q, unit: '♩', note: '' };
 }
 let beatStop = null;
 function showBeat(s, in6) {
@@ -6526,12 +6526,12 @@ function showBeat(s, in6) {
   const d = beatPathD(pat);
   const box = document.createElement('div'); box.className = 'beatbox';
   box.innerHTML = `<div class="beatcard" role="dialog" aria-label="Beat pattern">
-    <h3>${esc(s.title)}</h3><p class="bsub"><b>${esc(b.ts)}</b>${plan.beats !== beats ? ` · led in ${beats}` : ''}${b.bpm ? ` · ${b.bpm} bpm` : ''}</p>
+    <h3>${esc(s.title)}</h3><p class="bsub"><b>${esc(b.ts)}</b>${plan.beats !== beats ? ` · led in ${beats}` : ''}${b.bpm ? ` · ${plan.unit} = ${rate}` : ''}</p>
     <svg viewBox="8 12 206 166" class="beatsvg"><path d="${d}" class="bpath"/><g class="barrows"></g>
       ${pts.map((q, i) => `<g class="bpt" data-b="${i}"><circle cx="${q[0]}" cy="${q[1]}" r="3.4"/><text x="${pat.lab[i][0]}" y="${pat.lab[i][1] + 3.5}">${i + 1}</text></g>`).join('')}
       <circle class="bdot" r="7" cx="${pts[0][0]}" cy="${pts[0][1]}"/></svg>
     ${plan.note ? `<p class="bnote">${esc(plan.note)}</p>` : ''}
-    <div class="brow"><button class="pbtn ghost" data-b="slow">− Slower</button><span class="btempo">${rate}</span><button class="pbtn ghost" data-b="fast">Faster +</button></div>
+    <div class="brow"><button class="pbtn ghost" data-b="slow">− Slower</button><span class="btempo">${rate}<small>beats a minute</small></span><button class="pbtn ghost" data-b="fast">Faster +</button></div>
     <div class="brow"><button class="pbtn" data-b="play">Play</button>${b.ts === '6/8' ? `<button class="pbtn ghost" data-b="alt">${beats === 6 ? 'Lead in 2' : 'Lead in 6'}</button>` : ''}<button class="pbtn ghost" data-b="close">Close</button></div></div>`;
   document.body.appendChild(box);
   const path = box.querySelector('.bpath'), dot = box.querySelector('.bdot'), len = path.getTotalLength();
@@ -6574,7 +6574,7 @@ function showBeat(s, in6) {
     if (a.dataset.b === 'close') close();
     else if (a.dataset.b === 'alt') { close(); showBeat(s, beats !== 6); }
     else if (a.dataset.b === 'play') { setPlaying(!playing); a.textContent = playing ? 'Pause' : 'Play'; }
-    else { const now = performance.now(); kBase = kNow(now); t0 = now; per = Math.max(30, Math.min(220, per + (a.dataset.b === 'fast' ? 4 : -4))); box.querySelector('.btempo').textContent = per; }   // (keeps its place)
+    else { const now = performance.now(); kBase = kNow(now); t0 = now; per = Math.max(30, Math.min(220, per + (a.dataset.b === 'fast' ? 4 : -4))); box.querySelector('.btempo').firstChild.textContent = per; }   // (keeps its place)
   });
 }
 function renderNoteSongs() {
