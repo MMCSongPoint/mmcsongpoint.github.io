@@ -6453,11 +6453,15 @@ function firstSoprano(song) {
 function startNote(s) {
   const part = startPart(s), c = part && startCache[part.id + '|' + (part.modified || '')]; if (!c) return null;
   const k = songKeyState(s), written = basePitch(s);
-  const midiKey = c.t >= 0 ? c.t : written; if (midiKey < 0) return null;
-  const minor = c.t >= 0 ? c.m : /m$/.test(s.musicKey || '');
+  const isMinor = name => /m$/.test(plainKey(name || ''));
+  // keys compared by their key signature (do): E minor and G major are the same, so no moving between them
+  const doOf = (pc, minor) => (((pc + (minor ? 3 : 0)) % 12) + 12) % 12;
+  const midiDo = c.t >= 0 ? doOf(c.t, c.m) : -1, writtenDo = written >= 0 ? doOf(written, isMinor(s.musicKey)) : -1;
+  if (midiDo < 0 && writtenDo < 0) return null;
   const shift = k.p >= 0 && written >= 0 ? k.p - written : 0;   // the key it's sung in vs. the written key
-  const p = c.n - 60 + shift + (c.t >= 0 && written >= 0 ? nearPitch(written - c.t, 0) : 0);   // (a MIDI in another key: to the written key)
-  const pc = ((p % 12) + 12) % 12, tonic = (((k.p >= 0 ? k.p : midiKey) % 12) + 12) % 12, doPc = (tonic + (minor ? 3 : 0)) % 12;
+  const p = c.n - 60 + shift + (midiDo >= 0 && writtenDo >= 0 ? nearPitch(writtenDo - midiDo, 0) : 0);   // (a MIDI in another key: to the written key)
+  // do: from the key on the key button (a minor key: do is a minor third up, its tonic sings la)
+  const doPc = k.p >= 0 ? doOf(k.p, isMinor(k.label)) : midiDo >= 0 ? midiDo : writtenDo, pc = ((p % 12) + 12) % 12;
   // which way to hum from the key note (what the key button plays): ↑ up to it, ↓ down to it, → it's the same note
   const dir = k.p < 0 ? '' : p > k.p ? '↑' : p < k.p ? '↓' : '→';
   return { p, dir, name: pitchName(pc, !/[#♯]/.test(k.label || s.musicKey || '')), syl: SOLF[(pc - doPc + 12) % 12] };
