@@ -272,8 +272,10 @@
   /* the viewer's top: the title (up to two lines) with Perform and Play; under it the book and number with the tabs */
   .vhead { border-bottom: 0; align-items: flex-start; padding-bottom: 2px; }
   .vhead .info .title { white-space: normal; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; font-size: 17px; line-height: 1.3; padding-top: 7px; }
-  .vline { display: flex; align-items: center; gap: 8px; padding: 0 10px 8px 52px; border-bottom: 1px solid var(--line); background: var(--panel); min-width: 0; }
-  .vline .sub { flex: none; color: var(--muted); font-size: 13.5px; }
+  .vline { display: flex; align-items: center; gap: 8px; padding: 0 10px 8px 10px; border-bottom: 1px solid var(--line); background: var(--panel); min-width: 0; }
+  .vhead .vnum { color: var(--muted); font-size: 14px; font-weight: 500; margin-left: 8px; white-space: nowrap; }
+  .vline:has(.vtabs:empty) { display: none; }
+  .vhead:has(+ .vline .vtabs:empty) { border-bottom: 1px solid var(--line); padding-bottom: 8px; }
   .vtabs { padding: 0; border: 0; background: none; min-width: 0; flex: 1; }
   .vtabs .pp { padding: 4px 12px; font-size: 13.5px; }
   /* bottom right, by the thumb: the key and the soprano's starting note over the zoom buttons, all the same size */
@@ -1038,12 +1040,12 @@
 <div class="viewer" id="viewer">
   <div class="vhead">
     <button class="icon" id="vClose" aria-label="Close"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M15 5l-7 7 7 7"/></svg></button>
-    <div class="info"><div class="title" id="vTitle"></div></div>
+    <div class="info"><div class="title"><span id="vTitle"></span><span class="vnum" id="vSub"></span></div></div>
     <button class="icon" id="vPerform" aria-label="Perform" title="Perform: lead other devices, or follow one"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="2"/><path d="M8.5 15.5a5 5 0 0 1 0-7M15.5 8.5a5 5 0 0 1 0 7M5.6 18.4a9 9 0 0 1 0-12.8M18.4 5.6a9 9 0 0 1 0 12.8"/></svg></button>
     <button class="icon" id="vDownload" hidden aria-label="Download" title="Save to this device"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 4v11m0 0-4-4m4 4 4-4M5 20h14"/></svg></button>
     <button class="icon" id="vPlay" aria-label="Play"></button>
   </div>
-  <div class="vline"><span class="sub" id="vSub"></span><div class="vtabs scroller" id="vTabs"></div></div>
+  <div class="vline"><div class="vtabs scroller" id="vTabs"></div></div>
   <div class="perfbar" id="perfBar"></div>
   <div class="slidepip" id="slidePip"><img alt="Current slide"><div class="spmsg"></div></div>
   <div class="vbody" id="vBody"><div class="pages" id="vPages"></div></div>
