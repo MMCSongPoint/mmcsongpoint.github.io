@@ -208,12 +208,13 @@ function failed_(username) {
 // signed-in request counts, at most once every 10 minutes per person, so it costs next to nothing. "Requests": every
 // signed-in request, counted in the cache and added to the row when it's written (from 2026-12-08).
 // (ACTHEAD: its own name: AHEAD is the Arrangements tab's, further down, and the later one wins)
-var ACT = 'Activity', ACTHEAD = ['Date', 'Username', 'Name', 'Church', 'First seen', 'Last seen', 'Active (10-min spans)', 'App', 'Requests'];
+// "Seconds in app": what the app itself measured (on screen and in use), sent every few minutes (from 2026-12-08).
+var ACT = 'Activity', ACTHEAD = ['Date', 'Username', 'Name', 'Church', 'First seen', 'Last seen', 'Active (10-min spans)', 'App', 'Requests', 'Seconds in app'];
 function touch_(me, d) {
   if (!me || me.visitor) return;
   try {
     var c = CacheService.getScriptCache(), k = 'seen:' + me.username, rk = 'req:' + me.username;
-    var req = Number(c.get(rk) || 0) + 1;
+    var req = Number(c.get(rk) || 0) + (d.action === 'useTime' ? 0 : 1);   // (the app's own time reports aren't counted as requests)
     if (c.get(k)) { c.put(rk, String(req), 21600); return; }
     c.put(k, '1', 600); c.put(rk, '0', 21600);
     var lock = LockService.getScriptLock(); if (!lock.tryLock(3000)) return;
@@ -235,18 +236,41 @@ function touch_(me, d) {
     } finally { lock.releaseLock(); }
   } catch (e) {}
 }
+// The app's own measure of time in use: d.days = { 'yyyy-MM-dd': seconds } (each up to a day; the last two weeks)
+function useTime_(me, d) {
+  if (me.visitor) return { ok: true };
+  var days = d.days || {}, tz = Session.getScriptTimeZone(), today = Utilities.formatDate(new Date(), tz, 'yyyy-MM-dd');
+  var oldest = Utilities.formatDate(new Date(Date.now() - 14 * 864e5), tz, 'yyyy-MM-dd'), got = {};
+  Object.keys(days).forEach(function (k) { var v = Math.round(Number(days[k]) || 0); if (/^\d{4}-\d\d-\d\d$/.test(k) && k >= oldest && k <= today && v > 0) got[k] = Math.min(v, 86400); });
+  if (!Object.keys(got).length) return { ok: true };
+  var lock = LockService.getScriptLock(); lock.waitLock(15000);
+  try {
+    var sh = tab_(ACT, ACTHEAD); ensureHead_(sh, 10, 'Seconds in app');
+    var last = sh.getLastRow(), start = Math.max(2, last - 1500), v = last > 1 ? sh.getRange(start, 1, last - start + 1, 10).getValues() : [];
+    Object.keys(got).sort().forEach(function (day) {
+      for (var i = v.length - 1; i >= 0; i--) {
+        if (day_(v[i][0]).replace(/^'/, '') === day && String(v[i][1]) === me.username) {
+          v[i][9] = (Number(v[i][9]) || 0) + got[day]; sh.getRange(start + i, 10).setValue(v[i][9]); return;
+        }
+      }
+      var now = new Date(); sh.appendRow(["'" + day, me.username, me.name || '', me.church || HOME_CHURCH, now, now, 0, String(d.client || '').slice(0, 60), 0, got[day]]);
+    });
+  } finally { lock.releaseLock(); }
+  return { ok: true };
+}
 function activityStats_() {
   var tz = Session.getScriptTimeZone(), dayOf = function (ms) { return Utilities.formatDate(new Date(ms), tz, 'yyyy-MM-dd'); };
   var nowMs = Date.now(), d7 = dayOf(nowMs - 6 * 864e5), d30 = dayOf(nowMs - 29 * 864e5);
   var sh = tab_(ACT, ACTHEAD), n = sh.getLastRow() - 1, rows = n > 0 ? sh.getRange(2, 1, n, Math.min(ACTHEAD.length, sh.getLastColumn())).getValues() : [];
-  var by = {}, daily = {}, dayMin = {}, dayReq = {};   // dayMin / dayReq: day -> username -> minutes / requests
+  var by = {}, daily = {}, dayMin = {}, dayReq = {}, dayUse = {};   // dayUse: minutes the app measured   // dayMin / dayReq: day -> username -> minutes / requests
   rows.forEach(function (r) {
     var day = day_(r[0]).replace(/^'/, ''), u = String(r[1]); if (!u || !day) return;
     var x = by[u] = by[u] || { days: 0, days7: 0, days30: 0, spans30: 0, first: '', last: '', apps: {} };
     x.days++; if (day >= d7) x.days7++;
     if (day >= d30) { x.days30++; x.spans30 += Number(r[6]) || 0; (daily[day] = daily[day] || {})[u] = 1;
       var dm = dayMin[day] = dayMin[day] || {}; dm[u] = (dm[u] || 0) + (Number(r[6]) || 0) * 10;
-      if (Number(r[8])) { var dq = dayReq[day] = dayReq[day] || {}; dq[u] = (dq[u] || 0) + Number(r[8]); } }
+      if (Number(r[8])) { var dq = dayReq[day] = dayReq[day] || {}; dq[u] = (dq[u] || 0) + Number(r[8]); }
+      if (Number(r[9])) { var du = dayUse[day] = dayUse[day] || {}; du[u] = (du[u] || 0) + Math.round(Number(r[9]) / 60); x.used30 = (x.used30 || 0) + Number(r[9]); } }
     var f = r[4] instanceof Date ? r[4].toISOString() : '', l = r[5] instanceof Date ? r[5].toISOString() : '';
     if (f && (!x.first || f < x.first)) x.first = f;
     if (l && (!x.last || l > x.last)) { x.last = l; }
@@ -258,14 +282,14 @@ function activityStats_() {
     var apps = Object.keys(x.apps).sort(function (a, b) { return x.apps[b] < x.apps[a] ? -1 : 1; });
     return { username: u.username, name: u.name, church: (cm[u.church] || {}).name || u.church, admin: u.admin, disabled: u.disabled, guest: u.guest,
       lastSeen: x.last, firstSeen: x.first, lastLogin: u.lastLogin ? new Date(u.lastLogin).toISOString() : '',
-      days: x.days, days7: x.days7, days30: x.days30, minutes30: x.spans30 * 10, apps: apps };
+      days: x.days, days7: x.days7, days30: x.days30, minutes30: x.spans30 * 10, used30: Math.round((x.used30 || 0) / 60), apps: apps };
   });
-  var out = []; for (var i = 29; i >= 0; i--) { var dd = dayOf(nowMs - i * 864e5); out.push({ day: dd, n: Object.keys(daily[dd] || {}).length, m: dayMin[dd] || {}, q: dayReq[dd] || {} }); }
+  var out = []; for (var i = 29; i >= 0; i--) { var dd = dayOf(nowMs - i * 864e5); out.push({ day: dd, n: Object.keys(daily[dd] || {}).length, m: dayMin[dd] || {}, q: dayReq[dd] || {}, u: dayUse[dd] || {} }); }
   return { ok: true, users: users, daily: out, since: rows.length ? day_(rows[0][0]).replace(/^'/, '') : '' };
 }
 
 // ------------------------------------------------------------------ request handling
-function doGet() { return json_({ ok: true, app: 'MMC SongPoint server', version: 92 }); }
+function doGet() { return json_({ ok: true, app: 'MMC SongPoint server', version: 93 }); }
 
 function doPost(e) {
   var d;
@@ -293,6 +317,7 @@ function handle_(d) {
   var me = checkToken_(d.token);
   if (!me) return { ok: false, error: 'Please sign in again.', signedOut: true };
   touch_(me, d);   // when each person last used the app (Activity tab)
+  if (a === 'useTime') return useTime_(me, d);
   if (a === 'me') return { ok: true, user: publicUser_(me), church: churchPublic_(church_(me.church)) };
   if (me.visitor && VISITOR_OK.indexOf(a) < 0) return { ok: false, error: 'Visitors can only follow the performance.' };
   if (me.visitor && a === 'perfJoin' && String(d.code || '').replace(/\D/g, '') !== me.username.slice(8)) return { ok: false, error: 'Visitors can only follow the performance they joined.' };
