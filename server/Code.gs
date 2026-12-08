@@ -205,44 +205,48 @@ function failed_(username) {
 // ------------------------------------------------------------------ activity (Super Admin: who uses the app, and when)
 // The "Activity" tab: one row per person per day they used the app: when they first and last used it that day, how many
 // 10-minute spans they were active (roughly how long they used it) and which app (Android, Windows, browser…). Any
-// signed-in request counts, at most once every 10 minutes per person, so it costs next to nothing.
-var ACT = 'Activity', AHEAD = ['Date', 'Username', 'Name', 'Church', 'First seen', 'Last seen', 'Active (10-min spans)', 'App'];
+// signed-in request counts, at most once every 10 minutes per person, so it costs next to nothing. "Requests": every
+// signed-in request, counted in the cache and added to the row when it's written (from 2026-12-08).
+// (ACTHEAD: its own name: AHEAD is the Arrangements tab's, further down, and the later one wins)
+var ACT = 'Activity', ACTHEAD = ['Date', 'Username', 'Name', 'Church', 'First seen', 'Last seen', 'Active (10-min spans)', 'App', 'Requests'];
 function touch_(me, d) {
   if (!me || me.visitor) return;
   try {
-    var c = CacheService.getScriptCache(), k = 'seen:' + me.username;
-    if (c.get(k)) return;
-    c.put(k, '1', 600);
+    var c = CacheService.getScriptCache(), k = 'seen:' + me.username, rk = 'req:' + me.username;
+    var req = Number(c.get(rk) || 0) + 1;
+    if (c.get(k)) { c.put(rk, String(req), 21600); return; }
+    c.put(k, '1', 600); c.put(rk, '0', 21600);
     var lock = LockService.getScriptLock(); if (!lock.tryLock(3000)) return;
     try {
       var now = new Date(), day = Utilities.formatDate(now, Session.getScriptTimeZone(), 'yyyy-MM-dd'), app = String(d.client || '').slice(0, 60);
-      var sh = tab_(ACT, AHEAD), last = sh.getLastRow();
+      var sh = tab_(ACT, ACTHEAD), last = sh.getLastRow(); ensureHead_(sh, 9, 'Requests');
       if (last > 1) {
-        var start = Math.max(2, last - 400), v = sh.getRange(start, 1, last - start + 1, AHEAD.length).getValues();
+        var start = Math.max(2, last - 400), v = sh.getRange(start, 1, last - start + 1, ACTHEAD.length).getValues();
         for (var i = v.length - 1; i >= 0; i--) {
           if (day_(v[i][0]) !== day) break;   // the rows go in date order: today's are at the end
           if (String(v[i][1]) === me.username) {
             var apps = String(v[i][7] || '').split(' · ').filter(Boolean); if (app && apps.indexOf(app) < 0) apps.push(app);
-            sh.getRange(start + i, 6, 1, 3).setValues([[now, (Number(v[i][6]) || 0) + 1, apps.join(' · ')]]);
+            sh.getRange(start + i, 6, 1, 4).setValues([[now, (Number(v[i][6]) || 0) + 1, apps.join(' · '), (Number(v[i][8]) || 0) + req]]);
             return;
           }
         }
       }
-      sh.appendRow(["'" + day, me.username, me.name || '', me.church || HOME_CHURCH, now, now, 1, app]);
+      sh.appendRow(["'" + day, me.username, me.name || '', me.church || HOME_CHURCH, now, now, 1, app, req]);
     } finally { lock.releaseLock(); }
   } catch (e) {}
 }
 function activityStats_() {
   var tz = Session.getScriptTimeZone(), dayOf = function (ms) { return Utilities.formatDate(new Date(ms), tz, 'yyyy-MM-dd'); };
   var nowMs = Date.now(), d7 = dayOf(nowMs - 6 * 864e5), d30 = dayOf(nowMs - 29 * 864e5);
-  var sh = tab_(ACT, AHEAD), n = sh.getLastRow() - 1, rows = n > 0 ? sh.getRange(2, 1, n, AHEAD.length).getValues() : [];
-  var by = {}, daily = {}, dayMin = {};   // dayMin: day -> username -> minutes
+  var sh = tab_(ACT, ACTHEAD), n = sh.getLastRow() - 1, rows = n > 0 ? sh.getRange(2, 1, n, Math.min(ACTHEAD.length, sh.getLastColumn())).getValues() : [];
+  var by = {}, daily = {}, dayMin = {}, dayReq = {};   // dayMin / dayReq: day -> username -> minutes / requests
   rows.forEach(function (r) {
     var day = day_(r[0]).replace(/^'/, ''), u = String(r[1]); if (!u || !day) return;
     var x = by[u] = by[u] || { days: 0, days7: 0, days30: 0, spans30: 0, first: '', last: '', apps: {} };
     x.days++; if (day >= d7) x.days7++;
     if (day >= d30) { x.days30++; x.spans30 += Number(r[6]) || 0; (daily[day] = daily[day] || {})[u] = 1;
-      var dm = dayMin[day] = dayMin[day] || {}; dm[u] = (dm[u] || 0) + (Number(r[6]) || 0) * 10; }
+      var dm = dayMin[day] = dayMin[day] || {}; dm[u] = (dm[u] || 0) + (Number(r[6]) || 0) * 10;
+      if (Number(r[8])) { var dq = dayReq[day] = dayReq[day] || {}; dq[u] = (dq[u] || 0) + Number(r[8]); } }
     var f = r[4] instanceof Date ? r[4].toISOString() : '', l = r[5] instanceof Date ? r[5].toISOString() : '';
     if (f && (!x.first || f < x.first)) x.first = f;
     if (l && (!x.last || l > x.last)) { x.last = l; }
@@ -256,7 +260,7 @@ function activityStats_() {
       lastSeen: x.last, firstSeen: x.first, lastLogin: u.lastLogin ? new Date(u.lastLogin).toISOString() : '',
       days: x.days, days7: x.days7, days30: x.days30, minutes30: x.spans30 * 10, apps: apps };
   });
-  var out = []; for (var i = 29; i >= 0; i--) { var dd = dayOf(nowMs - i * 864e5); out.push({ day: dd, n: Object.keys(daily[dd] || {}).length, m: dayMin[dd] || {} }); }
+  var out = []; for (var i = 29; i >= 0; i--) { var dd = dayOf(nowMs - i * 864e5); out.push({ day: dd, n: Object.keys(daily[dd] || {}).length, m: dayMin[dd] || {}, q: dayReq[dd] || {} }); }
   return { ok: true, users: users, daily: out, since: rows.length ? day_(rows[0][0]).replace(/^'/, '') : '' };
 }
 
