@@ -6264,6 +6264,13 @@ $('#zOut').onclick = () => setZoom(zoom / 1.5);
     if (start && e.touches.length === 2) { e.preventDefault(); setZoom(start.z * dist(e.touches) / start.d, start.cx, start.cy); }
   }, { passive: false });
   body.addEventListener('touchend', e => { if (e.touches.length < 2) start = null; });
+  // Ctrl + mouse wheel (and pinching a laptop trackpad, which sends the same): zoom the music around the pointer
+  body.addEventListener('wheel', e => {
+    if (!e.ctrlKey) return;
+    e.preventDefault();
+    const r = body.getBoundingClientRect();
+    setZoom(zoom * Math.exp(-e.deltaY * (e.deltaMode ? 0.05 : 0.0025)), e.clientX - r.left, e.clientY - r.top);
+  }, { passive: false });
   // Song list: swipe left for the next song's sheet music, right for the previous one.
   let sw = null;
   body.addEventListener('touchstart', e => {
