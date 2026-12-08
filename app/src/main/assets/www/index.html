@@ -6546,9 +6546,10 @@ function showBeat(s, in6) {
     box.querySelector('.barrows').innerHTML = mids.map(arrowAt).join('');
   }
   let per = rate, playing = false, t0 = 0, kBase = 0, raf = 0, last = -2;
-  const kNow = now => playing ? kBase + (now - t0) / (60000 / per) : kBase;
+  // (never before where it was: a frame's own time stamp can be a moment earlier than the tap that started it)
+  const kNow = now => playing ? kBase + Math.max(0, now - t0) / (60000 / per) : kBase;
   const draw = k => {
-    const i = Math.floor(k) % beats, f = k - Math.floor(k);
+    k = Math.max(0, k); const i = Math.floor(k) % beats, f = k - Math.floor(k);
     // like a hand: quick off each beat (the rebound), slowest midway (the top of the bounce, the hook), quickening into the
     // next beat. Into 1: up the long curve slowing to a stop at the top, then accelerating down the downstroke.
     let L;
@@ -6559,7 +6560,7 @@ function showBeat(s, in6) {
     const hit = !playing && k === 0 ? -1 : f > 0.92 ? i : f < 0.12 ? (i - 1 + beats) % beats : -1;
     if (hit !== last) { box.querySelectorAll('.bpt').forEach(g => g.classList.toggle('on', +g.dataset.b === hit)); last = hit; }
   };
-  const frame = now => { raf = 0; draw(kNow(now)); if (playing) raf = requestAnimationFrame(frame); };
+  const frame = () => { raf = 0; if (playing) raf = requestAnimationFrame(frame); try { draw(kNow(performance.now())); } catch {} };   // (next frame asked for first: one bad frame can't stop it)
   const setPlaying = on => {
     const now = performance.now(); kBase = kNow(now); playing = on; t0 = now;
     cancelAnimationFrame(raf); raf = 0; if (on) raf = requestAnimationFrame(frame); else draw(kBase);
