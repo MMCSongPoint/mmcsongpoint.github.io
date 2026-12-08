@@ -10139,7 +10139,7 @@ function startApp(fresh = false) {
     flushLog();
     if (fresh || !usage || Date.now() - (usage.fetched || 0) > 3600000) loadUsage();
     if (navigator.onLine && auth.token) loadTextDocs();
-    if (navigator.onLine && auth.token) { loadKnown(); loadVerseCounts(); syncFavs(); loadTunes(); loadFirstLines(); mark('signed in: loading'); loadSettings(); loadShared(); loadSlideQueue(); pushSetup(); setTimeout(pushOpen, 1500); }
+    if (navigator.onLine && auth.token) { loadKnown(); loadVerseCounts(); syncFavs(); loadTunes(); loadFirstLines(); mark('signed in: loading'); loadSettings(); loadShared(); loadSlideQueue(); pushSetup(); if (aiTabOk()) setTimeout(aiChordScan, 5000); setTimeout(pushOpen, 1500); }
     if (navigator.onLine && auth.token) { loadKeyChecks(); loadSlideSecs(); shareNewPictures(); }
     if (navigator.onLine && auth.token) { loadApproved(); loadSlidesApproved(); }
     if (navigator.onLine && auth.token) loadArrangements(true);
