@@ -182,6 +182,9 @@
   .song.open .sub2 { flex-wrap: wrap; }
   .sub2 .keyb, .sub2 .startn { flex: none; height: 24px; min-width: 0; padding: 0 8px; border-radius: 12px; font-size: 13px; line-height: 22px; margin: 0; display: inline-flex; align-items: center; gap: 3px; flex-direction: row; }
   .sub2 .keyb .kspk { display: none; }
+  /* songs with sheet music have no ⋮: hold the sheet music icon (or the song's name) for the song's menu */
+  .song:has(.acts [data-act=sheet]) .dl.more { display: none; }
+  .song [data-act=sheet], .song .info { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
   .sub2 .keyb .pipe { width: 15px; height: 15px; }
   .sub2 .startn b { font-size: 13px; } .sub2 .startn b i { margin: 0 0 0 2px; }
   @media (max-width: 640px) {
@@ -9108,6 +9111,24 @@ function placeRowMenu(btn) {
     m.style.overflowY = 'auto';
   }
 }
+// press and hold a song's sheet music icon, or its name, for the song's menu (what ⋮ used to open)
+(() => {
+  let t = 0, x0 = 0, y0 = 0, held = 0;
+  const target = e => e.target.closest && e.target.closest('.song [data-act=sheet], .song .info');
+  document.addEventListener('pointerdown', e => {
+    const el = target(e); if (!el || (e.button && e.button !== 0)) return;
+    const more = el.closest('.song').querySelector('[data-act=more]'); if (!more) return;
+    x0 = e.clientX; y0 = e.clientY; clearTimeout(t);
+    t = setTimeout(() => { held = Date.now(); if (navigator.vibrate) navigator.vibrate(15); more.click(); placeRowMenu(el); }, 500);
+  }, true);
+  const cancel = () => clearTimeout(t);
+  document.addEventListener('pointerup', cancel, true); document.addEventListener('pointercancel', cancel, true);
+  document.addEventListener('pointermove', e => { if (Math.abs(e.clientX - x0) > 10 || Math.abs(e.clientY - y0) > 10) cancel(); }, true);
+  window.addEventListener('scroll', cancel, { passive: true, capture: true });
+  // the tap that ends a hold doesn't also open the music
+  document.addEventListener('click', e => { if (held && Date.now() - held < 800 && target(e)) { e.stopPropagation(); e.preventDefault(); held = 0; } }, true);
+  document.addEventListener('contextmenu', e => { if (target(e)) e.preventDefault(); }, true);
+})();
 function closeRowMenu() { $('#rowMenu').classList.remove('show'); rowMenuSong = null; }
 document.addEventListener('pointerdown', e => { if ($('#rowMenu').classList.contains('show') && !e.target.closest('#rowMenu') && !e.target.closest('[data-act=more]')) closeRowMenu(); }, true);
 window.addEventListener('scroll', closeRowMenu, { passive: true });
@@ -10160,7 +10181,7 @@ const TUTOR = [
     { el: () => tFirst('.song .play'), t: 'Play', x: 'Plays the recording. Once it\'s playing, pick your part (Soprano, Alto, Tenor, Bass).' },
     { el: () => tFirst('.song .keyb'), t: 'Key', x: 'Tap to hear the starting note. Hold, then drag up or down to change the key.' },
     { el: () => tFirst('.song [data-act=sheet]'), t: 'Sheet Music', x: 'Opens the song: sheet music, chords and slides.' },
-    { el: () => tFirst('.song [data-act=more]'), t: 'More', x: 'Favorites, save for offline, and chord sheet options.' },
+    { el: () => tFirst('.song .acts [data-act=sheet]') || tFirst('.song [data-act=more]'), t: 'More', x: 'Press and hold the sheet music icon (or ⋮ on songs without sheet music) for favorites, saving for offline, and chord sheet options.' },
     { el: '#pipeBtn', t: 'Pitch Pipe', x: 'Play any starting note.' },
     { el: () => $('#menuBtn').style.display === 'none' ? $('#whoAv') : $('#menuBtn'), t: 'Menu', x: 'Your initial opens the menu: song lists, performing together, settings, switching user, and this tutorial.' } ] },
   { id: 'viewer', icon: '♫', t: 'Sheet Music and Chords', d: 'Changing key, lyrics, section order, moving through a song', steps: [
