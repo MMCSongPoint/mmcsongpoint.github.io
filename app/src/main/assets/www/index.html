@@ -846,6 +846,8 @@
      each item on its own rounded card */
   .drawer { width: min(330px, 86vw); gap: 4px; }
   .dhead { justify-content: flex-end; padding: 2px 0 4px; }
+  #drawerClose { display: none; }   /* tap outside the menu to close it */
+  .dhead:has(#dTitle[hidden]) { display: none; }
   .dhead:has(#dTitle:not([hidden])) { justify-content: space-between; padding-left: 10px; }
   .dacct { background: var(--row); border-radius: 22px; margin: 2px 0 8px; overflow: hidden; }
   .dacctTop { width: 100%; display: flex; align-items: center; gap: 12px; background: none; border: 0; padding: 12px 10px 12px 12px; font: inherit; color: var(--text); text-align: left; cursor: pointer; }
