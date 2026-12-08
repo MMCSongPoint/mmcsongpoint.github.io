@@ -208,8 +208,9 @@ function failed_(username) {
 // signed-in request counts, at most once every 10 minutes per person, so it costs next to nothing. "Requests": every
 // signed-in request, counted in the cache and added to the row when it's written (from 2026-12-08).
 // (ACTHEAD: its own name: AHEAD is the Arrangements tab's, further down, and the later one wins)
-// "Seconds in app": what the app itself measured (on screen and in use), sent every few minutes (from 2026-12-08).
-var ACT = 'Activity', ACTHEAD = ['Date', 'Username', 'Name', 'Church', 'First seen', 'Last seen', 'Active (10-min spans)', 'App', 'Requests', 'Seconds in app'];
+// "Seconds in app": what the app itself measured (on screen and in use), from 2026-12-08: the minutes of the day it was
+// in use on any of the person's devices ("Minutes map": 1,440 bits as hex), so two devices at once count once.
+var ACT = 'Activity', ACTHEAD = ['Date', 'Username', 'Name', 'Church', 'First seen', 'Last seen', 'Active (10-min spans)', 'App', 'Requests', 'Seconds in app', 'Minutes map'];
 function touch_(me, d) {
   if (!me || me.visitor) return;
   try {
@@ -236,24 +237,33 @@ function touch_(me, d) {
     } finally { lock.releaseLock(); }
   } catch (e) {}
 }
-// The app's own measure of time in use: d.days = { 'yyyy-MM-dd': seconds } (each up to a day; the last two weeks)
+// The app's own measure of time in use: d.mins = { 'yyyy-MM-dd': [minute of the day, …] } (the last two weeks). Merged
+// into the day's map, so a minute used on two devices counts once; "Seconds in app" = minutes marked × 60.
+function useMapAdd_(hex, mins) {
+  var b = []; for (var i = 0; i < 360; i++) b.push(parseInt((hex || '').charAt(i) || '0', 16) || 0);
+  mins.forEach(function (m) { m = Math.floor(Number(m)); if (m >= 0 && m < 1440) b[m >> 2] |= 8 >> (m & 3); });
+  var n = 0, out = b.map(function (x) { n += (x & 1) + (x >> 1 & 1) + (x >> 2 & 1) + (x >> 3 & 1); return x.toString(16); }).join('');
+  return { hex: out, secs: n * 60 };
+}
 function useTime_(me, d) {
   if (me.visitor) return { ok: true };
-  var days = d.days || {}, tz = Session.getScriptTimeZone(), today = Utilities.formatDate(new Date(), tz, 'yyyy-MM-dd');
+  var days = d.mins || {}, tz = Session.getScriptTimeZone(), today = Utilities.formatDate(new Date(), tz, 'yyyy-MM-dd');
   var oldest = Utilities.formatDate(new Date(Date.now() - 14 * 864e5), tz, 'yyyy-MM-dd'), got = {};
-  Object.keys(days).forEach(function (k) { var v = Math.round(Number(days[k]) || 0); if (/^\d{4}-\d\d-\d\d$/.test(k) && k >= oldest && k <= today && v > 0) got[k] = Math.min(v, 86400); });
+  Object.keys(days).forEach(function (k) { if (/^\d{4}-\d\d-\d\d$/.test(k) && k >= oldest && k <= today && (days[k] || []).length) got[k] = days[k].slice(0, 1440); });
   if (!Object.keys(got).length) return { ok: true };
   var lock = LockService.getScriptLock(); lock.waitLock(15000);
   try {
-    var sh = tab_(ACT, ACTHEAD); ensureHead_(sh, 10, 'Seconds in app');
-    var last = sh.getLastRow(), start = Math.max(2, last - 1500), v = last > 1 ? sh.getRange(start, 1, last - start + 1, 10).getValues() : [];
+    var sh = tab_(ACT, ACTHEAD); ensureHead_(sh, 10, 'Seconds in app'); ensureHead_(sh, 11, 'Minutes map');
+    var last = sh.getLastRow(), start = Math.max(2, last - 1500), v = last > 1 ? sh.getRange(start, 1, last - start + 1, 11).getValues() : [];
     Object.keys(got).sort().forEach(function (day) {
       for (var i = v.length - 1; i >= 0; i--) {
         if (day_(v[i][0]).replace(/^'/, '') === day && String(v[i][1]) === me.username) {
-          v[i][9] = (Number(v[i][9]) || 0) + got[day]; sh.getRange(start + i, 10).setValue(v[i][9]); return;
+          var r = useMapAdd_(String(v[i][10] || ''), got[day]); v[i][9] = r.secs; v[i][10] = r.hex;
+          sh.getRange(start + i, 10, 1, 2).setValues([[r.secs, "'" + r.hex]]); return;
         }
       }
-      var now = new Date(); sh.appendRow(["'" + day, me.username, me.name || '', me.church || HOME_CHURCH, now, now, 0, String(d.client || '').slice(0, 60), 0, got[day]]);
+      var now = new Date(), r2 = useMapAdd_('', got[day]);
+      sh.appendRow(["'" + day, me.username, me.name || '', me.church || HOME_CHURCH, now, now, 0, String(d.client || '').slice(0, 60), 0, r2.secs, "'" + r2.hex]);
     });
   } finally { lock.releaseLock(); }
   return { ok: true };
@@ -289,7 +299,7 @@ function activityStats_() {
 }
 
 // ------------------------------------------------------------------ request handling
-function doGet() { return json_({ ok: true, app: 'MMC SongPoint server', version: 93 }); }
+function doGet() { return json_({ ok: true, app: 'MMC SongPoint server', version: 94 }); }
 
 function doPost(e) {
   var d;

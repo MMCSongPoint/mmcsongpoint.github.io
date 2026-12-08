@@ -6997,7 +6997,8 @@ async function serverUp() {
 }
 // ---- Time in the app (for the Super Admin's App Usage screen): counted here, every 15 s, while the app is on screen
 // and in use: touched, clicked, scrolled or typed in the last 5 minutes, or presenting, following/leading, or playing.
-// Kept per day on the device and sent every few minutes and when it's put away (nothing lost offline).
+// Kept as the minutes of each day it was in use (so the server can merge devices: a minute on two counts once), on the
+// device until sent: every few minutes and when it's put away (nothing lost offline).
 const USE_TICK = 15, USE_IDLE = 5 * 60e3;
 let useLastInput = Date.now(), useSending = false;
 ['pointerdown', 'keydown', 'wheel', 'touchstart', 'scroll'].forEach(ev => addEventListener(ev, () => { useLastInput = Date.now(); }, { passive: true, capture: true }));
@@ -7011,15 +7012,16 @@ function useBusy() {
 setInterval(() => {
   if (!auth.token || isVisitor() || document.visibilityState !== 'visible') return;
   if (Date.now() - useLastInput > USE_IDLE && !useBusy()) return;
-  const p = store.get('useTimePend', {}), k = useDay(); p[k] = (p[k] || 0) + USE_TICK; store.set('useTimePend', p);
+  const d = new Date(), m = d.getHours() * 60 + d.getMinutes(), p = store.get('useMinPend', {}), k = useDay();
+  const l = p[k] = p[k] || []; if (!l.includes(m)) { l.push(m); store.set('useMinPend', p); }
 }, USE_TICK * 1000);
 async function sendUseTime() {
-  const p = store.get('useTimePend', {}); if (useSending || !auth.token || !navigator.onLine || !Object.keys(p).length) return;
+  const p = store.get('useMinPend', {}); if (useSending || !auth.token || !navigator.onLine || !Object.keys(p).length) return;
   useSending = true;
   try {
-    const r = await api('useTime', { days: p });
+    const r = await api('useTime', { mins: p });
     if (r && r.ok) {   // take off what was sent (more may have been counted meanwhile)
-      const now = store.get('useTimePend', {}); Object.keys(p).forEach(k => { now[k] = (now[k] || 0) - p[k]; if (now[k] <= 0) delete now[k]; }); store.set('useTimePend', now);
+      const now = store.get('useMinPend', {}); Object.keys(p).forEach(k => { now[k] = (now[k] || []).filter(m => !p[k].includes(m)); if (!now[k].length) delete now[k]; }); store.set('useMinPend', now);
     }
   } catch {} finally { useSending = false; }
 }
