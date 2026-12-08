@@ -79,6 +79,16 @@ function createMain() {
   });
   main.once('ready-to-show', () => { main.maximize(); main.show(); });
   main.loadURL(SITE);
+  // Ctrl+R or F5: reload (the app has no menu bar, which is where Electron's own reload shortcut lives); Ctrl+Shift+R
+  // also skips the cache, for when an update to the web app hasn't shown yet
+  main.webContents.on('before-input-event', (e, i) => {
+    if (i.type !== 'keyDown') return;
+    const k = String(i.key || '').toLowerCase();
+    if (k === 'f5' || ((i.control || i.meta) && k === 'r')) {
+      e.preventDefault();
+      if (i.shift || k === 'f5') main.webContents.reloadIgnoringCache(); else main.webContents.reload();
+    }
+  });
   // no internet and nothing saved yet: the copy that came with the app
   main.webContents.on('did-fail-load', (e, code, desc, url, isMain) => {
     if (isMain && code !== -3 && !url.startsWith('file:')) main.loadFile(path.join(__dirname, 'offline', 'index.html')).catch(() => {});
