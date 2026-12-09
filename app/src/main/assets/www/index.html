@@ -71,6 +71,8 @@
   #syncIcon { display: none; color: var(--muted); margin-left: 8px; animation: spin 1s linear infinite; flex: none; }
   body.syncing #syncIcon { display: inline-block; }
   #brandIcon { cursor: pointer; }
+  #brandIcon.haslogo { background: transparent center / contain no-repeat; color: transparent; }
+  .chlogo { display: flex; align-items: center; gap: 10px; margin-top: 10px; } .chlogo img, .chlogo .none { width: 56px; height: 56px; border-radius: 10px; object-fit: contain; background: var(--bg); border: 1px solid var(--line); display: grid; place-items: center; color: var(--muted); font-size: 12px; }
 
   .search { position: relative; }
   .search input { width: 100%; padding: 13px 44px 13px 44px; font-size: 17px; border-radius: 14px;
@@ -1449,6 +1451,7 @@
 <div class="qrscan" id="qrScan"><video playsinline muted></video><div class="qrframe"></div><p class="qrtip">Point the camera at the leader's QR code</p><button class="pbtn" id="qrScanCancel">Cancel</button></div>
 <button class="perfpill" id="perfPill"></button>
 <input type="file" id="photoFile" accept="image/*" hidden>
+<input type="file" id="logoFile" accept="image/*" hidden>
 <input type="file" id="chordFile" accept=".cho,.chordpro,.chopro,.crd,.pro,.onsong,.txt,text/plain" hidden>
 
 <div class="presenter" id="presenter">
@@ -1858,6 +1861,28 @@ const myPrivate = () => PRIVATE_PREFIX + curUser();
 const bookLabel = c => { if (c === myPrivate()) return 'My Songs'; if (!isPrivateBook(c)) return c; const x = sharedSongs.find(y => y.book === c); return 'Shared by ' + (x ? x.fromName : c.slice(PRIVATE_PREFIX.length)); };
 const goneKeys = new Set();
 let sharedSongs = store.get('sharedSongs', []), sharedKeys = new Set(sharedSongs.map(x => x.song));
+// the church's logo (Menu › Churches): kept on this device as a picture, so it shows straight away and offline. Shown
+// in the header, as the browser tab's icon, and on the welcome slide.
+let logoImg = null;
+function churchLogoApply() {
+  const c = !signedOut() && church, want = c && c.logo ? c.id + '|' + c.logo : '', have = store.get('churchLogo', null);
+  const data = have && have.key === want ? have.data : '';
+  const bi = $('#brandIcon'); bi.classList.toggle('haslogo', !!data); bi.style.backgroundImage = data ? `url("${data}")` : '';
+  if (data) { const l = document.querySelector('link[rel="icon"]'); if (l) { l.type = 'image/png'; l.href = data; } }
+  logoImg = null; if (data) { const im = new Image(); im.onload = () => { logoImg = im; }; im.src = data; }
+  if (want && !data && navigator.onLine && !churchLogoApply.busy) {   // not on this device yet: get it
+    churchLogoApply.busy = true;
+    (async () => {
+      try {
+        let b; try { b = await (await fetch(mediaUrl(c.logo))).blob(); if (!/^image\//.test(b.type)) throw 0; } catch { b = await (await fetch(await relayFile(c.logo))).blob(); }
+        const d = await new Promise(r => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.readAsDataURL(b); });
+        store.set('churchLogo', { key: want, data: d });
+      } catch {}
+      churchLogoApply.busy = false; if (store.get('churchLogo', {}).key === want) churchLogoApply();
+    })();
+  }
+  if (!want && have) store.set('churchLogo', null);
+}
 function setChurch(c, rebuild = true) {
   const was = JSON.stringify(church); church = c || null; store.set('church', church);
   try {   // each account signed in on this device remembers its church's colour (for the Switch buttons)
@@ -1870,6 +1895,7 @@ function setChurch(c, rebuild = true) {
   $('#appName').textContent = churchAppName(); document.title = churchAppName();
   if ($('#lockTitle')) $('#lockTitle').textContent = churchAppName();
   churchIcon(signedOut() ? NEUTRAL : (church && church.accent) || '#72173b');
+  churchLogoApply();
   // the installed app (desktop / home-screen icon and name) follows the church too: each has its own install file,
   // made by .github/scripts/church_icons.py. Chrome asks once before it changes an installed app's icon.
   const known = ['martindale', 'cambridge', 'ephrata', 'parkview', 'shiloh'], cid = !signedOut() && known.includes((church && church.id) || HOME_CHURCH) ? (church && church.id) || HOME_CHURCH : '';
@@ -5938,10 +5964,13 @@ const welcomeText = () => store.get('prWelcomeText', `Welcome\n${church && churc
 function welcomeCanvas(text) {
   const W = 1920, H = 1080, c = document.createElement('canvas'); c.width = W; c.height = H;
   const g = c.getContext('2d'); g.fillStyle = '#000'; g.fillRect(0, 0, W, H);
-  const lines = text.split('\n').map(x => x.trim()).filter(Boolean); if (!lines.length) return c;
+  const lines = text.split('\n').map(x => x.trim()).filter(Boolean);
+  const L = logoImg && store.get('prWelcomeLogo', true) ? 300 : 0;   // the church's logo above the words
+  if (!lines.length && !L) return c;
   const fit = (t, px, weight) => { let z = px; do { g.font = `${weight} ${z}px "Segoe UI", Roboto, Helvetica, Arial, sans-serif`; z -= 4; } while (g.measureText(t).width > W - 200 && z > 24); return z + 4; };
-  const sizes = lines.map((t, i) => fit(t, i ? 84 : 170, i ? 500 : 700)), gap = 34, total = sizes.reduce((a, z) => a + z, 0) + gap * (lines.length - 1) + 60;
+  const sizes = lines.map((t, i) => fit(t, i ? 84 : 170, i ? 500 : 700)), gap = 34, total = sizes.reduce((a, z) => a + z, 0) + gap * Math.max(0, lines.length - 1) + (lines.length ? 60 : 0) + (L ? L + 50 : 0);
   let y = (H - total) / 2;
+  if (L) { const k = Math.min(L / logoImg.naturalWidth, L / logoImg.naturalHeight), w = logoImg.naturalWidth * k, h = logoImg.naturalHeight * k; g.drawImage(logoImg, (W - w) / 2, y + (L - h) / 2, w, h); y += L + 50; }
   g.fillStyle = '#fff'; g.textAlign = 'center'; g.textBaseline = 'top';
   lines.forEach((t, i) => {
     g.font = `${i ? 500 : 700} ${sizes[i]}px "Segoe UI", Roboto, Helvetica, Arial, sans-serif`; g.globalAlpha = i ? 0.88 : 1;
@@ -7755,6 +7784,7 @@ async function openChurches() {
     <label class="field"><span>Church Name</span><input type="text" data-k="name" value="${esc(c.name)}" maxlength="60" ${noFill}></label>
     <label class="field"><span>App Name</span><input type="text" data-k="appName" value="${esc(c.appName)}" maxlength="40" ${noFill}></label>
     <div class="chcolor"><input type="color" data-k="accent" value="${esc(c.accent || '#72173b')}" aria-label="Colour"><span class="m">${c.accent ? esc(c.accent.toUpperCase()) : 'The standard SongPoint maroon'}</span>${c.accent ? '<button class="pbtn ghost" data-reset="1" style="font-size:13px;padding:4px 10px">Standard Colour</button>' : ''}</div>
+    <div class="chlogo">${c.logo ? `<img src="${esc(mediaUrl(c.logo))}" alt="">` : '<span class="none">No logo</span>'}<button class="pbtn ghost" data-logo="set">${c.logo ? 'Change Logo' : 'Choose a Logo'}</button>${c.logo ? '<button class="pbtn ghost" data-logo="off">Remove</button>' : ''}</div>
     <div class="m">Books</div>
     <div class="chbooks">${books.map(b => `<label><input type="checkbox" value="${esc(b)}"${!Array.isArray(c.books) || c.books.includes(b) ? ' checked' : ''}>${esc(b)}</label>`).join('')}</div>
     <button class="pbtn" data-save="1">Save</button>
@@ -7764,6 +7794,11 @@ $('#churchesBtn').onclick = openChurches;
 $('#churchesList').addEventListener('input', e => { if (e.target.type === 'color') { e.target.dataset.touched = '1'; e.target.closest('.chcard').querySelector('.chswatch').style.background = e.target.value; } });
 $('#churchesList').addEventListener('click', async e => {
   const card = e.target.closest('.chcard'); if (!card) return;
+  const lg = e.target.closest('[data-logo]');
+  if (lg) {
+    if (lg.dataset.logo === 'off') return churchLogoSave(card.dataset.ch, '');
+    logoFor = card.dataset.ch; $('#logoFile').value = ''; return $('#logoFile').click();
+  }
   const reset = e.target.closest('[data-reset]'), save = e.target.closest('[data-save]'); if (!reset && !save) return;
   const id = card.dataset.ch, col = card.querySelector('[data-k=accent]');
   const data = { id, name: card.querySelector('[data-k=name]').value.trim(), appName: card.querySelector('[data-k=appName]').value.trim(), books: [...card.querySelectorAll('.chbooks input:checked')].map(x => x.value) };
@@ -7776,6 +7811,28 @@ $('#churchesList').addEventListener('click', async e => {
     openChurches();
   } catch { toast('Connect to the internet to save'); }
 });
+// a logo picked for a church: made at most 512 pixels square (see-through around it, if it isn't square), as a PNG
+let logoFor = '';
+$('#logoFile').onchange = async () => {
+  const f = $('#logoFile').files[0]; if (!f || !logoFor) return;
+  try {
+    const bm = await createImageBitmap(f), S = 512, k = Math.min(1, S / Math.max(bm.width, bm.height)), w = Math.round(bm.width * k), h = Math.round(bm.height * k);
+    const side = Math.max(w, h), c = document.createElement('canvas'); c.width = c.height = side;
+    c.getContext('2d').drawImage(bm, (side - w) / 2, (side - h) / 2, w, h);
+    await churchLogoSave(logoFor, c.toDataURL('image/png'));
+  } catch { toast('That picture couldn\'t be opened'); }
+};
+async function churchLogoSave(id, png) {
+  toast(png ? 'Saving the logo…' : 'Removing the logo…', 2000);
+  try {
+    const r = await api('setChurchLogo', { church: id, png });
+    if (!r.ok) return toast(r.error || 'Couldn\'t save the logo');
+    churchList = r.churches; const mine = r.churches.find(c => c.id === (auth.user.church || HOME_CHURCH));
+    if (mine && mine.id === id && png) store.set('churchLogo', { key: id + '|' + mine.logo, data: png });
+    if (mine) setChurch(Object.assign({}, church, mine), false);
+    toast(png ? 'Logo saved' : 'Logo removed'); if ($('#churchesPanel').classList.contains('show')) openChurches();
+  } catch { toast('Connect to the internet to save the logo'); }
+}
 function showTemp(name, username, temp, verb, must = true) {
   $('#tempBox').style.display = '';
   $('#tempBox').innerHTML = `<b>${esc(verb)} ${esc(name)}</b><p class="m" style="margin:6px 0 0">Give them these to sign in.${must ? ' They\'ll pick their own password right away.' : ''}</p>

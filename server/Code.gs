@@ -39,7 +39,7 @@ function churches_() {
 }
 function saveChurches_(list) { PropertiesService.getScriptProperties().setProperty('churches', JSON.stringify(list)); }
 function church_(id) { var l = churches_(); return l.filter(function (c) { return c.id === id; })[0] || l[0]; }
-function churchPublic_(c) { return { id: c.id, name: c.name, appName: c.appName || 'SongPoint', accent: c.accent || '', books: Array.isArray(c.books) ? c.books : null, ccli: c.ccli || '' }; }
+function churchPublic_(c) { return { id: c.id, name: c.name, appName: c.appName || 'SongPoint', accent: c.accent || '', books: Array.isArray(c.books) ? c.books : null, ccli: c.ccli || '', logo: c.logo || '', logoAt: c.logoAt || '' }; }
 function rowChurch_(v) { return String(v || '').trim() || HOME_CHURCH; }
 function churchMap_() { var m = {}; users_().forEach(function (u) { m[u.username] = u.church; }); return m; }
 function sameChurch_(me, u) { return !!me.super || (u && u.church === me.church); }
@@ -58,6 +58,24 @@ function saveChurch_(d) {
   saveChurches_(list);
   return { ok: true, churches: list.map(churchPublic_) };
 }
+// a church's logo: a PNG (the app makes it at most 512 pixels square) kept as "Church Files/<church>/Logo.png", readable
+// with the link (the app shows it in the header, the browser tab and the welcome slide); empty takes it away
+function setChurchLogo_(me, d) {
+  var id = String(d.church || me.church), list = churches_(), x = list.filter(function (y) { return y.id === id; })[0];
+  if (!x) return { ok: false, error: 'No such church.' };
+  if (!me.super && !(me.admin && me.church === id)) return { ok: false, error: 'Only that church\'s admins can change its logo.' };
+  var data = String(d.png || ''), old = x.logo;
+  if (data) {
+    var m = data.match(/^data:image\/png;base64,([A-Za-z0-9+\/=]+)$/); if (!m || data.length > 3000000) return { ok: false, error: 'That picture couldn\'t be used.' };
+    var root = folder_('Church Files'), it = root.getFoldersByName(id), dir = it.hasNext() ? it.next() : root.createFolder(id);
+    var f = dir.createFile(Utilities.newBlob(Utilities.base64Decode(m[1]), 'image/png', 'Logo.png'));
+    try { f.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW); } catch (e) {}
+    x.logo = f.getId(); x.logoAt = new Date().toISOString();
+  } else { x.logo = ''; x.logoAt = new Date().toISOString(); }
+  if (old) try { DriveApp.getFileById(old).setTrashed(true); } catch (e) {}
+  saveChurches_(list);
+  return { ok: true, churches: list.map(churchPublic_) };
+}
 function setUserChurch_(d) {
   var u = findUser_(d.username); if (!u) return { ok: false, error: 'No such user.' };
   var id = String(d.church || ''); if (!churches_().some(function (c) { return c.id === id; })) return { ok: false, error: 'No such church.' };
@@ -66,7 +84,7 @@ function setUserChurch_(d) {
 }
 var ROUNDS = 2000;
 // A guest account (shared, e.g. for visiting musicians): views songs and follows presentations; nothing else.
-var GUEST_BLOCKED = ['listLink', 'setPhoto', 'shareSong', 'sharedAdd', 'sharedDismiss', 'chordIssueAdd', 'chordIssueDelete', 'changePassword', 'buildSlides', 'slidesExists', 'replaceSlides', 'finalizeSlides', 'chordUpload',
+var GUEST_BLOCKED = ['setChurchLogo', 'listLink', 'setPhoto', 'shareSong', 'sharedAdd', 'sharedDismiss', 'chordIssueAdd', 'chordIssueDelete', 'changePassword', 'buildSlides', 'slidesExists', 'replaceSlides', 'finalizeSlides', 'chordUpload',
   'listSave', 'listDelete', 'listShare', 'listsImport', 'setArrangement', 'deleteArrangement', 'perfHost', 'perfRemote', 'perfRemoteCode', 'perfChurch', 'log', 'slideUpload', 'listPeople', 'favsSync', 'slideOffice'];
 // A visitor (joined by QR code, no account) can only follow the performance they joined.
 var VISITOR_OK = ['me', 'perfJoin', 'perfSend', 'perfPoll', 'perfState', 'file', 'slideDeck', 'deckFile', 'slideLive', 'getArrangements', 'slideSections',
@@ -392,7 +410,7 @@ function activityStats_() {
 }
 
 // ------------------------------------------------------------------ request handling
-function doGet() { return json_({ ok: true, app: 'MMC SongPoint server', version: 102 }); }
+function doGet() { return json_({ ok: true, app: 'MMC SongPoint server', version: 103 }); }
 
 function doPost(e) {
   var d;
@@ -529,6 +547,7 @@ function handle_(d) {
   if (a === 'setUserList') return setUserList_(me, d);
   if (a === 'setUserBooks') return setUserBooks_(me, d);
   if (a === 'setPhoto') return setPhoto_(me, d);
+  if (a === 'setChurchLogo') return setChurchLogo_(me, d);
   if (a === 'ssImport') return ssImport_(me, d);   // SongSelect downloads -> chord sheet, sheet music and slides
   if (a === 'ssImages') return ssImages_(d);
   if (a === 'ssInbox') return ssInbox_(me, d);
