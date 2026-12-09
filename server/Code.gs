@@ -410,7 +410,7 @@ function activityStats_() {
 }
 
 // ------------------------------------------------------------------ request handling
-function doGet() { return json_({ ok: true, app: 'MMC SongPoint server', version: 103 }); }
+function doGet() { return json_({ ok: true, app: 'MMC SongPoint server', version: 104 }); }
 
 function doPost(e) {
   var d;
@@ -547,6 +547,7 @@ function handle_(d) {
   if (a === 'setUserList') return setUserList_(me, d);
   if (a === 'setUserBooks') return setUserBooks_(me, d);
   if (a === 'setPhoto') return setPhoto_(me, d);
+  if (a === 'setChurchLogo') return setChurchLogo_(me, d);
   if (a === 'setChurchLogo') return setChurchLogo_(me, d);
   if (a === 'ssImport') return ssImport_(me, d);   // SongSelect downloads -> chord sheet, sheet music and slides
   if (a === 'ssImages') return ssImages_(d);
