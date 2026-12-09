@@ -71,6 +71,14 @@
   #syncIcon { display: none; color: var(--muted); margin-left: 8px; animation: spin 1s linear infinite; flex: none; }
   body.syncing #syncIcon { display: inline-block; }
   #brandIcon { cursor: pointer; }
+  .vcmodes { display: flex; gap: 6px; margin-bottom: 10px; overflow-x: auto; } .vcmodes button { flex: 1; white-space: nowrap; }
+  .vcmodes button.on { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+  .vcread { display: flex; align-items: center; gap: 14px; margin-bottom: 8px; } .vcnote { font-size: 34px; font-weight: 700; min-width: 84px; }
+  .vcbar { flex: 1; height: 10px; border-radius: 5px; background: linear-gradient(90deg, #f85149 0 15%, #d29922 15% 35%, #3fb950 35% 65%, #d29922 65% 85%, #f85149 85%); position: relative; opacity: .85; }
+  .vcbar i { position: absolute; top: -5px; width: 4px; height: 20px; border-radius: 2px; background: var(--text); left: 50%; transform: translateX(-50%); transition: left .08s; }
+  #vcCanvas { width: 100%; height: max(260px, calc(100vh - 380px)); display: block; border-radius: 12px; background: #0d0d0f; touch-action: none; }
+  .vcside { margin-top: 10px; display: grid; gap: 8px; } .vcside p { margin: 0; color: var(--muted); font-size: 14px; } .vcside .row { display: flex; gap: 8px; flex-wrap: wrap; } .vcside .row .pbtn { flex: 1; }
+  .vcbig { font-size: 20px; font-weight: 700; color: var(--text) !important; }
   #brandIcon.haslogo { background: transparent center / contain no-repeat; color: transparent; }
   .chlogo { display: flex; align-items: center; gap: 10px; margin-top: 10px; } .chlogo img, .chlogo .none { width: 56px; height: 56px; border-radius: 10px; object-fit: contain; background: var(--bg); border: 1px solid var(--line); display: grid; place-items: center; color: var(--muted); font-size: 12px; }
 
@@ -1366,6 +1374,19 @@
   </div>
 </div>
 
+<div class="panel" id="vcPanel">
+  <div class="phead">
+    <button class="icon" data-close="vcPanel" aria-label="Back"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M15 5l-7 7 7 7"/></svg></button>
+    <h2>Vocal Coach (Beta)</h2>
+  </div>
+  <div class="pbody">
+    <div class="vcmodes"><button class="pbtn ghost on" data-vm="live">Live Pitch</button><button class="pbtn ghost" data-vm="range">Vocal Range</button><button class="pbtn ghost" data-vm="record">Record</button><button class="pbtn ghost" data-vm="cal">Latency</button></div>
+    <div class="vcread"><div class="vcnote" id="vcNote">–</div><div style="flex:1"><div class="vcbar"><i id="vcNeedle"></i></div><small id="vcCents" style="color:var(--muted)">Start the microphone and sing</small></div></div>
+    <canvas id="vcCanvas"></canvas>
+    <div class="vcside" id="vcSide"></div>
+  </div>
+</div>
+
 <div class="panel" id="churchesPanel">
   <div class="phead">
     <button class="icon" data-close="churchesPanel" aria-label="Back"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M15 5l-7 7 7 7"/></svg></button>
@@ -1753,6 +1774,7 @@
   <h3>Settings</h3>
   <p id="acctLine" style="margin:0 0 4px"></p>
   <button class="act" id="usersBtn">Manage Users</button>
+  <button class="act" id="vcBtn" style="display:none">Vocal Coach (Beta)</button>
   <button class="act" id="logoBtn" style="display:none">Church Logo</button>
   <button class="act" id="churchesBtn" style="display:none">Churches (Super Admin)</button>
   <button class="act" id="appUseBtn">App Usage (Who Uses the App)</button>
@@ -7806,6 +7828,7 @@ function renderWelcome() {
   $('#dReviewSlides').hidden = !isLibAdmin();
   $('#midiBtn').style.display = isSuper() ? '' : 'none';
   $('#churchesBtn').style.display = isSuper() ? '' : 'none';
+  $('#vcBtn').style.display = isSuper() ? '' : 'none';
   $('#logoBtn').style.display = isAdmin() && !signedOut() ? '' : 'none';
   $('#recordsBtn').style.display = isSuper() ? '' : 'none';
   $('#appUseBtn').style.display = isSuper() ? '' : 'none';
@@ -7925,6 +7948,217 @@ async function churchLogoSave(id, png) {
     if (logoBoxDraw) logoBoxDraw();
   } catch { toast('Connect to the internet to save the logo'); }
 }
+// ---- Vocal Coach (beta: the Super Admin only for now) ----
+// Live pitch on a scrolling note grid, a vocal range finder, record a take and play it back over its pitch, and a
+// speaker-to-microphone latency test. The microphone runs raw (no echo cancelling / noise suppression / auto gain) so
+// pitch is measured as sung. Pitch: YIN on 2048 samples, halved to about 22–24 kHz, about 30 times a second.
+const vc = { ctx: null, stream: null, src: null, an: null, buf: null, sr: 0, on: false, hist: [], center: null, target: null, mode: 'live', raf: 0, frame: 0, sm: [],
+  rec: null, take: null, audio: null, rv: 0, range: null, cal: '' };
+const VC_NAMES = ['C', 'C♯', 'D', 'E♭', 'E', 'F', 'F♯', 'G', 'A♭', 'A', 'B♭', 'B'];
+const vcName = m => { const r = Math.round(m); return VC_NAMES[((r % 12) + 12) % 12] + (Math.floor(r / 12) - 1); };
+const VC_TYPES = [['Bass', 40, 64], ['Baritone', 43, 67], ['Tenor', 48, 72], ['Alto', 53, 77], ['Mezzo-soprano', 57, 81], ['Soprano', 60, 84]];
+const vcType = (lo, hi) => VC_TYPES.reduce((b, t) => { const d = Math.abs(lo - t[1]) + Math.abs(hi - t[2]); return d < b[1] ? [t[0], d] : b; }, ['', 1e9])[0];
+const vcRange = () => store.get('vcRange', null);
+function vcYin(x, sr) {
+  const W = x.length >> 1, d = new Float32Array(W);
+  for (let tau = 1; tau < W; tau++) { let s = 0; for (let i = 0; i < W; i++) { const v = x[i] - x[i + tau]; s += v * v; } d[tau] = s; }
+  let run = 0; d[0] = 1; for (let tau = 1; tau < W; tau++) { run += d[tau]; d[tau] = run ? d[tau] * tau / run : 1; }
+  const lo = Math.floor(sr / 1100), hi = Math.min(W - 2, Math.ceil(sr / 65));
+  for (let t = lo; t <= hi; t++) if (d[t] < 0.15) {
+    while (t + 1 <= hi && d[t + 1] < d[t]) t++;
+    const a = d[t - 1], b = d[t], c = d[t + 1], den = a - 2 * b + c;
+    return sr / (t + (den ? (a - c) / (2 * den) : 0));
+  }
+  return 0;
+}
+function vcSample() {
+  const b = vc.buf; vc.an.getFloatTimeDomainData(b);
+  let e = 0; for (let i = 0; i < b.length; i++) e += b[i] * b[i];
+  if (Math.sqrt(e / b.length) < 0.008) { vc.sm = []; return null; }
+  const x = new Float32Array(b.length >> 1); for (let i = 0; i < x.length; i++) x[i] = (b[2 * i] + b[2 * i + 1]) / 2;
+  const f = vcYin(x, vc.sr); if (!f || f < 65 || f > 1100) { vc.sm = []; return null; }
+  const m = 69 + 12 * Math.log2(f / 440);
+  vc.sm.push(m); if (vc.sm.length > 3) vc.sm.shift();
+  return [...vc.sm].sort((a, b) => a - b)[vc.sm.length >> 1];   // the middle of the last three: no single-frame jumps
+}
+async function vcStart() {
+  if (vc.on) return true;
+  try { vc.stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } }); }
+  catch { toast('The microphone isn\'t available. Allow it for SongPoint, then try again.', 4500); return false; }
+  vc.ctx = vc.ctx || new (window.AudioContext || window.webkitAudioContext)(); try { await vc.ctx.resume(); } catch {}
+  vc.src = vc.ctx.createMediaStreamSource(vc.stream); vc.an = vc.ctx.createAnalyser(); vc.an.fftSize = 2048; vc.src.connect(vc.an);
+  vc.buf = new Float32Array(2048); vc.sr = vc.ctx.sampleRate / 2; vc.on = true; vc.hist = []; vc.sm = [];
+  vcLoop(); vcSide(); return true;
+}
+function vcStop() {
+  vc.on = false; cancelAnimationFrame(vc.raf);
+  if (vc.rec && vc.rec.state !== 'inactive') vc.rec.stop();
+  if (vc.stream) vc.stream.getTracks().forEach(t => t.stop()); vc.stream = null; try { vc.src.disconnect(); } catch {}
+  $('#vcNote').textContent = '–'; $('#vcCents').textContent = 'Start the microphone and sing'; $('#vcNeedle').style.left = '50%';
+  vcDraw(); vcSide();
+}
+function vcLoop() {
+  if (!vc.on) return; vc.raf = requestAnimationFrame(vcLoop);
+  if (++vc.frame % 2) return;
+  const t = performance.now() / 1000, m = vcSample();
+  vc.hist.push({ t, m }); while (vc.hist.length && vc.hist[0].t < t - 12) vc.hist.shift();
+  if (vc.rec && vc.rec.state === 'recording') vc.take.track.push({ t: t - vc.take.t0, m });
+  if (vc.mode === 'range') vcRangeFeed(m, t);
+  vcRead(m); vcDraw();
+}
+function vcRead(m) {
+  if (m == null) { $('#vcCents').textContent = vc.target != null ? 'Target ' + vcName(vc.target) : 'Listening…'; return; }
+  const ref = vc.target != null ? vc.target : Math.round(m), c = Math.round((m - ref) * 100);
+  $('#vcNote').textContent = vcName(vc.target != null ? m : ref);
+  $('#vcNeedle').style.left = (50 + Math.max(-50, Math.min(50, c))) + '%';
+  $('#vcCents').textContent = (vc.target != null ? `Target ${vcName(vc.target)} · ` : '') + (Math.abs(c) <= 10 ? 'In tune' : c > 0 ? `${c} cents sharp` : `${-c} cents flat`);
+}
+const vcColor = c => Math.abs(c) <= 15 ? '#3fb950' : Math.abs(c) <= 35 ? '#d29922' : '#f85149';
+const VC_GUT = 46, VC_SPAN = 20;
+let vcLo = 48;
+function vcDraw() {
+  const cv = $('#vcCanvas'); if (!cv || !$('#vcPanel').classList.contains('show')) return;
+  const dpr = window.devicePixelRatio || 1, W = cv.clientWidth, H = cv.clientHeight; if (!W || !H) return;
+  if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); }
+  const g = cv.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H);
+  const review = vc.mode === 'record' && vc.take && vc.take.url && !(vc.rec && vc.rec.state === 'recording');
+  const data = review ? vc.take.track : vc.hist, now = review ? (vc.audio ? vc.audio.currentTime : 0) : performance.now() / 1000;
+  const anchor = review ? 0.5 : 0.9, secs = 8, x0 = VC_GUT + anchor * (W - VC_GUT - 8);
+  const X = t => x0 + (t - now) / secs * (W - VC_GUT - 8);
+  // follow the voice up and down: the grid moves when the note nears its edge
+  let last = null; for (let i = data.length - 1; i >= 0; i--) if (data[i].t <= now && data[i].m != null) { last = data[i].m; break; }
+  const r = vcRange();
+  if (vc.center == null) vc.center = r ? (r.lo + r.hi) / 2 : 57;
+  if (last != null && Math.abs(last - vc.center) > VC_SPAN / 2 - 3) vc.center += (last - vc.center) * 0.12;
+  if (vc.target != null && last == null && Math.abs(vc.target - vc.center) > VC_SPAN / 2 - 2) vc.center = vc.target;
+  const lo = vcLo = vc.center - VC_SPAN / 2, Y = m => H - (m - lo) / VC_SPAN * H, row = H / VC_SPAN;
+  g.font = '11px system-ui, sans-serif'; g.textBaseline = 'middle';
+  for (let n = Math.floor(lo); n <= Math.ceil(lo + VC_SPAN); n++) {
+    const y = Y(n), black = [1, 3, 6, 8, 10].includes(((n % 12) + 12) % 12);
+    if (r && n >= r.lo && n <= r.hi) { g.fillStyle = 'rgba(63,185,80,.07)'; g.fillRect(VC_GUT, y - row / 2, W, row); }
+    if (n === vc.target) { g.fillStyle = 'rgba(255,255,255,.14)'; g.fillRect(0, y - row / 2, W, row); }
+    g.fillStyle = black ? '#141418' : '#1b1b20'; g.fillRect(0, y - row / 2, VC_GUT - 2, row - 1);
+    g.strokeStyle = n % 12 === 0 ? 'rgba(255,255,255,.16)' : 'rgba(255,255,255,.05)'; g.beginPath(); g.moveTo(VC_GUT, y); g.lineTo(W, y); g.stroke();
+    if (row >= 11 || n % 12 === 0) { g.fillStyle = n % 12 === 0 ? '#fff' : black ? '#777' : '#bbb'; g.fillText(vcName(n), 6, y); }
+  }
+  g.strokeStyle = 'rgba(255,255,255,.25)'; g.beginPath(); g.moveTo(x0, 0); g.lineTo(x0, H); g.stroke();   // now / the playhead
+  g.lineWidth = 3; g.lineCap = 'round';
+  for (let i = 1; i < data.length; i++) {
+    const a = data[i - 1], b = data[i]; if (a.m == null || b.m == null || b.t - a.t > 0.25) continue;
+    const xa = X(a.t), xb = X(b.t); if (xb < VC_GUT || xa > W) continue;
+    if (review && b.t > now) g.globalAlpha = 0.35;
+    g.strokeStyle = vcColor((b.m - (vc.target != null ? vc.target : Math.round(b.m))) * 100);
+    g.beginPath(); g.moveTo(xa, Y(a.m)); g.lineTo(xb, Y(b.m)); g.stroke(); g.globalAlpha = 1;
+  }
+  g.lineWidth = 1;
+}
+// tap a note on the left: hear it, and sing to it (tap it again to stop aiming for it)
+$('#vcCanvas').addEventListener('pointerdown', e => {
+  const b = e.currentTarget.getBoundingClientRect(), x = e.clientX - b.left, y = e.clientY - b.top; if (x > VC_GUT + 10) return;
+  const n = Math.round(vcLo + (b.height - y) / b.height * VC_SPAN);
+  vc.target = vc.target === n ? null : n; if (vc.target != null) vcTone(n); vcRead(null); vcDraw();
+});
+function vcTone(m, dur = 1.2) {
+  vc.ctx = vc.ctx || new (window.AudioContext || window.webkitAudioContext)(); const c = vc.ctx; try { c.resume(); } catch {}
+  const o = c.createOscillator(), g = c.createGain(), t = c.currentTime; o.type = 'triangle'; o.frequency.value = 440 * Math.pow(2, (m - 69) / 12);
+  g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.3, t + 0.03); g.gain.setValueAtTime(0.3, t + dur); g.gain.linearRampToValueAtTime(0, t + dur + 0.3);
+  o.connect(g).connect(c.destination); o.start(t); o.stop(t + dur + 0.35);
+}
+// vocal range: hold your lowest comfortable note, then your highest; a note counts once held steady for a second
+function vcRangeFeed(m, t) {
+  const R = vc.range; if (!R || R.step === 'done') return;
+  if (m == null) { R.s = []; return; }
+  R.s.push({ m, t }); while (R.s.length && R.s[0].t < t - 1) R.s.shift();
+  if (R.s.length < 8 || t - R.s[0].t < 0.9) return;
+  const ms = R.s.map(x => x.m); if (Math.max(...ms) - Math.min(...ms) > 0.7) return;
+  const n = Math.round(ms.sort((a, b) => a - b)[ms.length >> 1]);
+  if (R.step === 'low' && (R.lo == null || n < R.lo)) { R.lo = n; vcSide(); }
+  if (R.step === 'high' && (R.hi == null || n > R.hi)) { R.hi = n; vcSide(); }
+}
+// record a take: its pitch is kept with it, and plays back under the playhead
+async function vcRecord() {
+  if (!(await vcStart())) return;
+  if (vc.audio) { vc.audio.pause(); vc.audio = null; } if (vc.take && vc.take.url) URL.revokeObjectURL(vc.take.url);
+  const chunks = [], rec = new MediaRecorder(vc.stream); vc.rec = rec; vc.take = { t0: performance.now() / 1000, track: [], url: '' };
+  rec.ondataavailable = e => { if (e.data.size) chunks.push(e.data); };
+  rec.onstop = () => {
+    vc.take.url = URL.createObjectURL(new Blob(chunks, { type: rec.mimeType || 'audio/webm' }));
+    vc.audio = new Audio(vc.take.url); vc.audio.onplay = () => vcPlayLoop(); vc.audio.onended = () => { vcDraw(); vcSide(); };
+    vcStop(); vcSide();
+  };
+  rec.start(); vcSide();
+}
+function vcPlayLoop() { if (!vc.audio || vc.audio.paused) { vcSide(); return; } vcDraw(); const p = vc.take.track.filter(x => Math.abs(x.t - vc.audio.currentTime) < 0.05 && x.m != null).pop(); vcRead(p ? p.m : null); requestAnimationFrame(vcPlayLoop); }
+function vcStats(track) {
+  const v = track.filter(x => x.m != null); if (v.length < 10) return '';
+  const tune = v.filter(x => Math.abs(x.m - Math.round(x.m)) * 100 <= 20).length / v.length;
+  let wob = 0, n = 0; for (let i = 1; i < track.length; i++) { const a = track[i - 1].m, b = track[i].m; if (a != null && b != null && Math.round(a) === Math.round(b)) { wob += Math.abs(b - a) * 100; n++; } }
+  return `In tune ${Math.round(tune * 100)}% of the time · Steadiness ±${n ? Math.round(wob / n) : 0} cents · Sung ${Math.round(v.length / 30)}s`;
+}
+// latency: clicks out of the speakers (or headphones held to the microphone), timed coming back in
+async function vcCalibrate() {
+  if (!(await vcStart())) return;
+  vc.cal = 'Listening for the clicks…'; vcSide();
+  const ctx = vc.ctx, blocks = [];
+  try {
+    const code = 'registerProcessor("vc-tap",class extends AudioWorkletProcessor{process(i){const c=i[0]&&i[0][0];if(c)this.port.postMessage({t:currentTime,d:c.slice(0)});return true}})';
+    if (!vc.tapReady) { await ctx.audioWorklet.addModule(URL.createObjectURL(new Blob([code], { type: 'text/javascript' }))); vc.tapReady = true; }
+  } catch { vc.cal = 'This device can\'t run the latency test.'; return vcSide(); }
+  const node = new AudioWorkletNode(ctx, 'vc-tap'), mute = ctx.createGain(); mute.gain.value = 0;
+  node.port.onmessage = e => blocks.push(e.data); vc.src.connect(node); node.connect(mute).connect(ctx.destination);
+  const T0 = ctx.currentTime + 0.6, clicks = [];
+  for (let i = 0; i < 6; i++) {
+    const t = T0 + i * 0.7, o = ctx.createOscillator(), g = ctx.createGain(); o.type = 'square'; o.frequency.value = 1500;
+    g.gain.setValueAtTime(0.9, t); g.gain.setValueAtTime(0, t + 0.012); o.connect(g).connect(ctx.destination); o.start(t); o.stop(t + 0.02); clicks.push(t);
+  }
+  await new Promise(r => setTimeout(r, (T0 - ctx.currentTime + 6 * 0.7 + 0.5) * 1000));
+  try { vc.src.disconnect(node); node.disconnect(); } catch {}
+  const sr = ctx.sampleRate, at = (t0, t1) => { const out = []; for (const b of blocks) for (let k = 0; k < b.d.length; k++) { const t = b.t + k / sr; if (t >= t0 && t < t1) out.push([t, Math.abs(b.d[k])]); } return out; };
+  const lat = [];
+  for (const t of clicks) {
+    const noise = at(t - 0.15, t).reduce((a, x) => Math.max(a, x[1]), 0), win = at(t, t + 0.6), peak = win.reduce((a, x) => Math.max(a, x[1]), 0);
+    if (peak < Math.max(0.02, noise * 4)) continue;
+    const th = Math.max(peak * 0.35, noise * 3), hit = win.find(x => x[1] >= th); if (hit) lat.push((hit[0] - t) * 1000);
+  }
+  if (lat.length < 3) vc.cal = 'Couldn\'t hear the clicks. Turn the volume up (or hold your headphones against the microphone) and try again.';
+  else { const ms = Math.round(lat.sort((a, b) => a - b)[lat.length >> 1]); store.set('vcLatency', ms); vc.cal = `Round trip: ${ms} ms (heard ${lat.length} of 6 clicks). Saved for this device: backing tracks and sing-back drills will be lined up by it.`; }
+  vcSide();
+}
+function vcSide() {
+  const el = $('#vcSide'), m = vc.mode, mic = vc.on ? '<button class="pbtn ghost" data-vc="stop">Stop Microphone</button>' : '<button class="pbtn" data-vc="start">Start Microphone</button>';
+  const r = vcRange(), lat = store.get('vcLatency', null);
+  if (m === 'live') el.innerHTML = `<p>Sing and watch your pitch: green is in tune, yellow is close, red is off. Tap a note on the left to hear it and aim for it.${r ? ` Your range (${vcName(r.lo)}–${vcName(r.hi)}) is shaded.` : ''}</p><div class="row">${mic}</div>`;
+  else if (m === 'range') {
+    const R = vc.range;
+    if (!R) el.innerHTML = `<p>${r ? `Your range: <span class="vcbig">${vcName(r.lo)} – ${vcName(r.hi)}</span> · ${esc(vcType(r.lo, r.hi))}` : 'Find your comfortable range and voice type.'}</p><div class="row"><button class="pbtn" data-vc="rstart">${r ? 'Find It Again' : 'Start'}</button></div>`;
+    else if (R.step === 'low') el.innerHTML = `<p>Sing your <b>lowest comfortable</b> note on “ah” and hold it for a second. Slide lower if you can, without strain.</p><p class="vcbig">${R.lo != null ? 'Lowest: ' + vcName(R.lo) : 'Listening…'}</p><div class="row"><button class="pbtn ghost" data-vc="rcancel">Cancel</button><button class="pbtn" data-vc="rnext"${R.lo == null ? ' disabled' : ''}>Next: Highest Note</button></div>`;
+    else if (R.step === 'high') el.innerHTML = `<p>Now your <b>highest comfortable</b> note. Hold it for a second, then try a little higher.</p><p class="vcbig">${R.hi != null ? 'Highest: ' + vcName(R.hi) : 'Listening…'}</p><div class="row"><button class="pbtn ghost" data-vc="rcancel">Cancel</button><button class="pbtn" data-vc="rdone"${R.hi == null ? ' disabled' : ''}>Done</button></div>`;
+  } else if (m === 'record') {
+    const recording = vc.rec && vc.rec.state === 'recording', has = vc.take && vc.take.url, playing = vc.audio && !vc.audio.paused;
+    el.innerHTML = `<p>${recording ? 'Recording… sing, then Stop.' : has ? esc(vcStats(vc.take.track)) || 'Play it back to hear it with its pitch.' : 'Record a take, then play it back with your pitch drawn under it.'}</p>
+      <div class="row">${recording ? '<button class="pbtn" data-vc="rstop">Stop</button>' : `<button class="pbtn${has ? ' ghost' : ''}" data-vc="rec">${has ? 'Record Again' : '● Record'}</button>${has ? `<button class="pbtn" data-vc="play">${playing ? 'Pause' : '▶ Play'}</button>` : ''}`}</div>`;
+  } else el.innerHTML = `<p>Times the delay from the speakers back into the microphone, so backing tracks and your voice line up. Turn the volume up; with headphones, hold one against the microphone.</p>
+      <p class="vcbig" style="font-size:16px">${esc(vc.cal || (lat != null ? `Last result: ${lat} ms round trip` : ''))}</p><div class="row"><button class="pbtn" data-vc="cal">Run the Test</button></div>`;
+}
+$('#vcSide').addEventListener('click', async e => {
+  const b = e.target.closest('[data-vc]'); if (!b) return; const a = b.dataset.vc;
+  if (a === 'start') vcStart(); else if (a === 'stop') vcStop();
+  else if (a === 'rstart') { vc.range = { step: 'low', s: [], lo: null, hi: null }; vcStart(); vcSide(); }
+  else if (a === 'rnext') { vc.range.step = 'high'; vc.range.s = []; vcSide(); }
+  else if (a === 'rcancel') { vc.range = null; vcSide(); }
+  else if (a === 'rdone') { const R = vc.range; store.set('vcRange', { lo: R.lo, hi: R.hi, at: new Date().toISOString() }); vc.range = null; vc.center = (R.lo + R.hi) / 2; vcSide(); vcDraw(); }
+  else if (a === 'rec') vcRecord(); else if (a === 'rstop') { if (vc.rec) vc.rec.stop(); }
+  else if (a === 'play') { if (vc.audio.paused) { if (vc.audio.ended) vc.audio.currentTime = 0; vc.audio.play(); } else vc.audio.pause(); vcSide(); }
+  else if (a === 'cal') vcCalibrate();
+});
+document.querySelector('.vcmodes').addEventListener('click', e => {
+  const b = e.target.closest('[data-vm]'); if (!b) return;
+  if (vc.audio) vc.audio.pause(); if (vc.rec && vc.rec.state === 'recording') vc.rec.stop();
+  vc.mode = b.dataset.vm; vc.range = null; document.querySelectorAll('.vcmodes button').forEach(x => x.classList.toggle('on', x === b)); vcSide(); vcDraw();
+});
+$('#vcBtn').onclick = () => { closeSheet(); openPanel('vcPanel'); vcSide(); requestAnimationFrame(vcDraw); };
+document.querySelector('[data-close=vcPanel]').addEventListener('click', () => { if (vc.audio) vc.audio.pause(); vcStop(); });
+window.addEventListener('resize', () => { if (!vc.on) vcDraw(); });
 // Settings › Church Logo: an admin changes their own church's logo (the Super Admin can do any church in Churches)
 var logoBoxDraw = null;
 $('#logoBtn').onclick = () => {
