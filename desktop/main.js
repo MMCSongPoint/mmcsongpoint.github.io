@@ -27,6 +27,45 @@ const prefsFile = () => path.join(app.getPath('userData'), 'prefs.json');
 function prefs() { try { return JSON.parse(fs.readFileSync(prefsFile(), 'utf8')); } catch { return {}; } }
 function savePrefs(p) { try { fs.writeFileSync(prefsFile(), JSON.stringify(p)); } catch {} }
 
+// ---- crash safety. A PC that lost power (or the app crashing) can leave the app's caches half-written, and then it
+// crashes a while into use until it's reinstalled. So:
+//  - a file marks "the app is running"; if it's still there at the start, the last close wasn't clean, and the
+//    graphics and code caches are cleared first (only caches: who's signed in, settings and saved songs stay)
+//  - if the page crashes, it reloads (and after a few crashes close together, its web cache is cleared too)
+//  - if the graphics side keeps crashing (an old or broken graphics driver), the app restarts with plain graphics
+//  - each of these is noted in crash-log.txt in the app's data folder
+const runFlag = () => path.join(app.getPath('userData'), 'running.flag');
+function crashLog(what) { try { fs.appendFileSync(path.join(app.getPath('userData'), 'crash-log.txt'), new Date().toISOString() + '  ' + what + '\n'); } catch {} }
+(() => {
+  if (fs.existsSync(runFlag())) {
+    for (const d of ['GPUCache', 'Code Cache', 'DawnCache', 'DawnGraphiteCache', 'DawnWebGPUCache', 'ShaderCache', 'GrShaderCache'])
+      try { fs.rmSync(path.join(app.getPath('userData'), d), { recursive: true, force: true }); } catch {}
+    crashLog('the last close was not clean (power loss or a crash): caches cleared');
+  }
+  try { fs.writeFileSync(runFlag(), String(Date.now())); } catch {}
+  if (prefs().noGpu) app.disableHardwareAcceleration();
+})();
+app.on('will-quit', () => { try { fs.unlinkSync(runFlag()); } catch {} });
+const gpuCrashes = [], pageCrashes = [];
+const recent = (l, ms) => { const t = Date.now(); l.push(t); while (l.length && l[0] < t - ms) l.shift(); return l.length; };
+app.on('child-process-gone', (e, d) => {
+  if (d.reason === 'clean-exit' || d.reason === 'killed') return;
+  crashLog(`${d.type} process: ${d.reason} (${d.exitCode})`);
+  if (d.type === 'GPU' && !prefs().noGpu && recent(gpuCrashes, 5 * 60000) >= 2) {
+    const p = prefs(); p.noGpu = true; savePrefs(p); crashLog('graphics keep crashing: restarting with plain graphics');
+    try { stopHelper(); } catch {}
+    app.relaunch(); app.exit(0);
+  }
+});
+function healOnCrash(w) {
+  w.webContents.on('render-process-gone', (e, d) => {
+    if (d.reason === 'clean-exit') return;
+    crashLog(`page ${w === main ? 'main window' : 'projector'}: ${d.reason} (${d.exitCode})`);
+    const many = recent(pageCrashes, 3 * 60000) >= 3;
+    (many ? session.defaultSession.clearCache().catch(() => {}) : Promise.resolve()).then(() => setTimeout(() => { if (!w.isDestroyed()) w.webContents.reload(); }, 700));
+  });
+}
+
 const ours = u => { try { const x = new URL(u); return x.origin === ORIGIN || x.protocol === 'file:'; } catch { return false; } };
 
 // ---- the projector: the screen picked in Settings, otherwise the biggest screen that isn't the one SongPoint is on
@@ -78,6 +117,7 @@ function createMain() {
     webPreferences: { preload: path.join(__dirname, 'preload.js'), contextIsolation: true, sandbox: true, backgroundThrottling: false },
   });
   main.once('ready-to-show', () => { main.maximize(); main.show(); });
+  healOnCrash(main);
   main.loadURL(SITE);
   // Ctrl+R or F5: reload (the app has no menu bar, which is where Electron's own reload shortcut lives); Ctrl+Shift+R
   // also skips the cache, for when an update to the web app hasn't shown yet
@@ -106,7 +146,7 @@ function createMain() {
   });
   main.webContents.on('did-create-window', (w, { url, frameName }) => {
     if (!(frameName === 'songpoint-projector' || /projector\.html/.test(url))) return;
-    proj = w; keepAwake(true); lidHold(true);
+    proj = w; keepAwake(true); lidHold(true); healOnCrash(w);
     w.setMenuBarVisibility(false);
     setTimeout(placeProjector, 50);
     w.on('closed', () => { proj = null; keepAwake(false); lidHold(false); });
