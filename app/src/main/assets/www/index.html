@@ -1516,6 +1516,7 @@
   <button class="ditem" id="dClosing"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M8 6h12M8 12h12M8 18h12"/><circle cx="4" cy="6" r="1"/><circle cx="4" cy="12" r="1"/><circle cx="4" cy="18" r="1"/></svg>Closing Songs</button>
   <button class="ditem" id="dTopics"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h4M4 12h4M4 19h4M12 5h8M12 12h8M12 19h8"/></svg>Topical Index</button>
   <button class="ditem" id="dReviewSlides" hidden><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="12" rx="1.5"/><path d="M12 16v4M8 20h8M9 10l2 2 4-4"/></svg>Review Slides</button>
+  <button class="ditem" id="vcBtn" hidden><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0M12 17v4M8 21h8"/></svg>Vocal Coach (Beta)</button>
   <button class="ditem" id="dTunes"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>Index of Tunes</button>
   <button class="ditem" id="dFavs"><span class="dstar">★</span>Favorites<small id="dFavCount"></small></button>
   <button class="ditem" id="dSwitch" hidden><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M17 8h5m0 0-2-2m2 2-2 2M22 15h-5m0 0 2-2m-2 2 2 2"/></svg>Switch User</button>
@@ -1774,7 +1775,6 @@
   <h3>Settings</h3>
   <p id="acctLine" style="margin:0 0 4px"></p>
   <button class="act" id="usersBtn">Manage Users</button>
-  <button class="act" id="vcBtn" style="display:none">Vocal Coach (Beta)</button>
   <button class="act" id="logoBtn" style="display:none">Church Logo</button>
   <button class="act" id="churchesBtn" style="display:none">Churches (Super Admin)</button>
   <button class="act" id="appUseBtn">App Usage (Who Uses the App)</button>
@@ -7828,7 +7828,7 @@ function renderWelcome() {
   $('#dReviewSlides').hidden = !isLibAdmin();
   $('#midiBtn').style.display = isSuper() ? '' : 'none';
   $('#churchesBtn').style.display = isSuper() ? '' : 'none';
-  $('#vcBtn').style.display = isSuper() ? '' : 'none';
+  $('#vcBtn').hidden = !isSuper();
   $('#logoBtn').style.display = isAdmin() && !signedOut() ? '' : 'none';
   $('#recordsBtn').style.display = isSuper() ? '' : 'none';
   $('#appUseBtn').style.display = isSuper() ? '' : 'none';
@@ -8156,7 +8156,7 @@ document.querySelector('.vcmodes').addEventListener('click', e => {
   if (vc.audio) vc.audio.pause(); if (vc.rec && vc.rec.state === 'recording') vc.rec.stop();
   vc.mode = b.dataset.vm; vc.range = null; document.querySelectorAll('.vcmodes button').forEach(x => x.classList.toggle('on', x === b)); vcSide(); vcDraw();
 });
-$('#vcBtn').onclick = () => { closeSheet(); openPanel('vcPanel'); vcSide(); requestAnimationFrame(vcDraw); };
+$('#vcBtn').onclick = () => { closeDrawer(); openPanel('vcPanel'); vcSide(); requestAnimationFrame(vcDraw); };
 document.querySelector('[data-close=vcPanel]').addEventListener('click', () => { if (vc.audio) vc.audio.pause(); vcStop(); });
 window.addEventListener('resize', () => { if (!vc.on) vcDraw(); });
 // Settings › Church Logo: an admin changes their own church's logo (the Super Admin can do any church in Churches)
