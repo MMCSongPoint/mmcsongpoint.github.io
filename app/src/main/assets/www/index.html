@@ -8106,17 +8106,22 @@ async function vcCalibrate() {
   } catch { vc.cal = 'This device can\'t run the latency test.'; return vcSide(); }
   const node = new AudioWorkletNode(ctx, 'vc-tap'), mute = ctx.createGain(); mute.gain.value = 0;
   node.port.onmessage = e => blocks.push(e.data); vc.src.connect(node); node.connect(mute).connect(ctx.destination);
-  const T0 = ctx.currentTime + 0.6, clicks = [];
+  // Bluetooth and car speakers can lag by most of a second, and drop the start of sound after silence: a very quiet
+  // hum keeps the speakers awake for the whole test, the clicks are 1.6 s apart, and each is listened for up to 1.4 s
+  const GAP = 1.6, LISTEN = 1.4, T0 = ctx.currentTime + 1.2, clicks = [];
+  const hum = ctx.createOscillator(), hg = ctx.createGain(); hum.frequency.value = 200; hg.gain.value = 0.002;
+  hum.connect(hg).connect(ctx.destination); hum.start(); hum.stop(T0 + 6 * GAP + 0.5);
   for (let i = 0; i < 6; i++) {
-    const t = T0 + i * 0.7, o = ctx.createOscillator(), g = ctx.createGain(); o.type = 'square'; o.frequency.value = 1500;
+    const t = T0 + i * GAP, o = ctx.createOscillator(), g = ctx.createGain(); o.type = 'square'; o.frequency.value = 1500;
     g.gain.setValueAtTime(0.9, t); g.gain.setValueAtTime(0, t + 0.012); o.connect(g).connect(ctx.destination); o.start(t); o.stop(t + 0.02); clicks.push(t);
   }
-  await new Promise(r => setTimeout(r, (T0 - ctx.currentTime + 6 * 0.7 + 0.5) * 1000));
+  const tick = setInterval(() => { const k = Math.min(6, Math.max(0, Math.floor((ctx.currentTime - T0) / GAP) + 1)); vc.cal = k ? `Listening… click ${k} of 6` : 'Getting ready…'; vcSide(); }, 400);
+  await new Promise(r => setTimeout(r, (T0 - ctx.currentTime + 5 * GAP + LISTEN + 0.3) * 1000)); clearInterval(tick);
   try { vc.src.disconnect(node); node.disconnect(); } catch {}
   const sr = ctx.sampleRate, at = (t0, t1) => { const out = []; for (const b of blocks) for (let k = 0; k < b.d.length; k++) { const t = b.t + k / sr; if (t >= t0 && t < t1) out.push([t, Math.abs(b.d[k])]); } return out; };
   const lat = [];
   for (const t of clicks) {
-    const noise = at(t - 0.15, t).reduce((a, x) => Math.max(a, x[1]), 0), win = at(t, t + 0.6), peak = win.reduce((a, x) => Math.max(a, x[1]), 0);
+    const noise = at(t - 0.15, t).reduce((a, x) => Math.max(a, x[1]), 0), win = at(t, t + LISTEN), peak = win.reduce((a, x) => Math.max(a, x[1]), 0);
     if (peak < Math.max(0.02, noise * 4)) continue;
     const th = Math.max(peak * 0.35, noise * 3), hit = win.find(x => x[1] >= th); if (hit) lat.push((hit[0] - t) * 1000);
   }
