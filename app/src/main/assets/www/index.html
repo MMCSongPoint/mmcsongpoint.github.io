@@ -1466,7 +1466,7 @@
     <button class="pbtn" id="prProj">Start Slideshow</button>
   </div>
   <div class="prbody">
-    <div class="prleft"><div class="prsongs" id="prSongs"></div><button class="pbtn ghost pradd" id="prAdd">＋ Add Slides or Media</button><button class="pbtn ghost pradd" id="prWelcomeBtn">＋ Welcome Slide</button>
+    <div class="prleft"><div class="prsongs" id="prSongs"></div><button class="pbtn ghost pradd" id="prAdd">＋ Add Slides or Media</button><button class="pbtn ghost pradd" id="prWelcomeBtn" style="display:none">＋ Welcome Slide</button>
       <div class="prdesk" id="prDesk" hidden>
         <label>Projector Screen<select id="projScreen"></select></label>
         <label class="prlid"><input type="checkbox" id="lidAwake"> Keep presenting with the lid closed</label>
@@ -4476,6 +4476,9 @@ function remoteCmd(c) {
     if (ppt) { if (!!(pr.ppt && pr.ppt.black) !== on) $('#prBlank').onclick(); return; }
     pr.blank = on; pr.endBlank = false; prRender();
   };
+  if (c.t === 'prayer') return prayerAdd(c.text);
+  if (c.t === 'prayerDel') return prayerDel(+c.i);
+  if (c.t === 'prayerClear') return prayerClear();
   if (c.t === 'next') prStep(1);
   else if (c.t === 'prev') prStep(-1);
   else if (c.t === 'blank') setBlank(true);
@@ -4523,6 +4526,7 @@ function perfAnchor() {
 function perfState() {
   const st = { t: 'state', seq: ++perf.seq, host: userName(), beat: Date.now() };
   if (perf.listen) return Object.assign(st, { listen: 1, song: now ? now.song.key : '', list: queue.map(x => x.key).slice(0, 60) }, perf.ls || {});
+  if (pr) st.prayer = (prayers || []).slice(-40);
   if (pr) {   // presenting: musicians follow the song (and the words on the projector); their key and scrolling stay their own
     const s = pr.songs[pr.si], co = prCO(s);
     if (co) return Object.assign(st, { presenter: 1, song: s.key, list: pr.songs.map(x => x.key), group: 'Chords', mode: 'chords', chordsOnly: 1, canChords: 1,
@@ -5989,6 +5993,73 @@ function welcomeCanvas(text) {
   if (L) { const k = Math.min(L / logoImg.naturalWidth, L / logoImg.naturalHeight), w = logoImg.naturalWidth * k, h = logoImg.naturalHeight * k; g.drawImage(logoImg, W - 110 - w, H - 100 - h, w, h); }
   return c;
 }
+// Prayer requests: one slide ("Prayer Requests" handwritten, the requests listed under it) placed in the presentation like
+// any other. Typed on the presenting computer, or on a phone (Remote Control › Prayer Requests): each one sent shows on
+// the wall straight away. Kept on this computer for the day, so a restart doesn't lose them.
+const todayKey = () => new Date().toISOString().slice(0, 10);
+var prayers = (() => { const v = store.get('prPrayer', null); return v && v.day === todayKey() && Array.isArray(v.list) ? v.list : []; })();
+var prBoxRefresh = null;
+const prayerSave = () => { store.set('prPrayer', { day: todayKey(), list: prayers }); if (prBoxRefresh) prBoxRefresh(); };
+function prayerAdd(t) { t = String(t || '').trim().slice(0, 300); if (!t || !pr) return; prayers.push(t); prayerSave(); prayerRefresh(true); }
+function prayerDel(i) { if (!(i >= 0 && i < prayers.length)) return; prayers.splice(i, 1); prayerSave(); prayerRefresh(false); }
+function prayerClear() { prayers = []; prayerSave(); prayerRefresh(false); }
+function prayerCanvas(list) {
+  const W = 1920, H = 1080, X = 170, c = document.createElement('canvas'); c.width = W; c.height = H;
+  const g = c.getContext('2d'); g.fillStyle = '#000'; g.fillRect(0, 0, W, H); g.textAlign = 'left'; g.textBaseline = 'top';
+  const accent = getComputedStyle(document.documentElement).getPropertyValue('--accent').trim() || '#72173b';
+  const script = z => `500 ${z}px "Welcome Script", "Segoe Script", cursive`, sans = z => `300 ${z}px "Welcome Sans", "Segoe UI", Roboto, Helvetica, Arial, sans-serif`;
+  const L = logoImg && store.get('prWelcomeLogo', true) ? 170 : 0;
+  let y = 110; g.fillStyle = accent; g.fillRect(X, y, 120, 10); y += 40;
+  g.fillStyle = '#fff'; g.font = script(150); g.fillText('Prayer Requests', X - 4, y); y += 220;
+  const room = W - X - 170 - (L ? 160 : 0), bottom = H - 90;
+  const wrap = (t, z) => { g.font = sans(z); const out = []; let ln = ''; for (const w of t.split(/\s+/)) { const tr = ln ? ln + ' ' + w : w; if (ln && g.measureText(tr).width > room - 60) { out.push(ln); ln = w; } else ln = tr; } if (ln) out.push(ln); return out; };
+  // the biggest size that fits them all; if even the smallest doesn't, the newest ones that fit
+  let z = 66, shown = list.slice(), lay;
+  const measure = (items, z) => items.map(t => wrap(t, z)), height = (ls, z) => ls.reduce((a, l) => a + l.length * z * 1.25 + z * 0.55, 0);
+  for (;;) { lay = measure(shown, z); if (height(lay, z) <= bottom - y) break; if (z > 38) { z -= 4; continue; } shown.shift(); }
+  lay.forEach(lines => {
+    g.fillStyle = accent; g.beginPath(); g.arc(X + 12, y + z * 0.62, z * 0.16, 0, 7); g.fill();
+    g.fillStyle = '#f2f2f2'; g.font = sans(z); lines.forEach(l => { g.fillText(l, X + 60, y); y += z * 1.25; }); y += z * 0.55;
+  });
+  if (L) { const k = Math.min(L / logoImg.naturalWidth, L / logoImg.naturalHeight), w = logoImg.naturalWidth * k, h = logoImg.naturalHeight * k; g.drawImage(logoImg, W - 100 - w, H - 90 - h, w, h); }
+  return c;
+}
+// (re)draws the prayer slide, adding it after the current item if it isn't in the presentation; show: go to it, screen on
+function prayerRefresh(show) {
+  if (!pr) return;
+  let item = pr.songs.find(x => x.prayer);
+  if (!item) { item = mediaItem('pics', 'Prayer Requests', { count: 1, prayer: true }); pr.songs.splice(Math.min(pr.songs.length, pr.si + 1), 0, item); }
+  const p = (async () => { await welcomeFonts(); const blob = await new Promise(r => prayerCanvas(prayers).toBlob(r, 'image/png')); const [b, sm] = await picSlide(blob); return { imgs: [b], smalls: [sm], texts: [], sections: [] }; })();
+  deckCache.set(prFile(item).id, p);
+  p.then(() => {
+    if (!pr) return; const i = pr.songs.indexOf(item); if (i < 0) return;
+    if (show) { pr.blank = false; pr.endBlank = false; prShowSong(i, 0); } else if (pr.si === i) prShowSong(i, 0); else prRender();
+    perfSync();
+  });
+}
+// the box for typing them: on the presenting computer (phone = false) or on the phone remote (sent to the computer)
+function prayerBox(phone) {
+  const box = document.createElement('div'); box.className = 'framebox';
+  box.innerHTML = `<div class="framecard" style="width:min(520px,calc(100vw - 24px))"><b>Prayer Requests</b><small>Type one, then Send: it shows on the wall right away. Then type the next.</small>
+    <div class="prlist" style="width:100%;max-height:34vh;overflow:auto;display:grid;gap:6px"></div>
+    <textarea rows="3" placeholder="Type a prayer request" style="width:100%;box-sizing:border-box;padding:10px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--text);font:inherit;font-size:16px"></textarea>
+    <div style="display:flex;gap:8px;width:100%"><button class="pbtn ghost" data-p="clear" style="flex:1">Clear All</button><button class="pbtn ghost" data-p="close" style="flex:1">Done</button><button class="pbtn" data-p="send" style="flex:1.4">Send</button></div></div>`;
+  document.body.appendChild(box);
+  const ta = box.querySelector('textarea'), listEl = box.querySelector('.prlist');
+  const list = () => phone ? ((rm && rm.st && rm.st.prayer) || []) : prayers;
+  const draw = () => { const l = list(); listEl.innerHTML = l.length ? l.map((t, i) => `<div style="display:flex;gap:8px;align-items:flex-start;padding:8px 10px;border:1px solid var(--line);border-radius:10px;text-align:left"><span style="flex:1;white-space:pre-wrap">${esc(t)}</span><button class="pbtn ghost" data-del="${i}" aria-label="Remove" style="padding:2px 10px">✕</button></div>`).join('') : '<small style="color:var(--muted)">None yet.</small>'; listEl.scrollTop = 1e6; };
+  prBoxRefresh = draw; draw(); setTimeout(() => ta.focus(), 50);
+  const send = () => { const t = ta.value.trim(); if (!t) return ta.focus(); ta.value = ''; ta.focus(); if (phone) rmSend({ t: 'prayer', text: t.slice(0, 300) }); else prayerAdd(t); };
+  ta.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && !phone) { e.preventDefault(); send(); } });
+  box.onclick = e => {
+    const d = e.target.closest('[data-del]'); if (d) { const i = +d.dataset.del; return phone ? rmSend({ t: 'prayerDel', i }) : prayerDel(i); }
+    const b = e.target.closest('[data-p]'); if (!b && e.target !== box) return;
+    const w = b ? b.dataset.p : 'close';
+    if (w === 'send') return send();
+    if (w === 'clear') { if (!list().length || !confirm('Clear all the prayer requests?')) return; return phone ? rmSend({ t: 'prayerClear' }) : prayerClear(); }
+    box.remove(); prBoxRefresh = null;
+  };
+}
 function welcomeAdd() {
   if (!pr || pr.songs.some(x => x.welcome)) return;
   const item = mediaItem('pics', 'Welcome', { count: 1, welcome: true });
@@ -6025,7 +6096,11 @@ $('#prWelcomeBtn').onclick = () => {
 async function prAddPick(fresh) {
   await pptPing();
   const c = await choose('Add Slides or Media', `PowerPoint (.pptx / .ppt) or PDF files, pictures, videos or music (pick several at once), or a link to Google Slides. PowerPoints play in PowerPoint online on the projector, with their animations.${pptHelper ? ' PowerPoint on this computer is ready too (tap the mode to use it, e.g. if the internet drops).' : ''} PDFs show as still pictures. Tap the mode on the box to switch.`,
-    [{ label: 'Choose Files', value: 'file', primary: true }, { label: 'Google Slides Link', value: 'link' }, { label: 'Cancel', value: 'cancel' }]);
+    [{ label: 'Choose Files', value: 'file', primary: true }, { label: 'Google Slides Link', value: 'link' },
+      ...(pr && !fresh ? [{ label: pr.songs.some(x => x.welcome) ? 'Edit Welcome Slide' : 'Welcome Slide', value: 'welcome' }, { label: 'Prayer Requests', value: 'prayer' }] : []),
+      { label: 'Cancel', value: 'cancel' }]);
+  if (c === 'welcome') return $('#prWelcomeBtn').onclick();
+  if (c === 'prayer') { if (!pr.songs.some(x => x.prayer)) prayerRefresh(false); return prayerBox(false); }
   if (c === 'file') { prFresh = fresh; $('#prFile').value = ''; $('#prFile').click(); }
   else if (c === 'link') {
     const url = prompt('Paste the Google Slides (or Google Drive) link:', ''); if (!url) return;
@@ -8759,6 +8834,7 @@ function rmRender() {
     <button class="pbtn ghost" id="rmChords" style="width:100%;margin-bottom:8px" title="This song: the wall stays black and everyone following sees the chord sheet">Chords Only</button>
     <div class="rmsongs" id="rmSongs"></div>
     <button class="pbtn ghost" id="rmAdd" style="width:100%;margin-top:4px">＋ Add a Song</button>
+    <button class="pbtn ghost" id="rmPrayer" style="width:100%;margin-top:8px">Prayer Requests</button>
     <p class="m" style="font-size:12.5px;color:var(--muted)">Tapping a song jumps there with the screen black, until you tap <b>Show</b>.</p>`;
   const titles = st.titles || [], si = st.si ?? Math.max(0, (st.list || []).indexOf(st.song));
   $('#rmTitle').textContent = titles[si] || (rmItem(st.song) || {}).title || '';
@@ -8773,6 +8849,7 @@ function rmRender() {
   $('#rmChords').textContent = st.chordsOnly ? 'Chords Only ✓ (wall is black)' : 'Chords Only';
   if (st.chordsOnly) { $('#rmPos').textContent = 'Chords only: the wall is black'; $('#rmNow').insertAdjacentHTML('beforeend', '<span class="rmbadge" style="background:var(--accent)">CHORDS ONLY</span>'); }
   $('#rmBlank').textContent = st.blank ? 'Show' : 'Black'; $('#rmBlank').classList.toggle('on', !!st.blank);
+  if (prBoxRefresh) prBoxRefresh();
   $('#rmSongs').innerHTML = (st.list || []).map((k, i) => `<button class="${i === si ? 'now' : ''}" data-si="${i}"><span>${i + 1}</span>${esc(titles[i] || (rmItem(k) || {}).title || 'Slides')}</button>`).join('');
 }
 async function rmSend(cmd) {
@@ -8790,6 +8867,7 @@ $('#rmBody').addEventListener('click', e => {
   else if (b.id === 'rmPrev') rmSend({ t: 'prev' });
   else if (b.id === 'rmChords') rmSend({ t: rm.st.chordsOnly ? 'chordsOff' : 'chordsOn' });
   else if (b.id === 'rmBlank') rmSend({ t: rm.st.blank ? 'unblank' : 'blank' });
+  else if (b.id === 'rmPrayer') prayerBox(true);
   else if (b.id === 'rmAdd') { $('#rmAddQ').value = ''; rmAddList(); $('#rmAddBox').classList.add('show'); setTimeout(() => $('#rmAddQ').focus(), 50); }
   else if (b.dataset.si != null) rmSend({ t: 'goto', si: +b.dataset.si });
 });
