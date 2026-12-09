@@ -148,7 +148,7 @@
   .bnote { font-size: 13.5px; color: var(--muted); margin: 4px 0 8px; }
   .brow { display: flex; gap: 8px; justify-content: center; align-items: center; margin-top: 8px; } .btempo { min-width: 3em; font-weight: 700; display: inline-flex; flex-direction: column; line-height: 1.1; } .btempo small { font-size: 10.5px; font-weight: 500; color: var(--muted); }
   .startn { display: inline-flex; flex-direction: column; align-items: center; justify-content: center; min-width: 40px; height: 40px; padding: 0 6px; border-radius: 10px; border: 1px solid var(--line); background: none; color: var(--text); font: inherit; line-height: 1.05; cursor: pointer; }
-  .startn b { font-size: 15px; color: var(--accent-text); } .startn b i { font-style: normal; margin-right: 1px; } .startn small { font-size: 11px; color: var(--muted); font-weight: 600; }
+  .startn b { font-size: 15px; color: var(--accent-text); } .startn b i { font-style: normal; margin-left: 1px; } .startn small { font-size: 11px; color: var(--muted); font-weight: 600; }
   .closelist .cltitle .slidechip { margin-left: 8px; vertical-align: 2px; }
   .closelist .clacts { display: flex; align-items: center; gap: 6px; flex: none; } .closelist .clpres { font-size: 13px; padding: 5px 10px; }
   /* Turned off for now (the presenter covers it): Build PowerPoint, the PowerPoints menu item. Song list export /
@@ -6813,10 +6813,10 @@ function renderNoteSongs() {
       ${noteViewing ? '' : '<div class="handle" aria-label="Drag to reorder" title="Drag to reorder">≡</div>'}
       <div class="info"><div class="title t">${esc(songLabel(r))}${s && s.chords && s.chords.length ? '<span class="slidechip first">chords</span>' : ''}${s && s.slides.length ? `<span class="slidechip${s.chords && s.chords.length ? '' : ' first'}${slidesUnchecked(s) ? ' warn' : ''}">slides${slidesUnchecked(s) ? INFO_DOT('Slides not approved yet') : ''}</span>` : ''}</div><div class="sub">${(() => { const b = s && beatOf(s); return b ? `<button class="beatchip" data-act="beat" title="Beat pattern for ${b.ts}" aria-label="Beat pattern, ${b.ts}">${b.ts}</button>` : ''; })()}${esc(r.book)}${s ? '' : ' · no longer in the library'}${r.arr && r.arr.order && r.arr.order.length ? ` · <span class="listord">${esc(r.arr.order.map(x => x.label).join(' → '))}</span>` : ''}</div></div>
       <div class="ctl">
-        ${(() => { const st = s && !isTextDoc(s) && startNote(s); const how = st ? { '↑': 'hum up from the key note', '↓': 'hum down from the key note', '→': 'the key note itself' }[st.dir] || '' : '';
-          return st ? `<button class="startn" data-act="startn" title="The soprano starts on ${esc(st.syl)} (${esc(st.name)})${how ? ': ' + how : ''}. Tap to hear it." aria-label="Soprano starts on ${esc(st.syl)}, ${esc(st.name)}${how ? ', ' + how : ''}. Tap to hear it."><b>${st.dir ? `<i>${st.dir}</i>` : ''}${esc(st.syl)}</b></button>` : ''; })()}
         ${s ? keyButton(s) : ''}
-        ${s && (s.chords.length || s.slides.length) && canEditList(n) ? `<button data-act="order" class="sm${r.arr ? ' on' : ''}" aria-label="Section order for this list" title="Section order for this song list only">${ICON_ORDER}</button>` : ''}
+        ${(() => { const st = s && !isTextDoc(s) && startNote(s); const how = st ? { '↑': 'hum up from the key note', '↓': 'hum down from the key note', '→': 'the key note itself' }[st.dir] || '' : '';
+          return st ? `<button class="startn" data-act="startn" title="The soprano starts on ${esc(st.syl)} (${esc(st.name)})${how ? ': ' + how : ''}. Tap to hear it." aria-label="Soprano starts on ${esc(st.syl)}, ${esc(st.name)}${how ? ', ' + how : ''}. Tap to hear it."><b>${esc(st.syl)}${st.dir ? `<i>${st.dir}</i>` : ''}</b></button>` : ''; })()}
+        ${s && (s.chords.length || s.slides.length) && canEditList(n) && !noteViewing ? `<button data-act="order" class="sm${r.arr ? ' on' : ''}" aria-label="Section order for this list" title="Section order for this song list only">${ICON_ORDER}</button>` : ''}
         ${s && hasMusic(s) ? `<button data-act="sheet" class="sm" aria-label="Sheet Music">${ICON_MUSIC.replace(/20/g, '18')}</button>` : ''}
         ${noteViewing ? '' : '<button data-act="del" aria-label="Remove">✕</button>'}
       </div></div>`;
