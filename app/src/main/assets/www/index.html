@@ -8567,11 +8567,14 @@ $('#dAvEdit').onclick = e => { e.stopPropagation(); $('#photoFile').value = ''; 
 $('#photoFile').onchange = async () => {
   const f = $('#photoFile').files[0]; if (!f) return;
   try {
-    const img = await new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = URL.createObjectURL(f); });
+    toast('Saving your picture…', 2000);
+    let img;   // (createImageBitmap as well: some phones' photos, e.g. HEIC, only open that way)
+    try { img = await new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = URL.createObjectURL(f); }); }
+    catch { const b = await createImageBitmap(f); img = { naturalWidth: b.width, naturalHeight: b.height, bitmap: b, src: '' }; }
     const S = 160, c = document.createElement('canvas'); c.width = c.height = S;
     const side = Math.min(img.naturalWidth, img.naturalHeight);
-    c.getContext('2d').drawImage(img, (img.naturalWidth - side) / 2, (img.naturalHeight - side) / 2, side, side, 0, 0, S, S);
-    URL.revokeObjectURL(img.src);
+    c.getContext('2d').drawImage(img.bitmap || img, (img.naturalWidth - side) / 2, (img.naturalHeight - side) / 2, side, side, 0, 0, S, S);
+    if (img.src) URL.revokeObjectURL(img.src);
     let q = 0.85, url = c.toDataURL('image/jpeg', q);
     while (url.length > 40000 && q > 0.4) url = c.toDataURL('image/jpeg', q -= 0.1);
     await savePhoto(url);

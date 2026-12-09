@@ -126,8 +126,10 @@ public class MainActivity extends Activity {
                 if (fileCallback != null) fileCallback.onReceiveValue(null);
                 fileCallback = callback;
                 try {
-                    Intent i = new Intent(Intent.ACTION_GET_CONTENT).addCategory(Intent.CATEGORY_OPENABLE).setType("*/*");
-                    startActivityForResult(Intent.createChooser(i, "Choose a file"), PICK_FILE);
+                    String[] acc = params != null ? params.getAcceptTypes() : null;
+                    boolean images = acc != null && acc.length > 0 && acc[0] != null && acc[0].startsWith("image/");   // a picture (a profile photo): the photo picker
+                    Intent i = new Intent(Intent.ACTION_GET_CONTENT).addCategory(Intent.CATEGORY_OPENABLE).setType(images ? "image/*" : "*/*");
+                    startActivityForResult(Intent.createChooser(i, images ? "Choose a picture" : "Choose a file"), PICK_FILE);
                     return true;
                 } catch (Exception e) {
                     fileCallback = null;
