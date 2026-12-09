@@ -66,7 +66,7 @@ function setUserChurch_(d) {
 }
 var ROUNDS = 2000;
 // A guest account (shared, e.g. for visiting musicians): views songs and follows presentations; nothing else.
-var GUEST_BLOCKED = ['shareSong', 'sharedAdd', 'sharedDismiss', 'chordIssueAdd', 'chordIssueDelete', 'changePassword', 'buildSlides', 'slidesExists', 'replaceSlides', 'finalizeSlides', 'chordUpload',
+var GUEST_BLOCKED = ['setPhoto', 'shareSong', 'sharedAdd', 'sharedDismiss', 'chordIssueAdd', 'chordIssueDelete', 'changePassword', 'buildSlides', 'slidesExists', 'replaceSlides', 'finalizeSlides', 'chordUpload',
   'listSave', 'listDelete', 'listShare', 'listsImport', 'setArrangement', 'deleteArrangement', 'perfHost', 'perfRemote', 'perfRemoteCode', 'perfChurch', 'log', 'slideUpload', 'listPeople', 'favsSync', 'slideOffice'];
 // A visitor (joined by QR code, no account) can only follow the performance they joined.
 var VISITOR_OK = ['me', 'perfJoin', 'perfSend', 'perfPoll', 'perfState', 'file', 'slideDeck', 'deckFile', 'slideLive', 'getArrangements', 'slideSections',
@@ -147,7 +147,8 @@ function users_() {
       salt: String(r[3]), hash: String(r[4]), mustChange: r[5] === true || r[5] === 'TRUE',
       created: r[6], lastLogin: r[7], validAfter: Number(r[8]) || 0, disabled: r[9] === true || r[9] === 'TRUE',
       guest: r[10] === true || r[10] === 'TRUE', church: rowChurch_(r[11]), list: String(r[12] || ''), super: SUPER.indexOf(String(r[0])) >= 0,
-      books: String(r[13] || '').split('|').map(function (b) { return b.trim(); }).filter(Boolean) };   // books seen besides their church's
+      books: String(r[13] || '').split('|').map(function (b) { return b.trim(); }).filter(Boolean),   // books seen besides their church's
+      photo: String(r[14] || '') };   // their profile picture: a small square JPEG, as a data URL
   }).filter(function (u) { return u.username; });
 }
 function findUser_(username) {
@@ -156,14 +157,14 @@ function findUser_(username) {
 }
 function saveUser_(u) {
   var row = [u.username, u.name, u.admin, u.salt, u.hash, u.mustChange, u.created || new Date(), u.lastLogin || '',
-    u.validAfter || 0, u.disabled, !!u.guest, u.church || HOME_CHURCH, u.list || '', (u.books || []).join('|')];
-  var sh = usersTab_(); ensureHead_(sh, 12, 'Church'); ensureHead_(sh, 13, 'Import list'); ensureHead_(sh, 14, 'Extra books');
+    u.validAfter || 0, u.disabled, !!u.guest, u.church || HOME_CHURCH, u.list || '', (u.books || []).join('|'), u.photo || ''];
+  var sh = usersTab_(); ensureHead_(sh, 12, 'Church'); ensureHead_(sh, 13, 'Import list'); ensureHead_(sh, 14, 'Extra books'); ensureHead_(sh, 15, 'Photo');
   if (u.row) sh.getRange(u.row, 1, 1, row.length).setValues([row]);
   else sh.appendRow(row);
 }
 function publicUser_(u) {
   return { username: u.username, name: u.name, admin: u.admin, guest: !!u.guest, visitor: !!u.visitor, mustChange: u.mustChange, disabled: u.disabled,
-    lastLogin: u.lastLogin ? new Date(u.lastLogin).toISOString() : '', church: u.church || HOME_CHURCH, super: !!u.super, list: u.list || '', books: u.books || [] };
+    lastLogin: u.lastLogin ? new Date(u.lastLogin).toISOString() : '', church: u.church || HOME_CHURCH, super: !!u.super, list: u.list || '', books: u.books || [], photo: u.photo || '' };
 }
 function checkToken_(token) {
   var parts = String(token || '').split('.');
@@ -376,7 +377,7 @@ function activityStats_() {
 }
 
 // ------------------------------------------------------------------ request handling
-function doGet() { return json_({ ok: true, app: 'MMC SongPoint server', version: 97 }); }
+function doGet() { return json_({ ok: true, app: 'MMC SongPoint server', version: 98 }); }
 
 function doPost(e) {
   var d;
@@ -506,6 +507,7 @@ function handle_(d) {
   if (a === 'importListCreate') return importListCreate_(me, d);
   if (a === 'setUserList') return setUserList_(me, d);
   if (a === 'setUserBooks') return setUserBooks_(me, d);
+  if (a === 'setPhoto') return setPhoto_(me, d);
   if (a === 'ssImport') return ssImport_(me, d);   // SongSelect downloads -> chord sheet, sheet music and slides
   if (a === 'ssImages') return ssImages_(d);
   if (a === 'ssInbox') return ssInbox_(me, d);
@@ -2455,6 +2457,14 @@ function setUserList_(me, d) {
   return { ok: true, user: publicUser_(u), linked: linkedList_(u) };
 }
 // Super Admin: books someone sees besides their church's (another church's list, say)
+// your own profile picture (the app sends it already cut to a small square JPEG); empty takes it away
+function setPhoto_(me, d) {
+  var p = String(d.photo || '');
+  if (p && (!/^data:image\/jpeg;base64,[A-Za-z0-9+\/=]+$/.test(p) || p.length > 45000)) return { ok: false, error: 'That picture couldn\'t be used.' };
+  var u = findUser_(me.username); if (!u) return { ok: false, error: 'No such user.' };
+  u.photo = p; saveUser_(u);
+  return { ok: true, user: publicUser_(u) };
+}
 function setUserBooks_(me, d) {
   if (!me.super) return { ok: false, error: 'Only the Super Admin can do that.' };
   var u = findUser_(d.username); if (!u) return { ok: false, error: 'No such user.' };

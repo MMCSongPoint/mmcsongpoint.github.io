@@ -887,6 +887,10 @@
   .dacct[hidden] { display: none; }
   .dav { width: 46px; height: 46px; flex: none; border-radius: 50%; background: var(--accent); color: var(--accent-ink); display: grid; place-items: center; font-weight: 700; font-size: 20px; box-shadow: 0 0 0 2px var(--row), 0 0 0 4px var(--accent-text); margin: 3px; }
   .dwho { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+  /* profile pictures: on the header button, the menu card and the Switch User list */
+  .hasphoto { background-size: cover !important; background-position: center !important; color: transparent !important; }
+  .dacctTop { position: relative; }
+  .davedit { position: absolute; left: 44px; top: 50px; width: 24px; height: 24px; border-radius: 50%; background: var(--panel); color: var(--text); border: 2px solid var(--row); display: grid; place-items: center; cursor: pointer; }
   .dwho b { font-size: 17px; font-weight: 600; overflow-wrap: anywhere; }
   .dwho small { color: var(--muted); font-size: 13px; line-height: 1.35; overflow-wrap: anywhere; }
   .dswap { flex: none; width: 34px; height: 40px; border-radius: 13px; background: var(--panel); display: grid; place-items: center; color: var(--text); }
@@ -1414,6 +1418,7 @@
 </div>
 <div class="qrscan" id="qrScan"><video playsinline muted></video><div class="qrframe"></div><p class="qrtip">Point the camera at the leader's QR code</p><button class="pbtn" id="qrScanCancel">Cancel</button></div>
 <button class="perfpill" id="perfPill"></button>
+<input type="file" id="photoFile" accept="image/*" hidden>
 <input type="file" id="chordFile" accept=".cho,.chordpro,.chopro,.crd,.pro,.onsong,.txt,text/plain" hidden>
 
 <div class="presenter" id="presenter">
@@ -1447,7 +1452,7 @@
 <nav class="drawer" id="drawer" aria-label="Menu">
   <div class="dhead"><b id="dTitle">Menu</b><button class="icon" id="drawerClose" aria-label="Close menu"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div>
   <div class="dacct" id="dAcct" hidden>
-    <button class="dacctTop" id="dAcctTop" aria-expanded="false" title="Switch user or sign out"><span class="dav" id="dAv"></span><span class="dwho"><b id="dName"></b><small id="dWhere"></small></span><span class="dswap"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></span></button>
+    <button class="dacctTop" id="dAcctTop" aria-expanded="false" title="Switch user or sign out"><span class="dav" id="dAv"></span><span class="davedit" id="dAvEdit" role="button" aria-label="Change your picture" title="Change your picture"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h4L19 9l-4-4L4 16v4zM14 6l4 4"/></svg></span><span class="dwho"><b id="dName"></b><small id="dWhere"></small></span><span class="dswap"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></span></button>
     <div class="daccts" id="dAccts"></div>
   </div>
   <button class="ditem" id="dNotes"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M6 3h9l4 4v14H6z"/><path d="M9 11h7M9 15h7M9 7h3"/></svg>Song Lists</button>
@@ -7398,6 +7403,9 @@ function renderWelcome() {
   // the menu opens on who's signed in, like a Google app's account card
   $('#dAcct').hidden = !n; $('#dTitle').hidden = !!n;
   $('#dAv').textContent = $('#whoAv').textContent; $('#dName').textContent = n || '';
+  const ph = auth.user && !isVisitor() && auth.user.photo;
+  for (const el of [$('#whoAv'), $('#dAv')]) { el.classList.toggle('hasphoto', !!ph); el.style.backgroundImage = ph ? `url("${ph}")` : ''; }
+  $('#dAvEdit').hidden = !n || isGuest();
   $('#dWhere').innerHTML = [church && church.name, auth.user && auth.user.username].filter(Boolean).map(esc).join('<br>');
   $('#whoAv').title = n ? `Menu (signed in as ${n})` : '';
   $('#acctLine').textContent = auth.user ? `Signed in as ${auth.user.name} (${auth.user.username})${church && church.name ? ' · ' + church.name : ''}${auth.user.super ? ' · Super Admin' : auth.user.admin ? ' · Admin' : ''}${auth.user.guest ? ' · Guest' : ''}` : '';
@@ -8456,7 +8464,8 @@ $('#dSwitch').onclick = () => { closeDrawer(); accountMenu(); };
 function renderAcctList() {
   const others = otherAccounts(), chName = a => { const id = a.user.church || HOME_CHURCH; const c = (churchList || []).find(x => x.id === id); return c ? c.name : ''; };
   const row = (act, icon, name, sub, bg) => `<button data-a="${esc(act)}"><span class="dsm"${bg ? ` style="background:${esc(bg)}"` : ''}>${icon}</span><span class="dwho"><b>${esc(name)}</b>${sub ? `<small>${esc(sub)}</small>` : ''}</span></button>`;
-  $('#dAccts').innerHTML = others.map(a => row('u:' + a.user.username, esc((a.user.name || '?').trim()[0].toUpperCase()), a.user.name, [chName(a), a.user.username].filter(Boolean).join(' · '), acctColor(a) || '#555')).join('')
+  $('#dAccts').innerHTML = others.map(a => row('u:' + a.user.username, a.user.photo ? '' : esc((a.user.name || '?').trim()[0].toUpperCase()), a.user.name, [chName(a), a.user.username].filter(Boolean).join(' · '), a.user.photo ? `${acctColor(a) || '#555'} url(${a.user.photo}) center / cover` : acctColor(a) || '#555')).join('')
+    + (auth.user && auth.user.photo && !isGuest() ? row('nophoto', '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6M3 3l18 18"/></svg>', 'Remove your picture', '') : '')
     + row('add', '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>', 'Add another account', '')
     + row('out', '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 4h4v16h-4M10 8l-4 4 4 4M6 12h11"/></svg>', `Sign out ${auth.user ? auth.user.name : ''}`, '');
 }
@@ -8471,7 +8480,31 @@ $('#dAccts').onclick = e => {
   if (a.startsWith('u:')) return switchUser(a.slice(2));
   if (a === 'add') return addAccount();
   if (a === 'out') return signOut();
+  if (a === 'nophoto') return savePhoto('');
 };
+// your profile picture: tap the pencil on your picture in the menu, choose a photo; it's cut to a small square here
+$('#dAvEdit').onclick = e => { e.stopPropagation(); $('#photoFile').value = ''; $('#photoFile').click(); };
+$('#photoFile').onchange = async () => {
+  const f = $('#photoFile').files[0]; if (!f) return;
+  try {
+    const img = await new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = URL.createObjectURL(f); });
+    const S = 160, c = document.createElement('canvas'); c.width = c.height = S;
+    const side = Math.min(img.naturalWidth, img.naturalHeight);
+    c.getContext('2d').drawImage(img, (img.naturalWidth - side) / 2, (img.naturalHeight - side) / 2, side, side, 0, 0, S, S);
+    URL.revokeObjectURL(img.src);
+    let q = 0.85, url = c.toDataURL('image/jpeg', q);
+    while (url.length > 40000 && q > 0.4) url = c.toDataURL('image/jpeg', q -= 0.1);
+    await savePhoto(url);
+  } catch { toast('That picture couldn\'t be opened'); }
+};
+async function savePhoto(url) {
+  try {
+    const r = await api('setPhoto', { photo: url });
+    if (!r.ok) return toast(r.error || 'Couldn\'t save your picture');
+    auth.user = r.user; saveAuth(); renderWelcome(); renderAcctList();
+    toast(url ? 'Picture saved' : 'Picture removed');
+  } catch { toast('Couldn\'t save your picture. Check your connection.'); }
+}
 // ---- Topical Index (Menu): topics from the three hymnals, each with its songs and their numbers in each book.
 // Tap a book's number to open that song. topics.js is loaded the first time it's opened.
 const TP_BOOKS_ALL = [['SFP', 'SFP', 3], ["Zion's Praises", 'ZP', 2], ['Christian Hymnal', 'CH', 1]];   // [collection, short name, column]
