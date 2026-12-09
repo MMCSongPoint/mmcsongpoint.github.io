@@ -214,6 +214,21 @@
   .linkonly { display: none; } #notePanel.linked .linkonly { display: inline-flex; } #notePanel.linked #noteEdit, #notePanel.linked #noteLink, #notePanel.linked .listacts { display: none !important; }
   .listbanner { padding: 12px 14px; border-bottom: 1px solid var(--line); } .listbanner b { font-size: 17px; display: block; } .listbanner small { color: var(--muted); }
   .listbanner button { margin-top: 8px; }
+  /* Review Slides: one song at a time, every slide with its part and the chord sheet's words; the buttons stay at the bottom */
+  #rvsPanel .pbody { padding-bottom: 90px; }
+  .rvsbar { position: absolute; left: 0; right: 0; bottom: 0; display: flex; gap: 8px; padding: 10px 12px calc(10px + env(safe-area-inset-bottom)); background: var(--panel); border-top: 1px solid var(--line); z-index: 3; }
+  .rvsbar .pbtn { flex: 1; padding-left: 6px; padding-right: 6px; } .rvsbar [data-r=back] { flex: 0 0 48px; } .rvsbar [data-r=ok] { flex: 1.6; }
+  .rvshead { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; margin: 4px 0 10px; }
+  .rvshead b { font-size: 19px; } .rvshead small { color: var(--muted); }
+  .rvshead .why { color: var(--accent-text); font-size: 12.5px; font-weight: 600; }
+  .rvsgrid { display: grid; grid-template-columns: 1fr; gap: 14px; }
+  @media (min-width: 900px) { .rvsgrid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  .rvscard { background: var(--row); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; display: flex; flex-direction: column; }
+  .rvscard img { width: 100%; display: block; background: #000; aspect-ratio: 16 / 9; object-fit: contain; }
+  .rvsmeta { display: flex; align-items: center; gap: 8px; padding: 8px 10px; } .rvsmeta span { color: var(--muted); font-size: 13px; }
+  .rvsmeta select { flex: 1; min-width: 0; }
+  .rvswords { padding: 0 12px 10px; font-size: 13.5px; color: var(--muted); line-height: 1.45; }
+  .rvswords .warn { color: #e0a030; }
   .avbtn { font-weight: 700; font-size: 15px; background: var(--accent); color: var(--accent-ink); border-color: var(--accent); border-radius: 50%; }
   .sfbtn { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; padding: 5px 12px; border-radius: 999px; border: 1px solid var(--line); background: transparent; color: var(--muted); font-family: inherit; cursor: pointer; }
   .sfbtn.on { color: var(--accent-text); border-color: var(--accent-text); }
@@ -1476,6 +1491,7 @@
   <button class="ditem" id="dRemote"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="2" width="10" height="20" rx="3"/><path d="M10.5 7.5 13.5 9.5 10.5 11.5z"/><path d="M10 16h4"/></svg>Remote Control</button>
   <button class="ditem" id="dClosing"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M8 6h12M8 12h12M8 18h12"/><circle cx="4" cy="6" r="1"/><circle cx="4" cy="12" r="1"/><circle cx="4" cy="18" r="1"/></svg>Closing Songs</button>
   <button class="ditem" id="dTopics"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h4M4 12h4M4 19h4M12 5h8M12 12h8M12 19h8"/></svg>Topical Index</button>
+  <button class="ditem" id="dReviewSlides" hidden><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="12" rx="1.5"/><path d="M12 16v4M8 20h8M9 10l2 2 4-4"/></svg>Review Slides</button>
   <button class="ditem" id="dTunes"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>Index of Tunes</button>
   <button class="ditem" id="dFavs"><span class="dstar">★</span>Favorites<small id="dFavCount"></small></button>
   <button class="ditem" id="dSwitch" hidden><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M17 8h5m0 0-2-2m2 2-2 2M22 15h-5m0 0 2-2m-2 2 2 2"/></svg>Switch User</button>
@@ -1575,6 +1591,21 @@
   </div>
   <div class="pbody"><input id="topicsQ" type="search" placeholder="Find a Topic" autocomplete="off" style="width:100%;box-sizing:border-box;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--panel);color:var(--text);font:inherit;margin-bottom:10px"><label class="tpknown"><input type="checkbox" id="topicsKnown"> Songs We Know</label><div id="topicsList"></div></div>
 </div>
+<div class="panel" id="rvsPanel">
+  <div class="phead">
+    <button class="icon" data-close="rvsPanel" aria-label="Back"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M15 5l-7 7 7 7"/></svg></button>
+    <h2>Review Slides</h2>
+    <select id="rvsBook" aria-label="Book" style="margin-left:auto;max-width:42vw"></select>
+  </div>
+  <div class="pbody" id="rvsBody"></div>
+  <div class="rvsbar" id="rvsBar">
+    <button class="pbtn ghost" data-r="back" title="The song before (←)">◀</button>
+    <button class="pbtn ghost" data-r="fix" title="Put it in the Slides Queue to be fixed">⚑ Needs Fixing</button>
+    <button class="pbtn ghost" data-r="skip" title="Leave it for later (S)">Skip</button>
+    <button class="pbtn" data-r="ok" title="Approve the slides and go to the next song (Enter)">✓ Slides OK</button>
+  </div>
+</div>
+
 <div class="panel" id="tunesPanel">
   <div class="phead">
     <button class="icon" id="tunesBack" aria-label="Back"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M15 5l-7 7 7 7"/></svg></button>
@@ -6165,6 +6196,96 @@ function showSheetGroup(label) {
   }
   perfAfterDraw();
 }
+// ---- Review Slides (library admins): the songs whose slides aren't approved yet, one at a time: songs on upcoming
+// song lists first, then songs we know, then the rest by book and number. Each slide shows with its part (changeable) and
+// that part's words from the chord sheet; ✓ approves and goes on, Skip leaves it for later, ⚑ puts it in the Slides Queue.
+const rvs = { queue: [], i: 0, cur: null, skipped: new Set(store.get('rvsSkipped', [])), book: store.get('rvsBook', ''), seq: 0 };
+function rvsQueue() {
+  const today = new Date().toISOString().slice(0, 10), soon = new Map();
+  for (const n of notes) if (n.date && n.date >= today) for (const r of n.songs || []) if (!soon.has(r.key) || soon.get(r.key) > n.date) soon.set(r.key, n.date);
+  const order = c => { const i = CFG.collectionOrder.indexOf(c); return i < 0 ? 99 : i; };
+  return songs.filter(s => slidesUnchecked(s) && !rvs.skipped.has(s.key) && (!rvs.book || s.collection === rvs.book)).sort((a, b) => {
+    const da = soon.get(a.key), db = soon.get(b.key);
+    if (!!da !== !!db) return da ? -1 : 1; if (da && db && da !== db) return da < db ? -1 : 1;
+    if (isKnown(a) !== isKnown(b)) return isKnown(a) ? -1 : 1;
+    return order(a.collection) - order(b.collection) || (parseInt(a.number) || 9999) - (parseInt(b.number) || 9999) || a.title.localeCompare(b.title);
+  }).map(s => ({ s, why: soon.has(s.key) ? 'On the song list for ' + new Date(soon.get(s.key) + 'T12:00').toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) : isKnown(s) ? 'A song we know' : '' }));
+}
+function openReviewSlides() {
+  closeDrawer(); loadSlidesApproved(); loadSlideSecs();
+  const books = [...new Set(songs.filter(s => slidesUnchecked(s)).map(s => s.collection))];
+  $('#rvsBook').innerHTML = `<option value="">All books</option>` + books.map(b => `<option${b === rvs.book ? ' selected' : ''}>${esc(b)}</option>`).join('');
+  rvs.queue = rvsQueue(); rvs.i = 0; openPanel('rvsPanel'); rvsShow();
+}
+async function rvsShow() {
+  const box = $('#rvsBody'), x = rvs.queue[rvs.i], my = ++rvs.seq;
+  if (!x) { rvs.cur = null; box.innerHTML = `<div class="empty"><b>All caught up</b>${rvs.skipped.size ? `${rvs.skipped.size} skipped. <button class="pbtn ghost" id="rvsUnskip">Show the skipped songs again</button>` : 'Every song\'s slides are approved.'}</div>`; return; }
+  const s = x.s, left = rvs.queue.length - rvs.i;
+  box.innerHTML = `<div class="rvshead"><b>${esc(s.title)}</b><small>${esc(bookShort(s.collection))}${s.number ? ' ' + esc(s.number) : ''} · ${left} to go</small>${x.why ? `<span class="why">${esc(x.why)}</span>` : ''}<button class="pbtn ghost" id="rvsOpen" style="margin-left:auto">Open Song</button></div><div class="vmsg">Getting the slides…</div>`;
+  box.scrollTop = 0;
+  const cur = { s, d: null, chart: null };
+  try { cur.d = await prDeck(s); } catch (e) { if (my === rvs.seq) box.lastElementChild.textContent = `Couldn't open the slides${e && e.message ? ': ' + e.message : ''}. Skip it, or mark it Needs Fixing.`; return; }
+  if (s.chords.length) { try { cur.chart = parseChordPro(await loadChordText(s.chords[0])); } catch {} }
+  if (my !== rvs.seq) return;
+  rvs.cur = cur; rvsDraw();
+  const nx = rvs.queue[rvs.i + 1]; if (nx) prDeck(nx.s).catch(() => {});   // the next one ready when it's wanted
+}
+function rvsDraw() {
+  const cur = rvs.cur; if (!cur || !cur.d) return;
+  const d = cur.d, words = sec => {
+    const blk = svBlock(cur.chart, sec);
+    if (!blk) return `<div class="warn">${!cur.s.chords.length ? 'No chord sheet to check the words against.' : sec ? `No “${esc(sec)}” in the chord sheet.` : 'Not marked as a part (title slide?).'}</div>`;
+    return blk.lines.filter(l => l.kind === 'lyric').map(l => esc(l.segs.map(z => z[1]).join('').replace(/\s+-\s+/g, '').replace(/\s+/g, ' ').trim())).join('<br>');
+  };
+  $('#rvsBody').lastElementChild.outerHTML = `<div class="rvsgrid">${d.imgs.map((src, i) => `<div class="rvscard" data-n="${i}"><img src="${src}" alt="Slide ${i + 1}" loading="lazy">
+    <div class="rvsmeta"><span>${i + 1}</span>${svSecPick(cur, d.sections[i] || '')}</div><div class="rvswords">${words(d.sections[i] || '')}</div></div>`).join('')}</div>`;
+}
+async function rvsAct(a) {
+  const x = rvs.queue[rvs.i];
+  if (a === 'back') { if (rvs.i > 0) { rvs.i--; rvsShow(); } return; }
+  if (!x) return;
+  if (a === 'skip') { rvs.skipped.add(x.s.key); store.set('rvsSkipped', [...rvs.skipped]); rvs.i++; return rvsShow(); }
+  if (a === 'fix') {
+    const note = prompt(`What's wrong with the slides for “${x.s.title}”?`, ''); if (note === null) return;
+    try { const r = await api('slideFix', { title: x.s.title, book: x.s.collection, note: note.trim() }); if (!r.ok) return toast(r.error || 'Couldn\'t save it'); } catch { return toast('Connect to the internet to save it'); }
+    toast('In the Slides Queue to be fixed'); rvs.skipped.add(x.s.key); store.set('rvsSkipped', [...rvs.skipped]); rvs.i++; return rvsShow();
+  }
+  if (a === 'ok') {
+    const f = prFile(x.s); if (!f) return;
+    const btn = $('#rvsBar [data-r=ok]'); btn.disabled = true;
+    try {
+      const r = await api('setSlidesApproved', { deck: f.id, song: x.s.key, title: x.s.title, book: x.s.collection, mod: String(f.modified || ''), approved: true });
+      if (!r.ok) throw new Error(r.error);
+      slidesApproved = r.approved || {}; store.set('slidesApproved', slidesApproved);
+      toast(`✓ ${x.s.title}`, 1200); rvs.i++; rvsShow(); approvalsChanged();
+    } catch (e) { toast((e && e.message) || 'Couldn\'t save. Check the internet connection.'); }
+    finally { btn.disabled = false; }
+  }
+}
+$('#dReviewSlides').onclick = openReviewSlides;
+$('#rvsBar').onclick = e => { const b = e.target.closest('[data-r]'); if (b) rvsAct(b.dataset.r); };
+$('#rvsBook').onchange = () => { rvs.book = $('#rvsBook').value; store.set('rvsBook', rvs.book); rvs.queue = rvsQueue(); rvs.i = 0; rvsShow(); };
+$('#rvsBody').addEventListener('click', e => {
+  if (e.target.closest('#rvsUnskip')) { rvs.skipped.clear(); store.set('rvsSkipped', []); rvs.queue = rvsQueue(); rvs.i = 0; return rvsShow(); }
+  if (e.target.closest('#rvsOpen') && rvs.queue[rvs.i]) { const vm = viewerMode; openViewer(rvs.queue[rvs.i].s, false, null, 'slides'); viewerMode = vm; }
+});
+// a slide's part changed: saved for everyone (as on the Slides tab)
+$('#rvsBody').addEventListener('change', async e => {
+  const sel = e.target.closest('.svsec'), card = sel && sel.closest('.rvscard'), cur = rvs.cur; if (!card || !cur) return;
+  const i = +card.dataset.n, f = prFile(cur.s), old = cur.d.sections.slice();
+  cur.d.sections[i] = sel.value; rvsDraw();
+  try {
+    const r = await api('setSlideSections', { deck: f.id, song: cur.s.key, title: cur.s.title, mod: String(f.modified || ''), sections: cur.d.sections });
+    if (!r.ok) throw new Error(r.error);
+    slideSecs[f.id] = { mod: String(f.modified || ''), sections: cur.d.sections.slice(), by: userName() }; store.set('slideSecs', slideSecs);
+  } catch (err) { cur.d.sections = old; rvsDraw(); toast((err && err.message) || 'Couldn\'t save. Check the internet connection.'); }
+});
+// on a computer: Enter approves, S skips, ← goes back
+document.addEventListener('keydown', e => {
+  if (!$('#rvsPanel').classList.contains('show') || /^(INPUT|SELECT|TEXTAREA)$/.test(e.target.tagName) || e.ctrlKey || e.metaKey || e.altKey) return;
+  const a = e.key === 'Enter' ? 'ok' : e.key === 'ArrowLeft' ? 'back' : /^s$/i.test(e.key) ? 'skip' : ''; if (!a) return;
+  e.preventDefault(); rvsAct(a);
+});
 // ---- Slides tab: one slide at a time, with that part's words from the chord sheet under it (for checking slides)
 let sv = null, slidesApproved = store.get('slidesApproved', {});
 async function loadSlidesApproved() { try { const r = await api('slidesApproved'); if (r.ok) { slidesApproved = r.approved || {}; store.set('slidesApproved', slidesApproved); if (sv && sv.d) svDraw(); approvalsChanged(); } } catch {} }
@@ -7510,6 +7631,7 @@ function renderWelcome() {
   $('#usersBtn').style.display = isAdmin() ? '' : 'none';
   $('#ccliRow').style.display = isAdmin() ? 'flex' : 'none'; if (document.activeElement !== $('#ccliIn')) $('#ccliIn').textContent = appSettings.ccli || '';
   $('#checkBtn').style.display = isSuper() ? '' : 'none';
+  $('#dReviewSlides').hidden = !isLibAdmin();
   $('#midiBtn').style.display = isSuper() ? '' : 'none';
   $('#churchesBtn').style.display = isSuper() ? '' : 'none';
   $('#recordsBtn').style.display = isSuper() ? '' : 'none';

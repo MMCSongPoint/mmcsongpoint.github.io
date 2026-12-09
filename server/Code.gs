@@ -73,7 +73,7 @@ var VISITOR_OK = ['me', 'perfJoin', 'perfSend', 'perfPoll', 'perfState', 'file',
   'slidesApproved', 'mp3Approved', 'getKnown', 'getTuneMains', 'getKeyChecks', 'churchChords', 'getTextDocs', 'slideImagesIndex', 'slideChordsIndex', 'slideChordsGet'];
 var SUPER_ONLY = ['slideQueue', 'slideQueueSet', 'slideQueueNotify', 'restoreFiles', 'archiveFiles', 'scoresIndex', 'activityStats', 'logRecords', 'deleteLog', 'mp3Issues', 'mp3Review', 'mp3IssueDelete', 'getIgnored', 'setIgnored', 'setTextDoc'];
 var LIBRARY_ADMIN = ['ssInbox', 'setIgnored', 'setTextDoc', 'setSlidesApproved', 'setSlideSections', 'slideImagesRun', 'slideChordsSave', 'slideImagesIndexBuild',
-  'slideImagesShare', 'slideImagesStatus', 'verseCountsBuild', 'slideImagesDedupe', 'mp3Review', 'mp3IssueDelete', 'setTuneMain'];
+  'slideImagesShare', 'slideImagesStatus', 'verseCountsBuild', 'slideImagesDedupe', 'mp3Review', 'mp3IssueDelete', 'setTuneMain', 'slideFix'];
 var CHORDS_FOLDER = '1ep5r5BFyVg9Wu9tZvkEKQwcZc4Lm2tGQ';   // Chord Pro (one subfolder per book): uploaded chord sheets go here
 var SHARED_SLIDES_FOLDER = '1A_h83VBsar3VD4j2LQ2js8sbdrBAIGQc';   // built PowerPoints are saved here (PowerPoint Presentations)
 
@@ -377,7 +377,7 @@ function activityStats_() {
 }
 
 // ------------------------------------------------------------------ request handling
-function doGet() { return json_({ ok: true, app: 'MMC SongPoint server', version: 100 }); }
+function doGet() { return json_({ ok: true, app: 'MMC SongPoint server', version: 101 }); }
 
 function doPost(e) {
   var d;
@@ -534,6 +534,7 @@ function handle_(d) {
   if (a === 'scoresIndex') return scoresIndex_(d);
   if (a === 'slideQueue') return slideQueue_();
   if (a === 'slideQueueSet') return slideQueueSet_(d);
+  if (a === 'slideFix') return slideFix_(me, d);
   if (a === 'slideQueueNotify') return slideQueueNotify_(d);
   if (a === 'archiveFiles') return archiveFiles_(me, d);
   if (a === 'restoreFiles') return restoreFiles_(d);
@@ -2752,6 +2753,15 @@ function slideQueueSet_(d) {
   var st = { done: 'done', remove: 'removed', waiting: 'waiting' }[d.status]; if (!st) return { ok: false, error: 'Bad status.' };
   tab_(SQ, SQHEAD).getRange(x.row, 10, 1, 2).setValues([[st, st === 'waiting' ? '' : new Date()]]);
   return slideQueue_();
+}
+// Review Slides: a song whose slides need fixing goes into the Slides Queue with what's wrong (done when its PowerPoint changes)
+function slideFix_(me, d) {
+  var title = String(d.title || '').slice(0, 120), book = String(d.book || '').slice(0, 60), note = String(d.note || '').slice(0, 1000);
+  if (!title) return { ok: false, error: 'No song given.' };
+  var open = slideQueueRows_().filter(function (r) { return r.status === 'waiting' && r.title === title && r.book === book; })[0];
+  if (open) { tab_(SQ, SQHEAD).getRange(open.row, 12).setValue((open.note ? open.note + ' · ' : '') + note); return { ok: true }; }
+  tab_(SQ, SQHEAD).appendRow([Utilities.getUuid().slice(0, 8), new Date(), me.name || me.username, title, book, '', '', '', '', 'waiting', '', 'Fix the slides: ' + note]);
+  return { ok: true };
 }
 /** Push notifications: { on: true } makes a secret ntfy topic (or keeps it), { on: false } stops them, { test: true } sends one. */
 function slideQueueNotify_(d) {
