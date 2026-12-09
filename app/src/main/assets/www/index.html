@@ -10376,6 +10376,7 @@ function checkRows() {
   return songs.map(s => ({ s, miss: CHECKS.filter(c => c.test(s)), unc: UNCONF.filter(c => c.test(s)) })).filter(x => x.miss.length || x.unc.length || isTextDoc(x.s));
 }
 function renderCheck() {
+  if (checkFilter === 'copy') checkFilter = '';   // (the "No Score: ©" total was taken out)
   const all = checkRows(), showIgn = $('#checkShowIgn').checked;
   const books = CFG.collectionOrder.filter(b => all.some(x => x.s.collection === b));
   for (const x of all) if (!books.includes(x.s.collection)) books.push(x.s.collection);
@@ -10384,13 +10385,12 @@ function renderCheck() {
   const tile = (id, n, label, cls = '') => n || checkFilter === id ? `<button data-c="${id}" class="${cls}${checkFilter === id ? ' on' : ''}"><b>${n}</b><small>${label}</small></button>` : '';
   $('#checkTiles').innerHTML = CHECKS.map(c => tile(c.id, inBook.filter(x => x.miss.includes(c)).length, 'No ' + c.label)).join('')
     + UNCONF.map(c => tile(c.id, inBook.filter(x => x.unc.includes(c)).length, c.label, 'unc ')).join('')
-    + tile('copy', inBook.filter(x => x.miss.some(c => c.id === 'score') && copyrightOf(x.s)).length, 'No Score: ©', 'unc ')
     + tile('tdoc', inBook.filter(x => isTextDoc(x.s)).length, 'Text Docs', 'tdtile ');
   $('#checkBooks').innerHTML = ['', ...books].map(b => `<button class="chip${checkBook === b ? ' on' : ''}" data-b="${esc(b)}">${b ? esc(b) : 'All books'}</button>`).join('');
   const q = normalize($('#checkQ').value || '');
   let rows = all.filter(x => (!checkBook || x.s.collection === checkBook)
     && (showIgn || !checkIgnored.has(x.s.key))
-    && (checkFilter === 'tdoc' ? isTextDoc(x.s) : checkFilter === 'copy' ? x.miss.some(c => c.id === 'score') && !!copyrightOf(x.s) : !checkFilter || x.miss.some(c => c.id === checkFilter) || x.unc.some(c => c.id === checkFilter))
+    && (checkFilter === 'tdoc' ? isTextDoc(x.s) : !checkFilter || x.miss.some(c => c.id === checkFilter) || x.unc.some(c => c.id === checkFilter))
     && (!q || x.s.nTitle.includes(q) || x.s.number === q.replace(/^#/, '')));
   rows.sort((a, b) => (CFG.collectionOrder.indexOf(a.s.collection) - CFG.collectionOrder.indexOf(b.s.collection))
     || ((+a.s.number || 1e9) - (+b.s.number || 1e9)) || a.s.title.localeCompare(b.s.title));
