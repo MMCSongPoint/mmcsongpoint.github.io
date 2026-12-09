@@ -8567,7 +8567,6 @@ $('#dAvEdit').onclick = e => { e.stopPropagation(); $('#photoFile').value = ''; 
 $('#photoFile').onchange = async () => {
   const f = $('#photoFile').files[0]; if (!f) return;
   try {
-    toast('Saving your picture…', 2000);
     let img;   // (createImageBitmap as well: some phones' photos, e.g. HEIC, only open that way)
     try { img = await new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = URL.createObjectURL(f); }); }
     catch { const b = await createImageBitmap(f); img = { naturalWidth: b.width, naturalHeight: b.height, bitmap: b, src: '' }; }
@@ -8580,13 +8579,18 @@ $('#photoFile').onchange = async () => {
     await savePhoto(url);
   } catch { toast('That picture couldn\'t be opened'); }
 };
+// shown straight away; the server saves it behind the scenes (and the old one comes back if that fails)
 async function savePhoto(url) {
+  const was = auth.user && auth.user.photo || '';
+  if (auth.user) { auth.user.photo = url; saveAuth(); renderWelcome(); renderAcctList(); }
   try {
     const r = await api('setPhoto', { photo: url });
-    if (!r.ok) return toast(r.error || 'Couldn\'t save your picture');
-    auth.user = r.user; saveAuth(); renderWelcome(); renderAcctList();
+    if (!r.ok) throw new Error(r.error || 'Couldn\'t save your picture');
     toast(url ? 'Picture saved' : 'Picture removed');
-  } catch { toast('Couldn\'t save your picture. Check your connection.'); }
+  } catch (e) {
+    if (auth.user) { auth.user.photo = was; saveAuth(); renderWelcome(); renderAcctList(); }
+    toast(e && e.message && !/fetch/i.test(e.message) ? e.message : 'Couldn\'t save your picture. Check your connection.', 4000);
+  }
 }
 // ---- Topical Index (Menu): topics from the three hymnals, each with its songs and their numbers in each book.
 // Tap a book's number to open that song. topics.js is loaded the first time it's opened.
