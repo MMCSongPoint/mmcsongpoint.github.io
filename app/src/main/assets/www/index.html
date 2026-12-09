@@ -10729,7 +10729,8 @@ async function openLinkedList(code) {
   let r = {}; try { r = await api('listByLink', { code }); } catch {}
   if (!r.ok) return toast(r.error || 'Couldn\'t open that song list. Check your internet connection.', 4000);
   if (LISTEN) { listenList = r.list; collection = ''; search(); return; }
-  const mine = notes.find(n => n.id === r.list.id);
+  let mine = notes.find(n => n.id === r.list.id);
+  if (!mine) { try { await loadLists(); } catch {} mine = notes.find(n => n.id === r.list.id); }   // (your lists may still be loading)
   if (mine) return openNote(mine);
   openNote(Object.assign({}, r.list, { linked: true }));
 }
@@ -10757,7 +10758,7 @@ else if (joinParam) joinFromLink(joinParam);
 else if (isVisitor()) { startApp(); perfJoin(auth.user.username.split('~')[1] || ''); }   // a visitor reloaded: back to the same performance
 else if (!auth.token) chooseLockMode();
 else if (auth.user && auth.user.mustChange) showLock('change');
-else { startApp(); if (listParam) setTimeout(() => openLinkedList(listParam), 600); }
+else { startApp(); if (listParam) setTimeout(() => openLinkedList(listParam), 300); }
 window.addEventListener('online', () => { if ((LISTEN || !needsLogin()) && Date.now() - library.synced > CFG.syncMinutes * 60000) sync(); });
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState !== 'visible' || (needsLogin() && !LISTEN)) return;
