@@ -5965,7 +5965,10 @@ $('#prMsg').addEventListener('click', e => {
 $('#prAdd').onclick = () => prAddPick(false);
 // ---- an optional welcome slide, first in the presentation: your words in white on black (remembered on this computer;
 // once it's on, every presentation starts with it until it's taken out)
-const welcomeText = () => store.get('prWelcomeText', `Welcome\n${church && church.name ? church.name : ''}`).trim();
+// the welcome words are kept per church, with the church's name as {church}: it always shows the name from Menu › Churches
+const wChurch = () => (church && church.name) || '', wKey = () => 'prWelcomeText:' + ((church && church.id) || '');
+const welcomeText = () => store.get(wKey(), 'Welcome\n{church}').replace(/\{church\}/g, wChurch()).trim();
+const welcomeSave = t => { const n = wChurch(); store.set(wKey(), n ? t.split(n).join('{church}') : t); };
 // the welcome slide (design B): left-aligned, a short line in the church's colour, the first line handwritten (Dancing
 // Script), any other lines and today's date in a light sans (Montserrat), the church's logo small in the corner.
 // Both fonts are part of the app (fonts/), so it looks the same offline.
@@ -6089,7 +6092,7 @@ $('#prWelcomeBtn').onclick = () => {
   box.onclick = e => {
     const b = e.target.closest('[data-w]'); if (!b && e.target !== box) return;
     const w = b ? b.dataset.w : 'cancel'; box.remove();
-    if (w === 'ok') { store.set('prWelcomeText', ta.value.trim()); store.set('prWelcome', true); welcomeDrop(); welcomeAdd(); }
+    if (w === 'ok') { welcomeSave(ta.value.trim()); store.set('prWelcome', true); welcomeDrop(); welcomeAdd(); }
     else if (w === 'off') { store.set('prWelcome', false); welcomeDrop(); }
     welcomeBtn();
   };
