@@ -208,6 +208,10 @@
   @media (max-width: 420px) { .brand { font-size: 16.5px; gap: 7px; } header .hbtn { width: 37px; height: 37px; } }
   .meta-bar #dlTabBtn { display: none !important; }   /* saving for offline is in Sort and filter */
   .meta-bar #status { max-width: none !important; white-space: nowrap; }
+  /* a song list opened from a link that isn't one of yours: look only, or add a copy to your lists */
+  .linkonly { display: none; } #notePanel.linked .linkonly { display: inline-flex; } #notePanel.linked #noteEdit, #notePanel.linked #noteLink, #notePanel.linked .listacts { display: none !important; }
+  .listbanner { padding: 12px 14px; border-bottom: 1px solid var(--line); } .listbanner b { font-size: 17px; display: block; } .listbanner small { color: var(--muted); }
+  .listbanner button { margin-top: 8px; }
   .avbtn { font-weight: 700; font-size: 15px; background: var(--accent); color: var(--accent-ink); border-color: var(--accent); border-radius: 50%; }
   .sfbtn { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; padding: 5px 12px; border-radius: 999px; border: 1px solid var(--line); background: transparent; color: var(--muted); font-family: inherit; cursor: pointer; }
   .sfbtn.on { color: var(--accent-text); border-color: var(--accent-text); }
@@ -1143,6 +1147,8 @@
   <div class="phead">
     <button class="icon" id="noteBack" aria-label="Back"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M15 5l-7 7 7 7"/></svg></button>
     <h2 id="noteHead">Note</h2>
+    <button class="icon viewonly" id="noteLink" aria-label="Send a link to this song list" title="Send a link (text, WhatsApp, email…)"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"><circle cx="18" cy="5" r="3"/><circle cx="6" cy="12" r="3"/><circle cx="18" cy="19" r="3"/><path d="m8.6 13.5 6.8 4M15.4 6.5l-6.8 4"/></svg></button>
+    <button class="pbtn linkonly" id="noteAddMine">Add to My Lists</button>
     <button class="pbtn viewonly" id="noteEdit">Edit</button>
     <button class="pbtn editonly" id="noteSave">Save</button>
   </div>
@@ -2848,6 +2854,7 @@ function search() {
   if (LISTEN) {}
   else if (filterBy === 'chords') results = results.filter(r => r.s.chords && r.s.chords.length);
   else if (filterBy === 'known') results = results.filter(r => isKnown(r.s));
+  if (LISTEN && listenList && !lastQ.trim()) results = listenList.songs.map(r => songIndex.get(r.key)).filter(Boolean).map(s => ({ s, fuzzy: false }));
   meanTopics = null; meanBusy = false;
   if (!LISTEN && !results.length && lastQ.trim()) {   // nothing by title: songs from the topics that fit what was typed
     const m = mainMeaning(lastQ);
@@ -3083,7 +3090,8 @@ function render() {
       : meanBusy ? `<div class="empty"><b>Looking for songs that fit…</b>No titles match “${esc(lastQ)}”.</div>`
       : `<div class="empty"><b>No matches${lastQ ? ` for “${esc(lastQ)}”` : ''}</b>${collection ? 'Try the “All” tab, or fewer words.' : 'Try fewer words.'}</div>`;
   } else {
-    list.innerHTML = (meanTopics ? `<div class="mmhead">No titles match. Songs about ${meanTopics.map(t => `<button class="linkbtn" data-mtp="${esc(t)}">${esc(t)}</button>`).join(', ')}</div>` : '')
+    list.innerHTML = (LISTEN && listenList && !lastQ.trim() ? `<div class="listbanner"><b>${esc(listenList.title || 'Song list')}</b><small>${esc([listenList.date ? new Date(listenList.date + 'T12:00').toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' }) : '', listenList.ownerName ? 'from ' + listenList.ownerName : '', listenList.songs.length + ' songs'].filter(Boolean).join(' · '))}</small>${listenList.text ? `<p class="m" style="margin:6px 0 0;white-space:pre-wrap">${esc(listenList.text)}</p>` : ''}<button class="pbtn ghost" id="listenAll">All Songs</button></div>` : '')
+      + (meanTopics ? `<div class="mmhead">No titles match. Songs about ${meanTopics.map(t => `<button class="linkbtn" data-mtp="${esc(t)}">${esc(t)}</button>`).join(', ')}</div>` : '')
       + results.slice(0, limit).map(({ s, fuzzy, tune, lyric }, i) => songRow(s, i, words, fuzzy, false, tune, lyric)).join('') + (results.length > limit ? `<div class="empty" style="padding:18px"><button class="chip" id="moreBtn">Show more (${results.length - limit})</button></div>` : '');
   }
   if ($('#songsPanel').classList.contains('show')) renderSongsPanel();
@@ -6681,7 +6689,7 @@ function setNoteView(on) { noteViewing = on; $('#notePanel').classList.toggle('v
 $('#noteEdit').onclick = () => setNoteView(false);
 function openNote(n, isNew = false) {
   editing = JSON.parse(JSON.stringify(n)); editing.isNew = isNew; editingDirty = isNew;
-  noteViewing = !isNew; $('#notePanel').classList.toggle('viewing', noteViewing);
+  noteViewing = !isNew; $('#notePanel').classList.toggle('viewing', noteViewing); $('#notePanel').classList.toggle('linked', !!n.linked);
   $('#noteTitle').value = editing.title; $('#noteDate').value = editing.date; $('#noteText').value = editing.text || '';
   renderNoteSongs(); openPanel('notePanel');
 }
@@ -6984,6 +6992,27 @@ function saveNote() {
   toast(navigator.onLine ? 'Saved' : 'Saved on this device. It will upload when you\'re back online.', 3000);
 }
 $('#noteSave').onclick = saveNote;
+// a list from a link: a copy of it becomes one of your lists
+$('#noteAddMine').onclick = () => {
+  const n = editing; if (!n || !n.linked) return;
+  openNote({ id: uid(), title: n.title || 'Song list', date: n.date || today(), songs: JSON.parse(JSON.stringify(n.songs)), text: n.text || '',
+    version: 0, created: Date.now(), updated: Date.now(), leader: userName() }, true);
+};
+// send a link to this song list (text, WhatsApp, email…): anyone with it can see the list
+$('#noteLink').onclick = async () => {
+  const n = editing; if (!n || n.linked) return;
+  if (!navigator.onLine) return toast('Connect to the internet to make a link');
+  if (pendingIds.has(n.id)) { try { await flushLists(); } catch {} }
+  let r = {}; try { r = await api('listLink', { id: n.id }); } catch {}
+  if (!r.ok) return toast(r.error || 'Couldn\'t make a link', 4000);
+  const url = WEB_APP_URL.replace(/\/?$/, '/') + '?list=' + r.code;
+  const when = n.date ? ' (' + new Date(n.date + 'T12:00').toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' }) + ')' : '';
+  const title = (n.title || 'Song list') + when, text = `${title}: ${url}`;
+  if (N && N.shareText) return N.shareText(title, text);
+  if (navigator.share) return navigator.share({ title, text: title, url }).catch(() => {});
+  try { await navigator.clipboard.writeText(text); toast('Link copied. Paste it into a text, WhatsApp or email.', 4000); }
+  catch { prompt('Copy this link:', url); }
+};
 function leaveNote() {
   if (editing && !noteViewing && !editing.isNew) {
     if (editingDirty) {
@@ -7274,7 +7303,7 @@ setInterval(sendUseTime, 5 * 60e3);
 document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') sendUseTime(); });
 async function api(action, data = {}) {
   if (!CFG.logUrl) throw new Error('No server is set up.');
-  if (LISTEN && action !== 'midiApproved') return { ok: false, error: 'Not available here.' };
+  if (LISTEN && action !== 'midiApproved' && action !== 'listByLink') return { ok: false, error: 'Not available here.' };
   const r = await fetch(CFG.logUrl, { method: 'POST', headers: { 'Content-Type': 'text/plain;charset=utf-8' },
     body: JSON.stringify(Object.assign({ action, token: auth.token || '', client: clientKind() }, data)) });
   const body = await r.json();
@@ -8760,6 +8789,7 @@ function mainMeaning(raw) {
   return topics.length ? { topics, results: out } : null;
 }
 let meanTopics = null, meanBusy = false;
+$('#list').addEventListener('click', e => { if (e.target.closest('#listenAll')) { listenList = null; search(); } });
 $('#list').addEventListener('click', async e => {
   const b = e.target.closest('[data-mtp]'); if (!b) return;
   e.stopPropagation();
@@ -10690,6 +10720,19 @@ if (library.synced) setSyncLine(`${summary()} · last refreshed ${ago(library.sy
 renderWelcome();
 // Opened from a leader's QR code (…/?join=1234): join that session. Not signed in: a visitor pass, no account needed.
 const joinParam = (new URLSearchParams(location.search).get('join') || '').replace(/\D/g, '').slice(0, 6);
+// Opened from a link to a song list (…/?list=code). Signed in: the list opens. Otherwise: the listening page with that list.
+const listParam = (new URLSearchParams(location.search).get('list') || '').replace(/[^a-z0-9]/gi, '').slice(0, 16);
+if (listParam && !LISTEN && !auth.token) location.replace(location.pathname + '?listen&list=' + listParam);
+else if (listParam && !LISTEN) try { history.replaceState(null, '', location.pathname); } catch {}
+var listenList = null;   // (var: the song list can be drawn before this part of the script has run)
+async function openLinkedList(code) {
+  let r = {}; try { r = await api('listByLink', { code }); } catch {}
+  if (!r.ok) return toast(r.error || 'Couldn\'t open that song list. Check your internet connection.', 4000);
+  if (LISTEN) { listenList = r.list; collection = ''; search(); return; }
+  const mine = notes.find(n => n.id === r.list.id);
+  if (mine) return openNote(mine);
+  openNote(Object.assign({}, r.list, { linked: true }));
+}
 if (joinParam) try { history.replaceState(null, '', location.pathname); } catch {}
 async function joinFromLink(code) {
   if (!navigator.onLine) { toast('Connect to the internet to join'); return auth.token ? startApp() : chooseLockMode(); }
@@ -10709,12 +10752,12 @@ async function startListen() {
   if (!library.synced || Date.now() - library.synced > CFG.syncMinutes * 60000) { await Promise.all([sync().catch(() => {}), load()]); buildIndex(); renderTabs(); search(); }
   else load();
 }
-if (LISTEN) startListen();
+if (LISTEN) startListen().then(() => { if (listParam) openLinkedList(listParam); });
 else if (joinParam) joinFromLink(joinParam);
 else if (isVisitor()) { startApp(); perfJoin(auth.user.username.split('~')[1] || ''); }   // a visitor reloaded: back to the same performance
 else if (!auth.token) chooseLockMode();
 else if (auth.user && auth.user.mustChange) showLock('change');
-else startApp();
+else { startApp(); if (listParam) setTimeout(() => openLinkedList(listParam), 600); }
 window.addEventListener('online', () => { if ((LISTEN || !needsLogin()) && Date.now() - library.synced > CFG.syncMinutes * 60000) sync(); });
 document.addEventListener('visibilitychange', () => {
   if (document.visibilityState !== 'visible' || (needsLogin() && !LISTEN)) return;

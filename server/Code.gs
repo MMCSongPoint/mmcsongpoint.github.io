@@ -66,7 +66,7 @@ function setUserChurch_(d) {
 }
 var ROUNDS = 2000;
 // A guest account (shared, e.g. for visiting musicians): views songs and follows presentations; nothing else.
-var GUEST_BLOCKED = ['setPhoto', 'shareSong', 'sharedAdd', 'sharedDismiss', 'chordIssueAdd', 'chordIssueDelete', 'changePassword', 'buildSlides', 'slidesExists', 'replaceSlides', 'finalizeSlides', 'chordUpload',
+var GUEST_BLOCKED = ['listLink', 'setPhoto', 'shareSong', 'sharedAdd', 'sharedDismiss', 'chordIssueAdd', 'chordIssueDelete', 'changePassword', 'buildSlides', 'slidesExists', 'replaceSlides', 'finalizeSlides', 'chordUpload',
   'listSave', 'listDelete', 'listShare', 'listsImport', 'setArrangement', 'deleteArrangement', 'perfHost', 'perfRemote', 'perfRemoteCode', 'perfChurch', 'log', 'slideUpload', 'listPeople', 'favsSync', 'slideOffice'];
 // A visitor (joined by QR code, no account) can only follow the performance they joined.
 var VISITOR_OK = ['me', 'perfJoin', 'perfSend', 'perfPoll', 'perfState', 'file', 'slideDeck', 'deckFile', 'slideLive', 'getArrangements', 'slideSections',
@@ -377,7 +377,7 @@ function activityStats_() {
 }
 
 // ------------------------------------------------------------------ request handling
-function doGet() { return json_({ ok: true, app: 'MMC SongPoint server', version: 99 }); }
+function doGet() { return json_({ ok: true, app: 'MMC SongPoint server', version: 100 }); }
 
 function doPost(e) {
   var d;
@@ -399,6 +399,7 @@ function handle_(d) {
   if (a === 'setup') return setupAdmin_(d);
   if (a === 'login') return login_(d);
   if (a === 'visitorJoin') return visitorJoin_(d);
+  if (a === 'listByLink') return listByLink_(d);   // a link someone sent: anyone can see that list
   // the shareable listening page (…/?listen): no account, it only needs to know which MIDI files are approved
   if (a === 'midiApproved') return { ok: true, reviewed: mp3Reviewed_() };
 
@@ -442,6 +443,7 @@ function handle_(d) {
   if (a === 'listSave') return listSave_(me, d);
   if (a === 'listDelete') return listDelete_(me, d);
   if (a === 'listShare') return listShare_(me, d);
+  if (a === 'listLink') return listLink_(me, d);
   if (a === 'listPeople') return { ok: true, people: users_().filter(function (u) { return !u.disabled && !u.guest && u.church === me.church; }).map(function (u) { return { username: u.username, name: u.name }; }) };
   if (a === 'listsImport') return listsImport_(me, d);
   if (a === 'perfHost') return perfHost_(me, d);
@@ -1466,6 +1468,30 @@ function listOut_(x) {
   var n = {}; try { n = JSON.parse(x.data || '{}'); } catch (e) {}
   n.id = x.id; n.owner = x.owner; n.ownerName = x.ownerName; n.shared = x.shared; n.updated = x.updated; n.sharedWith = x.sharedWith || []; n.editors = x.editors || [];
   return n;
+}
+// ---- a link to a song list, to send by text, WhatsApp or email: …/?list=<code>. The code is random (not the list's ID),
+// and anyone with the link can see the list (its songs, date and note), but not change it.
+var LLINKS = 'List Links', LLHEAD = ['Code', 'List ID', 'Made by', 'When'];
+function listLink_(me, d) {
+  var id = String(d.id || ''), cm = churchMap_(), x = listRows_().filter(function (r) { return r.id === id; })[0];
+  if (!x || x.deleted) return { ok: false, error: 'Save the song list first.' };
+  if (!(x.owner === me.username || (x.shared && rowChurch_(cm[x.owner]) === me.church) || (x.sharedWith || []).indexOf(me.username) >= 0)) return { ok: false, error: 'You can\'t send this song list.' };
+  var sh = tab_(LLINKS, LLHEAD), n = sh.getLastRow() - 1, rows = n > 0 ? sh.getRange(2, 1, n, 2).getValues() : [];
+  for (var i = 0; i < rows.length; i++) if (String(rows[i][1]) === id) return { ok: true, code: String(rows[i][0]) };
+  var abc = 'abcdefghjkmnpqrstuvwxyz23456789', code = '';
+  for (var k = 0; k < 10; k++) code += abc.charAt(Math.floor(Math.random() * abc.length));
+  sh.appendRow([code, id, me.username, new Date()]);
+  return { ok: true, code: code };
+}
+function listByLink_(d) {
+  var code = String(d.code || '').replace(/[^a-z0-9]/gi, '').slice(0, 16); if (!code) return { ok: false, error: 'That link isn\'t complete.' };
+  var sh = tab_(LLINKS, LLHEAD), n = sh.getLastRow() - 1, rows = n > 0 ? sh.getRange(2, 1, n, 2).getValues() : [], id = '';
+  for (var i = 0; i < rows.length; i++) if (String(rows[i][0]) === code) { id = String(rows[i][1]); break; }
+  var x = id && listRows_().filter(function (r) { return r.id === id; })[0];
+  if (!x || x.deleted) return { ok: false, error: 'That song list isn\'t there any more.' };
+  var l = listOut_(x);
+  return { ok: true, list: { id: l.id, title: l.title, date: l.date, text: l.text || '', leader: l.leader || '', ownerName: l.ownerName, owner: l.owner,
+    songs: (l.songs || []).map(function (r) { var o = { key: r.key, book: r.book, number: r.number, title: r.title }; if (r.arr) o.arr = r.arr; if (r.keyP !== undefined) o.keyP = r.keyP; return o; }) } };
 }
 function listCanEdit_(me, x) { return x.owner === me.username || (!me.guest && (x.editors || []).indexOf(me.username) >= 0 && (x.sharedWith || []).indexOf(me.username) >= 0); }
 function listsGet_(me) {

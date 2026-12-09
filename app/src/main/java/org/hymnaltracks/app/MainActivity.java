@@ -528,6 +528,20 @@ public class MainActivity extends Activity {
             });
         }
 
+        /** Opens the Android share sheet with a bit of text (a link to a song list): Messages, WhatsApp, email… */
+        @JavascriptInterface
+        public void shareText(String subject, String text) {
+            runOnUiThread(() -> {
+                try {
+                    android.content.Intent i = new android.content.Intent(android.content.Intent.ACTION_SEND);
+                    i.setType("text/plain");
+                    i.putExtra(android.content.Intent.EXTRA_SUBJECT, subject);
+                    i.putExtra(android.content.Intent.EXTRA_TEXT, text);
+                    startActivity(android.content.Intent.createChooser(i, subject));
+                } catch (Exception e) { /* nothing to share with */ }
+            });
+        }
+
         /** Saves text (e.g. a notes backup) to a file and opens the Android share sheet for it. */
         @JavascriptInterface
         public void shareFile(String name, String content, String mime) {
