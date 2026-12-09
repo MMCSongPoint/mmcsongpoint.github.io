@@ -1892,7 +1892,8 @@ function setChurch(c, rebuild = true) {
     if (a && (a.accent !== acc || a.accentFor !== church.id)) { a.accent = acc; a.accentFor = church.id; store.set('accounts', accounts); }
   } catch {}
   churchTheme(signedOut() ? NEUTRAL : church && church.accent);
-  $('#appName').textContent = churchAppName(); document.title = churchAppName();
+  $('#appName').textContent = 'SongPoint';   // the header always just says SongPoint (the church shows in its logo)
+  document.title = churchAppName();
   if ($('#lockTitle')) $('#lockTitle').textContent = churchAppName();
   churchIcon(signedOut() ? NEUTRAL : (church && church.accent) || '#72173b');
   churchLogoApply();
