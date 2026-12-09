@@ -7008,10 +7008,19 @@ $('#noteLink').onclick = async () => {
   const url = WEB_APP_URL.replace(/\/?$/, '/') + '?list=' + r.code;
   const when = n.date ? ' (' + new Date(n.date + 'T12:00').toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' }) + ')' : '';
   const title = (n.title || 'Song list') + when, text = `${title}: ${url}`;
-  if (N && N.shareText) return N.shareText(title, text);
-  if (navigator.share) return navigator.share({ title, text: title, url }).catch(() => {});
-  try { await navigator.clipboard.writeText(text); toast('Link copied. Paste it into a text, WhatsApp or email.', 4000); }
-  catch { prompt('Copy this link:', url); }
+  if (N && N.shareText) return N.shareText(title, text);   // the phone app: Android's share menu
+  // a computer (the Windows app has no share menu): the link, to copy or send by email or WhatsApp
+  const phone = /Android|iPhone|iPad/i.test(navigator.userAgent) && navigator.share;
+  const c = await choose('Send a link to this song list', `Anyone with the link can see “${n.title || 'this song list'}” (not change it): ${url}`,
+    [{ label: 'Copy Link', value: 'copy', primary: true }, { label: 'Email', value: 'mail' }, { label: 'WhatsApp', value: 'wa' }, ...(phone ? [{ label: 'Share…', value: 'share' }] : []), { label: 'Cancel', value: 'cancel' }]);
+  if (c === 'copy') {
+    let ok = false;
+    try { await navigator.clipboard.writeText(text); ok = true; } catch {}
+    if (!ok) { const t = Object.assign(document.createElement('textarea'), { value: text }); document.body.appendChild(t); t.select(); try { ok = document.execCommand('copy'); } catch {} t.remove(); }
+    if (ok) toast('Link copied. Paste it into a text, WhatsApp or email.', 4000); else prompt('Copy this link:', url);
+  } else if (c === 'mail') window.open(`mailto:?subject=${encodeURIComponent(title)}&body=${encodeURIComponent(text)}`, '_blank');
+  else if (c === 'wa') window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, '_blank');
+  else if (c === 'share') navigator.share({ title, text: title, url }).catch(() => {});
 };
 function leaveNote() {
   if (editing && !noteViewing && !editing.isNew) {
