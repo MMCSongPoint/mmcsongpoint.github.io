@@ -7983,6 +7983,7 @@ function vcSample() {
   return [...vc.sm].sort((a, b) => a - b)[vc.sm.length >> 1];   // the middle of the last three: no single-frame jumps
 }
 async function vcStart(aec = false) {
+  mediaAudio();
   // Android: echo cancelling makes it a "phone call" (the sound moves to call volume, quieter, the volume keys change
   // the ringer/call level), so there the microphone always runs plain; headphones keep the music out of it
   if (/Android/i.test(navigator.userAgent)) aec = false;
@@ -8068,6 +8069,7 @@ $('#vcCanvas').addEventListener('pointerdown', e => {
   vc.target = vc.target === n ? null : n; if (vc.target != null) vcTone(n); vcRead(null); vcDraw();
 });
 function vcTone(m, dur = 1.2) {
+  mediaAudio();
   vc.ctx = vc.ctx || new (window.AudioContext || window.webkitAudioContext)(); const c = vc.ctx; try { c.resume(); } catch {}
   const o = c.createOscillator(), g = c.createGain(), t = c.currentTime; o.type = 'triangle'; o.frequency.value = 440 * Math.pow(2, (m - 69) / 12);
   g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(0.3, t + 0.03); g.gain.setValueAtTime(0.3, t + dur); g.gain.linearRampToValueAtTime(0, t + dur + 0.3);
@@ -8389,7 +8391,7 @@ function vcWarmGo() {
 // Match the Note (hear it, find it fast), Hold It (one note, as long and steady as you can), Echo (sing a tune back,
 // longer each time). Notes come from your range; any octave counts.
 function vcGameNote() { const r = vcRange() || { lo: 50, hi: 67 }; return r.lo + 2 + Math.floor(Math.random() * Math.max(1, r.hi - r.lo - 3)); }
-function vcGameTone(G, n, at, d) { const c = vc.ctx, o = c.createOscillator(), g = c.createGain(), s = c.currentTime + at; o.type = 'triangle'; o.frequency.value = 440 * Math.pow(2, (n - 69) / 12); g.gain.setValueAtTime(0, s); g.gain.linearRampToValueAtTime(0.3, s + 0.02); g.gain.setValueAtTime(0.3, s + d - 0.05); g.gain.linearRampToValueAtTime(0, s + d); o.connect(g).connect(c.destination); o.start(s); o.stop(s + d + 0.05); (G.oscs = G.oscs || []).push(o); }
+function vcGameTone(G, n, at, d) { mediaAudio(); const c = vc.ctx, o = c.createOscillator(), g = c.createGain(), s = c.currentTime + at; o.type = 'triangle'; o.frequency.value = 440 * Math.pow(2, (n - 69) / 12); g.gain.setValueAtTime(0, s); g.gain.linearRampToValueAtTime(0.3, s + 0.02); g.gain.setValueAtTime(0.3, s + d - 0.05); g.gain.linearRampToValueAtTime(0, s + d); o.connect(g).connect(c.destination); o.start(s); o.stop(s + d + 0.05); (G.oscs = G.oscs || []).push(o); }
 async function vcGameGo(kind) {
   vcQuit(); if (!(await vcStart(true))) return;
   const G = vc.game = { kind, round: 0, score: 0, lives: 3, level: 3, msg: '' }; vc.hist = [];
@@ -8948,12 +8950,28 @@ function keyButton(s) {
   return `<button class="keyb${k.i < 0 ? ' unknown' : ''}${k.changed ? ' changed' : ''}" data-act="key" aria-label="Play starting note (hold to change key)"${s.keyChange ? ` title="${esc(s.keyChange)}"` : ''}>${k.label ? `<span class="kl">${esc(k.label)}</span>${KEY_SPK}` : PIPE_ICON}${s.keyChange ? '<sup>+</sup>' : ''}</button>`;
 }
 let actx = null, pipeStop = null, pipeWave = null, pipeEl = null;
+// iPhone/iPad: sound made straight from Web Audio counts as "ambient" and the ring/silent switch mutes it. Saying the
+// page plays media (audioSession, iOS 17+), and for older ones a silent looping <audio> playing alongside, moves it to
+// media: it plays with the switch on silent and follows the media volume. Called from a tap, before the sound.
+const IOS = /iPhone|iPad|iPod/i.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
+let iosKeep = null;
+function mediaAudio() {
+  if (!IOS) return;
+  try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch {}
+  try {
+    if (!iosKeep) { iosKeep = new Audio('data:audio/wav;base64,UklGRoQJAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YWAJAACAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgIA='); iosKeep.loop = true; iosKeep.setAttribute('playsinline', ''); iosKeep.volume = 0.01; }
+    if (iosKeep.paused) iosKeep.play().catch(() => {});
+    // let it go again once the note is done (so other apps' music can carry on), unless the Vocal Coach is listening
+    clearTimeout(mediaAudio.t); mediaAudio.t = setTimeout(function off() { if (typeof vc !== 'undefined' && (vc.on || vc.sing)) mediaAudio.t = setTimeout(off, 5000); else iosKeep.pause(); }, 6000);
+  } catch {}
+}
 // Pitch-pipe reed tone, measured from a real pitch-pipe recording: steady, no wobble, strong odd overtones
 // (3rd, 5th, 7th), faint even ones; swells in over ~1.5 s and dies quickly when it stops. p = 0 (middle C) .. 12 (high C).
 const PIPE_AMPS = [0, 1, 0.068, 0.202, 0.015, 0.245, 0.027, 0.115, 0.015, 0.005, 0.004, 0.016, 0.007, 0.008, 0.004];
 const PIPE_HOLD = 1.0, PIPE_SWELL = 0.3, PIPE_FADE = 0.12;   // 1-second note
 function playPitch(p, el) {
   if (p == null || p < -12) return;
+  mediaAudio();
   actx = actx || new (window.AudioContext || window.webkitAudioContext)();
   if (actx.state === 'suspended') actx.resume();
   if (pipeStop) pipeStop();                                   // one note at a time
