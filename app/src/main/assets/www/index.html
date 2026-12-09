@@ -176,6 +176,8 @@
   .song.open .sub .slidechip { margin-top: 2px; }
   /* the line under a song's title: book and number, the key (tap: its note; hold: change key), the soprano's starting
      note in solfège (tap: hear it), then the rest (file chips, last used, length; on a phone only when the row is open) */
+  /* ▶ before the name: the song has an approved recording (tap it to play; swiping the row does too) */
+  .mplay { border: 0; background: none; padding: 0 6px 0 0; margin: 0; font: inherit; font-size: 0.72em; line-height: 1; color: var(--accent-text); vertical-align: 0.12em; cursor: pointer; }
   .sub2 { display: flex; align-items: center; gap: 6px; margin-top: 2px; }
   .sub2 .bk { flex: none; }
   .sub2 .xtra { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
@@ -3066,7 +3068,7 @@ function songRow(s, i, words = [], fuzzy = false, inPanel = false, tuneOf = null
   const showParts = s.parts.length > 1 && playing;
   return `<div class="song${openRows.has(s.key) ? ' open' : ''}${i === sel && !inPanel ? ' sel' : ''}${playing ? ' playing' : ''}${isKnown(s) ? ' known' : ''}" data-i="${i}">
     <div class="info"${audioLess && hasMusic(s) ? ' data-act="sheet"' : ''}>
-      <div class="title">${highlight(s.title, words)}${fuzzy ? '<span class="badge">close match</span>' : ''}${tuneOf ? `<span class="badge" title="Same melody as ${esc(tuneOf.title)}">same tune</span>` : ''}</div>
+      <div class="title">${!LISTEN && s.parts.some(p => p.midi && !isAiTrack(p, s)) ? `<button class="mplay" data-act="play" aria-label="Play the recording" title="Has an approved recording (tap to play)">${playing && !audio.paused ? '❚❚' : '▶'}</button>` : ''}${highlight(s.title, words)}${fuzzy ? '<span class="badge">close match</span>' : ''}${tuneOf ? `<span class="badge" title="Same melody as ${esc(tuneOf.title)}">same tune</span>` : ''}</div>
       ${lyric && s.firstLine ? `<div class="sub fline">“${highlight(s.firstLine, words)}…”</div>` : ''}
       <div class="sub sub2"><span class="bk">${highlight(bookShort(s.collection), words)}${s.number ? ' ' + highlight(s.number, words) : ''}</span>${keyButton(s)}${solButton(s)}<span class="xtra">${picking ? fileChips(s) + tuneLine(s) : `${s.subfolder ? esc(s.subfolder) : ''}${fileChips(s)}${tuneLine(s)}${usageMap[s.key] ? ` · <span class="used">used ${shortDate(usageMap[s.key].last)}</span>` : ''}${mine.duration ? ' · ' + fmt(mine.duration) : ''}`}</span></div>
     </div>
