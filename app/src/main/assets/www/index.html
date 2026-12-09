@@ -896,6 +896,12 @@
   /* profile pictures: on the header button, the menu card and the Switch User list */
   .hasphoto { background-size: cover !important; background-position: center !important; color: transparent !important; }
   .dacctTop { position: relative; }
+  .framebox { position: fixed; inset: 0; z-index: 400; background: rgba(0,0,0,.7); display: grid; place-items: center; }
+  .framecard { background: var(--panel); border: 1px solid var(--line); border-radius: 18px; padding: 18px; display: flex; flex-direction: column; align-items: center; gap: 12px; max-width: calc(100vw - 24px); }
+  .framecard small { color: var(--muted); margin-top: -8px; }
+  .frameview { position: relative; border-radius: 12px; overflow: hidden; touch-action: none; cursor: grab; }
+  .framering { position: absolute; inset: 0; border-radius: 50%; box-shadow: 0 0 0 999px rgba(0,0,0,.55); border: 2px solid rgba(255,255,255,.8); pointer-events: none; }
+  .framecard input[type=range] { width: 100%; }
   .davedit { position: absolute; left: 44px; top: 50px; width: 24px; height: 24px; border-radius: 50%; background: var(--panel); color: var(--text); border: 2px solid var(--row); display: grid; place-items: center; cursor: pointer; }
   .dwho b { font-size: 17px; font-weight: 600; overflow-wrap: anywhere; }
   .dwho small { color: var(--muted); font-size: 13px; line-height: 1.35; overflow-wrap: anywhere; }
@@ -8570,15 +8576,56 @@ $('#photoFile').onchange = async () => {
     let img;   // (createImageBitmap as well: some phones' photos, e.g. HEIC, only open that way)
     try { img = await new Promise((ok, no) => { const i = new Image(); i.onload = () => ok(i); i.onerror = no; i.src = URL.createObjectURL(f); }); }
     catch { const b = await createImageBitmap(f); img = { naturalWidth: b.width, naturalHeight: b.height, bitmap: b, src: '' }; }
-    const S = 160, c = document.createElement('canvas'); c.width = c.height = S;
-    const side = Math.min(img.naturalWidth, img.naturalHeight);
-    c.getContext('2d').drawImage(img.bitmap || img, (img.naturalWidth - side) / 2, (img.naturalHeight - side) / 2, side, side, 0, 0, S, S);
+    const url = await framePhoto(img.bitmap || img, img.naturalWidth, img.naturalHeight);
     if (img.src) URL.revokeObjectURL(img.src);
-    let q = 0.85, url = c.toDataURL('image/jpeg', q);
-    while (url.length > 40000 && q > 0.4) url = c.toDataURL('image/jpeg', q -= 0.1);
+    if (!url) return;   // cancelled
     await savePhoto(url);
   } catch { toast('That picture couldn\'t be opened'); }
 };
+// Framing: the photo in a round frame, to drag into place and zoom (pinch, the slider or the mouse wheel). Gives the
+// picture as a small square JPEG, or null if cancelled.
+function framePhoto(src, w, h) {
+  return new Promise(done => {
+    const V = Math.min(280, innerWidth - 64), dpr = devicePixelRatio || 1, min = V / Math.min(w, h);
+    let s = min, tx = (V - w * s) / 2, ty = (V - h * s) / 2;
+    const box = document.createElement('div'); box.className = 'framebox';
+    box.innerHTML = `<div class="framecard"><b>Frame Your Picture</b><small>Drag to move it. Pinch or slide to zoom.</small>
+      <div class="frameview" style="width:${V}px;height:${V}px"><canvas width="${V * dpr}" height="${V * dpr}" style="width:${V}px;height:${V}px"></canvas><div class="framering"></div></div>
+      <input type="range" min="100" max="400" value="100" aria-label="Zoom">
+      <div class="row2"><button class="pbtn ghost" data-f="cancel">Cancel</button><button class="pbtn" data-f="ok">Use Photo</button></div></div>`;
+    document.body.appendChild(box);
+    const cv = box.querySelector('canvas'), g = cv.getContext('2d'), zoom = box.querySelector('input'), view = box.querySelector('.frameview');
+    const clamp = () => { tx = Math.min(0, Math.max(V - w * s, tx)); ty = Math.min(0, Math.max(V - h * s, ty)); };
+    const draw = () => { clamp(); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.fillStyle = '#000'; g.fillRect(0, 0, V, V); g.drawImage(src, tx, ty, w * s, h * s); };
+    const zoomTo = (ns, cx = V / 2, cy = V / 2) => { ns = Math.min(min * 4, Math.max(min, ns)); tx = cx - (cx - tx) * ns / s; ty = cy - (cy - ty) * ns / s; s = ns; zoom.value = Math.round(s / min * 100); draw(); };
+    draw();
+    const pts = new Map(); let last = null;
+    view.addEventListener('pointerdown', e => { view.setPointerCapture(e.pointerId); pts.set(e.pointerId, { x: e.clientX, y: e.clientY }); last = null; });
+    view.addEventListener('pointermove', e => {
+      if (!pts.has(e.pointerId)) return;
+      const p = pts.get(e.pointerId), dx = e.clientX - p.x, dy = e.clientY - p.y; pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+      if (pts.size === 1) { tx += dx; ty += dy; draw(); return; }
+      const [a, b] = [...pts.values()], d = Math.hypot(a.x - b.x, a.y - b.y), r = view.getBoundingClientRect();
+      if (last) zoomTo(s * d / last, (a.x + b.x) / 2 - r.left, (a.y + b.y) / 2 - r.top);
+      last = d;
+    });
+    const up = e => { pts.delete(e.pointerId); last = null; };
+    view.addEventListener('pointerup', up); view.addEventListener('pointercancel', up);
+    view.addEventListener('wheel', e => { e.preventDefault(); const r = view.getBoundingClientRect(); zoomTo(s * Math.exp(-e.deltaY * 0.002), e.clientX - r.left, e.clientY - r.top); }, { passive: false });
+    zoom.oninput = () => zoomTo(min * zoom.value / 100);
+    box.onclick = e => {
+      const f = e.target.closest('[data-f]'); if (!f && e.target !== box) return;
+      let url = null;
+      if (f && f.dataset.f === 'ok') {
+        const S = 160, c = document.createElement('canvas'); c.width = c.height = S;
+        c.getContext('2d').drawImage(src, -tx / s, -ty / s, V / s, V / s, 0, 0, S, S);
+        let q = 0.85; url = c.toDataURL('image/jpeg', q);
+        while (url.length > 40000 && q > 0.4) url = c.toDataURL('image/jpeg', q -= 0.1);
+      }
+      box.remove(); done(url);
+    };
+  });
+}
 // shown straight away; the server saves it behind the scenes (and the old one comes back if that fails)
 async function savePhoto(url) {
   const was = auth.user && auth.user.photo || '';
