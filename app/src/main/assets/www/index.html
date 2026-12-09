@@ -8096,9 +8096,11 @@ function vcStats(track) {
   return `In tune ${Math.round(tune * 100)}% of the time · Steadiness ±${n ? Math.round(wob / n) : 0} cents · Sung ${Math.round(v.length / 30)}s`;
 }
 // latency: clicks out of the speakers (or headphones held to the microphone), timed coming back in
-async function vcCalibrate() {
+// two ways: "speakers" (the microphone hears the clicks themselves), or "headphones" (you say "ta" or clap with each
+// click you hear: that times hearing the music late plus your voice getting back in, which is what singing along needs)
+async function vcCalibrate(phones) {
   if (!(await vcStart())) return;
-  vc.cal = 'Listening for the clicks…'; vcSide();
+  vc.cal = 'Getting ready…'; vcSide();
   const ctx = vc.ctx, blocks = [];
   try {
     const code = 'registerProcessor("vc-tap",class extends AudioWorkletProcessor{process(i){const c=i[0]&&i[0][0];if(c)this.port.postMessage({t:currentTime,d:c.slice(0)});return true}})';
@@ -8108,25 +8110,28 @@ async function vcCalibrate() {
   node.port.onmessage = e => blocks.push(e.data); vc.src.connect(node); node.connect(mute).connect(ctx.destination);
   // Bluetooth and car speakers can lag by most of a second, and drop the start of sound after silence: a very quiet
   // hum keeps the speakers awake for the whole test, the clicks are 1.6 s apart, and each is listened for up to 1.4 s
-  const GAP = 1.6, LISTEN = 1.4, T0 = ctx.currentTime + 1.2, clicks = [];
+  const N = phones ? 10 : 6, SKIP = phones ? 3 : 0, GAP = phones ? 1 : 1.6, LISTEN = phones ? 0.8 : 1.4, EARLY = phones ? 0.25 : 0, T0 = ctx.currentTime + 1.2, clicks = [];
   const hum = ctx.createOscillator(), hg = ctx.createGain(); hum.frequency.value = 200; hg.gain.value = 0.002;
-  hum.connect(hg).connect(ctx.destination); hum.start(); hum.stop(T0 + 6 * GAP + 0.5);
-  for (let i = 0; i < 6; i++) {
+  hum.connect(hg).connect(ctx.destination); hum.start(); hum.stop(T0 + N * GAP + 0.5);
+  for (let i = 0; i < N; i++) {
     const t = T0 + i * GAP, o = ctx.createOscillator(), g = ctx.createGain(); o.type = 'square'; o.frequency.value = 1500;
     g.gain.setValueAtTime(0.9, t); g.gain.setValueAtTime(0, t + 0.012); o.connect(g).connect(ctx.destination); o.start(t); o.stop(t + 0.02); clicks.push(t);
   }
-  const tick = setInterval(() => { const k = Math.min(6, Math.max(0, Math.floor((ctx.currentTime - T0) / GAP) + 1)); vc.cal = k ? `Listening… click ${k} of 6` : 'Getting ready…'; vcSide(); }, 400);
-  await new Promise(r => setTimeout(r, (T0 - ctx.currentTime + 5 * GAP + LISTEN + 0.3) * 1000)); clearInterval(tick);
+  const tick = setInterval(() => { const k = Math.min(N, Math.max(0, Math.floor((ctx.currentTime - T0) / GAP) + 1));
+    vc.cal = !k ? (phones ? 'Get ready to say “ta” with each click…' : 'Getting ready…') : phones ? `Say “ta” with each click: ${k} of ${N}` : `Listening… click ${k} of ${N}`; vcSide(); }, 250);
+  await new Promise(r => setTimeout(r, (T0 - ctx.currentTime + (N - 1) * GAP + LISTEN + 0.3) * 1000)); clearInterval(tick);
   try { vc.src.disconnect(node); node.disconnect(); } catch {}
   const sr = ctx.sampleRate, at = (t0, t1) => { const out = []; for (const b of blocks) for (let k = 0; k < b.d.length; k++) { const t = b.t + k / sr; if (t >= t0 && t < t1) out.push([t, Math.abs(b.d[k])]); } return out; };
-  const lat = [];
-  for (const t of clicks) {
-    const noise = at(t - 0.15, t).reduce((a, x) => Math.max(a, x[1]), 0), win = at(t, t + LISTEN), peak = win.reduce((a, x) => Math.max(a, x[1]), 0);
-    if (peak < Math.max(0.02, noise * 4)) continue;
-    const th = Math.max(peak * 0.35, noise * 3), hit = win.find(x => x[1] >= th); if (hit) lat.push((hit[0] - t) * 1000);
+  const lat = [], quiet = at(T0 - 0.9, T0 - 0.1).reduce((a, x) => Math.max(a, x[1]), 0);
+  for (const t of clicks.slice(SKIP)) {   // with headphones the first few are for finding the beat
+    const noise = phones ? quiet : at(t - 0.15, t).reduce((a, x) => Math.max(a, x[1]), 0), win = at(t - EARLY, t + LISTEN), peak = win.reduce((a, x) => Math.max(a, x[1]), 0);
+    if (peak < Math.max(phones ? 0.03 : 0.02, noise * 4)) continue;
+    const th = Math.max(peak * 0.35, noise * 3), hit = win.find(x => x[1] >= th); if (hit) lat.push(Math.max(0, (hit[0] - t) * 1000));
   }
-  if (lat.length < 3) vc.cal = 'Couldn\'t hear the clicks. Turn the volume up (or hold your headphones against the microphone) and try again.';
-  else { const ms = Math.round(lat.sort((a, b) => a - b)[lat.length >> 1]); store.set('vcLatency', ms); vc.cal = `Round trip: ${ms} ms (heard ${lat.length} of 6 clicks). Saved for this device: backing tracks and sing-back drills will be lined up by it.`; }
+  const need = phones ? 4 : 3, of = N - SKIP;
+  if (lat.length < need) vc.cal = phones ? 'Couldn\'t hear you. Say “ta” (or clap) right on each click, close to the microphone, and try again.'
+    : 'Couldn\'t hear the clicks. Turn the volume up and try again. With headphones, use the Headphones test instead.';
+  else { const ms = Math.round(lat.sort((a, b) => a - b)[lat.length >> 1]); store.set('vcLatency', ms); vc.cal = `${phones ? 'Delay' : 'Round trip'}: ${ms} ms (${phones ? 'heard you on' : 'heard'} ${lat.length} of ${of} clicks). Saved for this device: backing tracks and sing-along will be lined up by it.`; }
   vcSide();
 }
 function vcSide() {
@@ -8142,8 +8147,9 @@ function vcSide() {
     const recording = vc.rec && vc.rec.state === 'recording', has = vc.take && vc.take.url, playing = vc.audio && !vc.audio.paused;
     el.innerHTML = `<p>${recording ? 'Recording… sing, then Stop.' : has ? esc(vcStats(vc.take.track)) || 'Play it back to hear it with its pitch.' : 'Record a take, then play it back with your pitch drawn under it.'}</p>
       <div class="row">${recording ? '<button class="pbtn" data-vc="rstop">Stop</button>' : `<button class="pbtn${has ? ' ghost' : ''}" data-vc="rec">${has ? 'Record Again' : '● Record'}</button>${has ? `<button class="pbtn" data-vc="play">${playing ? 'Pause' : '▶ Play'}</button>` : ''}`}</div>`;
-  } else el.innerHTML = `<p>Times the delay from the speakers back into the microphone, so backing tracks and your voice line up. Turn the volume up; with headphones, hold one against the microphone.</p>
-      <p class="vcbig" style="font-size:16px">${esc(vc.cal || (lat != null ? `Last result: ${lat} ms round trip` : ''))}</p><div class="row"><button class="pbtn" data-vc="cal">Run the Test</button></div>`;
+  } else el.innerHTML = `<p>Measures how late the music reaches you and your voice gets back in (Bluetooth can add a lot), so backing tracks and your voice line up. Test the way you'll practise.</p>
+      <p><b>Speakers:</b> turn the volume up and stay quiet; the microphone listens for the clicks. <b>Headphones:</b> say “ta” (or clap) right on each click you hear.</p>
+      <p class="vcbig" style="font-size:16px">${esc(vc.cal || (lat != null ? `Last result: ${lat} ms` : ''))}</p><div class="row"><button class="pbtn" data-vc="cal">Speakers</button><button class="pbtn" data-vc="calh">Headphones</button></div>`;
 }
 $('#vcSide').addEventListener('click', async e => {
   const b = e.target.closest('[data-vc]'); if (!b) return; const a = b.dataset.vc;
@@ -8154,7 +8160,7 @@ $('#vcSide').addEventListener('click', async e => {
   else if (a === 'rdone') { const R = vc.range; store.set('vcRange', { lo: R.lo, hi: R.hi, at: new Date().toISOString() }); vc.range = null; vc.center = (R.lo + R.hi) / 2; vcSide(); vcDraw(); }
   else if (a === 'rec') vcRecord(); else if (a === 'rstop') { if (vc.rec) vc.rec.stop(); }
   else if (a === 'play') { if (vc.audio.paused) { if (vc.audio.ended) vc.audio.currentTime = 0; vc.audio.play(); } else vc.audio.pause(); vcSide(); }
-  else if (a === 'cal') vcCalibrate();
+  else if (a === 'cal') vcCalibrate(false); else if (a === 'calh') vcCalibrate(true);
 });
 document.querySelector('.vcmodes').addEventListener('click', e => {
   const b = e.target.closest('[data-vm]'); if (!b) return;
