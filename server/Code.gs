@@ -71,7 +71,7 @@ var GUEST_BLOCKED = ['listLink', 'setPhoto', 'shareSong', 'sharedAdd', 'sharedDi
 // A visitor (joined by QR code, no account) can only follow the performance they joined.
 var VISITOR_OK = ['me', 'perfJoin', 'perfSend', 'perfPoll', 'perfState', 'file', 'slideDeck', 'deckFile', 'slideLive', 'getArrangements', 'slideSections',
   'slidesApproved', 'mp3Approved', 'getKnown', 'getTuneMains', 'getKeyChecks', 'churchChords', 'getTextDocs', 'slideImagesIndex', 'slideChordsIndex', 'slideChordsGet'];
-var SUPER_ONLY = ['slideQueue', 'slideQueueSet', 'slideQueueNotify', 'restoreFiles', 'archiveFiles', 'scoresIndex', 'activityStats', 'logRecords', 'deleteLog', 'mp3Issues', 'mp3Review', 'mp3IssueDelete', 'getIgnored', 'setIgnored', 'setTextDoc'];
+var SUPER_ONLY = ['slideQueue', 'slideQueueSet', 'slideQueueNotify', 'restoreFiles', 'archiveFiles', 'scoresIndex', 'activityStats', 'activityClear', 'logRecords', 'deleteLog', 'mp3Issues', 'mp3Review', 'mp3IssueDelete', 'getIgnored', 'setIgnored', 'setTextDoc'];
 var LIBRARY_ADMIN = ['ssInbox', 'setIgnored', 'setTextDoc', 'setSlidesApproved', 'setSlideSections', 'slideImagesRun', 'slideChordsSave', 'slideImagesIndexBuild',
   'slideImagesShare', 'slideImagesStatus', 'verseCountsBuild', 'slideImagesDedupe', 'mp3Review', 'mp3IssueDelete', 'setTuneMain', 'slideFix'];
 var CHORDS_FOLDER = '1ep5r5BFyVg9Wu9tZvkEKQwcZc4Lm2tGQ';   // Chord Pro (one subfolder per book): uploaded chord sheets go here
@@ -346,6 +346,21 @@ function topicMeaning_(d) {
   c.put(ck, JSON.stringify(out), 21600);
   return { ok: true, topics: out };
 }
+// the Super Admin: the usage rows before a day are deleted (e.g. the estimates from before time in the app was measured)
+function activityClear_(d) {
+  var before = String(d.before || ''); if (!/^\d{4}-\d{2}-\d{2}$/.test(before)) return { ok: false, error: 'Give a day (yyyy-mm-dd).' };
+  var lock = LockService.getScriptLock(); lock.waitLock(20000);
+  try {
+    var sh = tab_(ACT, ACTHEAD), n = sh.getLastRow() - 1; if (n < 1) return { ok: true, deleted: 0 };
+    var v = sh.getRange(2, 1, n, 1).getValues(), gone = 0;
+    for (var i = v.length - 1; i >= 0; i--) {   // from the bottom up, a run of rows at a time
+      if (!(day_(v[i][0]) < before)) continue;
+      var j = i; while (j > 0 && day_(v[j - 1][0]) < before) j--;
+      sh.deleteRows(j + 2, i - j + 1); gone += i - j + 1; i = j;
+    }
+    return { ok: true, deleted: gone };
+  } finally { lock.releaseLock(); }
+}
 function activityStats_() {
   var tz = Session.getScriptTimeZone(), dayOf = function (ms) { return Utilities.formatDate(new Date(ms), tz, 'yyyy-MM-dd'); };
   var nowMs = Date.now(), d7 = dayOf(nowMs - 6 * 864e5), d30 = dayOf(nowMs - 29 * 864e5);
@@ -377,7 +392,7 @@ function activityStats_() {
 }
 
 // ------------------------------------------------------------------ request handling
-function doGet() { return json_({ ok: true, app: 'MMC SongPoint server', version: 101 }); }
+function doGet() { return json_({ ok: true, app: 'MMC SongPoint server', version: 102 }); }
 
 function doPost(e) {
   var d;
@@ -531,6 +546,7 @@ function handle_(d) {
   if (a === 'mp3IssueDelete') return mp3IssueDelete_(me, d);
   if (a === 'logRecords') return logRecords_(me);
   if (a === 'activityStats') return activityStats_();
+  if (a === 'activityClear') return activityClear_(d);
   if (a === 'scoresIndex') return scoresIndex_(d);
   if (a === 'slideQueue') return slideQueue_();
   if (a === 'slideQueueSet') return slideQueueSet_(d);
