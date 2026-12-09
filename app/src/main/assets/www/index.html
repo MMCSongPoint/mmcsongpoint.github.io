@@ -1463,7 +1463,7 @@
     <button class="pbtn" id="prProj">Start Slideshow</button>
   </div>
   <div class="prbody">
-    <div class="prleft"><div class="prsongs" id="prSongs"></div><button class="pbtn ghost pradd" id="prAdd">＋ Add Slides or Media</button>
+    <div class="prleft"><div class="prsongs" id="prSongs"></div><button class="pbtn ghost pradd" id="prAdd">＋ Add Slides or Media</button><button class="pbtn ghost pradd" id="prWelcomeBtn">＋ Welcome Slide</button>
       <div class="prdesk" id="prDesk" hidden>
         <label>Projector Screen<select id="projScreen"></select></label>
         <label class="prlid"><input type="checkbox" id="lidAwake"> Keep presenting with the lid closed</label>
@@ -5292,7 +5292,7 @@ async function presentFresh() {
   if (!navigator.onLine) return toast('Connect to the internet to present');
   if (pr) { deskPresenter(); return $('#presenter').classList.add('show'); }
   closeDrawer && closeDrawer();
-  prFresh = true; await prAddPick(true);
+  prFresh = true; await prAddPick(true); welcomeBtn();
 }
 async function presentList(list, larrs = null, noteId = null) {
   if (window.Native && window.Native.isAndroid) return toast('Presenter mode runs in the web app on a computer');
@@ -5300,7 +5300,8 @@ async function presentList(list, larrs = null, noteId = null) {
   const songsIn = list.filter(Boolean);
   if (!songsIn.length) return;
   pr = { songs: songsIn, si: 0, slide: 0, blank: false, deck: null, larrs, noteId };   // noteId: key changes save to that list
-  await prLaunch();
+  if (store.get('prWelcome', false)) { pr.fresh = true; welcomeAdd(); delete pr.fresh; }
+  await prLaunch(); welcomeBtn();
   // get every song's slides ready in the background, in order
   (async () => { for (const s of songsIn) { if (!pr) return; try { await prDeck(s); } catch {} } prRender(); })();
 }
@@ -5442,6 +5443,7 @@ function placePrCcli() {
 }
 $('#prCur').addEventListener('load', placePrCcli); addEventListener('resize', placePrCcli);
 function prRender() {
+  if (typeof welcomeBtn === 'function' && pr) welcomeBtn();
   if (!pr) return;
   $('#prCcli').textContent = prCcli(); placePrCcli();
   const s = pr.songs[pr.si], deck = pr.deck, n = deck ? deck.imgs.length : 0;
@@ -5930,6 +5932,57 @@ $('#prMsg').addEventListener('click', e => {
   if (!DESK) toast('If the slides don\'t move, click once on the projector screen (a browser can\'t always hand the keys over)', 5000);
 });
 $('#prAdd').onclick = () => prAddPick(false);
+// ---- an optional welcome slide, first in the presentation: your words in white on black (remembered on this computer;
+// once it's on, every presentation starts with it until it's taken out)
+const welcomeText = () => store.get('prWelcomeText', `Welcome\n${church && church.name ? church.name : ''}`).trim();
+function welcomeCanvas(text) {
+  const W = 1920, H = 1080, c = document.createElement('canvas'); c.width = W; c.height = H;
+  const g = c.getContext('2d'); g.fillStyle = '#000'; g.fillRect(0, 0, W, H);
+  const lines = text.split('\n').map(x => x.trim()).filter(Boolean); if (!lines.length) return c;
+  const fit = (t, px, weight) => { let z = px; do { g.font = `${weight} ${z}px "Segoe UI", Roboto, Helvetica, Arial, sans-serif`; z -= 4; } while (g.measureText(t).width > W - 200 && z > 24); return z + 4; };
+  const sizes = lines.map((t, i) => fit(t, i ? 84 : 170, i ? 500 : 700)), gap = 34, total = sizes.reduce((a, z) => a + z, 0) + gap * (lines.length - 1) + 60;
+  let y = (H - total) / 2;
+  g.fillStyle = '#fff'; g.textAlign = 'center'; g.textBaseline = 'top';
+  lines.forEach((t, i) => {
+    g.font = `${i ? 500 : 700} ${sizes[i]}px "Segoe UI", Roboto, Helvetica, Arial, sans-serif`; g.globalAlpha = i ? 0.88 : 1;
+    g.fillText(t, W / 2, y); y += sizes[i] + gap;
+    if (i === 0) { g.globalAlpha = 1; g.fillStyle = getComputedStyle(document.documentElement).getPropertyValue('--accent').trim() || '#8a1c45'; g.fillRect(W / 2 - 90, y - 4, 180, 8); g.fillStyle = '#fff'; y += 40; }
+  });
+  g.globalAlpha = 1; return c;
+}
+function welcomeAdd() {
+  if (!pr || pr.songs.some(x => x.welcome)) return;
+  const item = mediaItem('pics', 'Welcome', { count: 1, welcome: true });
+  const p = (async () => { const blob = await new Promise(r => welcomeCanvas(welcomeText()).toBlob(r, 'image/png')); const [b, sm] = await picSlide(blob); return { imgs: [b], smalls: [sm], texts: [], sections: [] }; })();
+  deckCache.set(prFile(item).id, p);
+  pr.songs.unshift(item); pr.si = pr.si + (pr.songs.length > 1 && !pr.fresh ? 1 : 0);
+  p.then(() => { if (pr && pr.songs[pr.si] === item) prShowSong(pr.si, 0); else if (pr) prRender(); });
+}
+function welcomeDrop() {
+  if (!pr) return; const i = pr.songs.findIndex(x => x.welcome); if (i < 0) return;
+  pr.songs.splice(i, 1); if (pr.si > i) pr.si--; else if (pr.si === i) { pr.si = Math.min(i, pr.songs.length - 1); if (pr.si >= 0) return prShowSong(pr.si, 0); }
+  prRender();
+}
+function welcomeBtn() { const on = pr && pr.songs.some(x => x.welcome); $('#prWelcomeBtn').textContent = on ? '✎ Welcome Slide' : '＋ Welcome Slide'; }
+$('#prWelcomeBtn').onclick = () => {
+  const on = pr && pr.songs.some(x => x.welcome);
+  const box = document.createElement('div'); box.className = 'framebox';
+  box.innerHTML = `<div class="framecard" style="width:min(560px,calc(100vw - 24px))"><b>Welcome Slide</b><small>The first line is the big one. Shown first, before the songs.</small>
+    <canvas width="1920" height="1080" style="width:100%;border-radius:8px;border:1px solid var(--line)"></canvas>
+    <textarea rows="3" style="width:100%;box-sizing:border-box;padding:10px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--text);font:inherit;font-size:15px"></textarea>
+    <div class="row2" style="display:flex;gap:8px;width:100%">${on ? '<button class="pbtn ghost" data-w="off" style="flex:1">Take It Out</button>' : ''}<button class="pbtn ghost" data-w="cancel" style="flex:1">Cancel</button><button class="pbtn" data-w="ok" style="flex:1.4">${on ? 'Save' : 'Add Welcome Slide'}</button></div></div>`;
+  document.body.appendChild(box);
+  const ta = box.querySelector('textarea'), cv = box.querySelector('canvas');
+  const draw = () => cv.getContext('2d').drawImage(welcomeCanvas(ta.value), 0, 0);
+  ta.value = welcomeText(); draw(); ta.oninput = draw; ta.focus();
+  box.onclick = e => {
+    const b = e.target.closest('[data-w]'); if (!b && e.target !== box) return;
+    const w = b ? b.dataset.w : 'cancel'; box.remove();
+    if (w === 'ok') { store.set('prWelcomeText', ta.value.trim()); store.set('prWelcome', true); welcomeDrop(); welcomeAdd(); }
+    else if (w === 'off') { store.set('prWelcome', false); welcomeDrop(); }
+    welcomeBtn();
+  };
+};
 async function prAddPick(fresh) {
   await pptPing();
   const c = await choose('Add Slides or Media', `PowerPoint (.pptx / .ppt) or PDF files, pictures, videos or music (pick several at once), or a link to Google Slides. PowerPoints play in PowerPoint online on the projector, with their animations.${pptHelper ? ' PowerPoint on this computer is ready too (tap the mode to use it, e.g. if the internet drops).' : ''} PDFs show as still pictures. Tap the mode on the box to switch.`,
