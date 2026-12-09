@@ -8600,7 +8600,7 @@ function framePhoto(src, w, h) {
     const zoomTo = (ns, cx = V / 2, cy = V / 2) => { ns = Math.min(min * 4, Math.max(min, ns)); tx = cx - (cx - tx) * ns / s; ty = cy - (cy - ty) * ns / s; s = ns; zoom.value = Math.round(s / min * 100); draw(); };
     draw();
     const pts = new Map(); let last = null;
-    view.addEventListener('pointerdown', e => { view.setPointerCapture(e.pointerId); pts.set(e.pointerId, { x: e.clientX, y: e.clientY }); last = null; });
+    view.addEventListener('pointerdown', e => { try { view.setPointerCapture(e.pointerId); } catch {} pts.set(e.pointerId, { x: e.clientX, y: e.clientY }); last = null; });
     view.addEventListener('pointermove', e => {
       if (!pts.has(e.pointerId)) return;
       const p = pts.get(e.pointerId), dx = e.clientX - p.x, dy = e.clientY - p.y; pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
