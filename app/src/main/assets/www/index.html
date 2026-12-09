@@ -5961,28 +5961,38 @@ $('#prAdd').onclick = () => prAddPick(false);
 // ---- an optional welcome slide, first in the presentation: your words in white on black (remembered on this computer;
 // once it's on, every presentation starts with it until it's taken out)
 const welcomeText = () => store.get('prWelcomeText', `Welcome\n${church && church.name ? church.name : ''}`).trim();
+// the welcome slide (design B): left-aligned, a short line in the church's colour, the first line handwritten (Dancing
+// Script), any other lines and today's date in a light sans (Montserrat), the church's logo small in the corner.
+// Both fonts are part of the app (fonts/), so it looks the same offline.
+let wFonts = null;
+function welcomeFonts() {
+  if (!wFonts) wFonts = Promise.all([['Welcome Script', 'fonts/dancing-script-500.woff2', '500'], ['Welcome Sans', 'fonts/montserrat-300.woff2', '300']]
+    .map(([n, u, w]) => new FontFace(n, `url(${u})`, { weight: w }).load().then(f => document.fonts.add(f)).catch(() => {})));
+  return wFonts;
+}
+const welcomeDate = () => new Date().toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' });
 function welcomeCanvas(text) {
-  const W = 1920, H = 1080, c = document.createElement('canvas'); c.width = W; c.height = H;
+  const W = 1920, H = 1080, X = 170, c = document.createElement('canvas'); c.width = W; c.height = H;
   const g = c.getContext('2d'); g.fillStyle = '#000'; g.fillRect(0, 0, W, H);
-  const lines = text.split('\n').map(x => x.trim()).filter(Boolean);
-  const L = logoImg && store.get('prWelcomeLogo', true) ? 300 : 0;   // the church's logo above the words
-  if (!lines.length && !L) return c;
-  const fit = (t, px, weight) => { let z = px; do { g.font = `${weight} ${z}px "Segoe UI", Roboto, Helvetica, Arial, sans-serif`; z -= 4; } while (g.measureText(t).width > W - 200 && z > 24); return z + 4; };
-  const sizes = lines.map((t, i) => fit(t, i ? 84 : 170, i ? 500 : 700)), gap = 34, total = sizes.reduce((a, z) => a + z, 0) + gap * Math.max(0, lines.length - 1) + (lines.length ? 60 : 0) + (L ? L + 50 : 0);
+  const lines = text.split('\n').map(x => x.trim()).filter(Boolean), date = welcomeDate();
+  const script = z => `500 ${z}px "Welcome Script", "Segoe Script", cursive`, sans = z => `300 ${z}px "Welcome Sans", "Segoe UI", Roboto, Helvetica, Arial, sans-serif`;
+  const fit = (t, px, font, room) => { let z = px; do { g.font = font(z); z -= 4; } while (g.measureText(t).width > room && z > 24); return z + 4; };
+  const L = logoImg && store.get('prWelcomeLogo', true) ? 210 : 0, room = W - X - (L ? L + 200 : 170);
+  const big = lines.length ? fit(lines[0], 250, script, room) : 0, rest = lines.slice(1).map(t => fit(t, 66, sans, room)), dz = fit(date, 56, sans, room);
+  const total = 10 + 60 + (big ? big * 1.15 + 20 : 0) + rest.reduce((a, z) => a + z + 22, 0) + dz;
   let y = (H - total) / 2;
-  if (L) { const k = Math.min(L / logoImg.naturalWidth, L / logoImg.naturalHeight), w = logoImg.naturalWidth * k, h = logoImg.naturalHeight * k; g.drawImage(logoImg, (W - w) / 2, y + (L - h) / 2, w, h); y += L + 50; }
-  g.fillStyle = '#fff'; g.textAlign = 'center'; g.textBaseline = 'top';
-  lines.forEach((t, i) => {
-    g.font = `${i ? 500 : 700} ${sizes[i]}px "Segoe UI", Roboto, Helvetica, Arial, sans-serif`; g.globalAlpha = i ? 0.88 : 1;
-    g.fillText(t, W / 2, y); y += sizes[i] + gap;
-    if (i === 0) { g.globalAlpha = 1; g.fillStyle = getComputedStyle(document.documentElement).getPropertyValue('--accent').trim() || '#8a1c45'; g.fillRect(W / 2 - 90, y - 4, 180, 8); g.fillStyle = '#fff'; y += 40; }
-  });
-  g.globalAlpha = 1; return c;
+  g.fillStyle = getComputedStyle(document.documentElement).getPropertyValue('--accent').trim() || '#72173b'; g.fillRect(X, y, 120, 10); y += 70;
+  g.textAlign = 'left'; g.textBaseline = 'top';
+  if (big) { g.fillStyle = '#fff'; g.font = script(big); g.fillText(lines[0], X - big * 0.03, y); y += big * 1.15 + 20; }
+  lines.slice(1).forEach((t, i) => { g.fillStyle = '#e6e6e6'; g.font = sans(rest[i]); g.fillText(t, X, y); y += rest[i] + 22; });
+  g.fillStyle = '#b5b5b5'; g.font = sans(dz); g.fillText(date, X, y);
+  if (L) { const k = Math.min(L / logoImg.naturalWidth, L / logoImg.naturalHeight), w = logoImg.naturalWidth * k, h = logoImg.naturalHeight * k; g.drawImage(logoImg, W - 110 - w, H - 100 - h, w, h); }
+  return c;
 }
 function welcomeAdd() {
   if (!pr || pr.songs.some(x => x.welcome)) return;
   const item = mediaItem('pics', 'Welcome', { count: 1, welcome: true });
-  const p = (async () => { const blob = await new Promise(r => welcomeCanvas(welcomeText()).toBlob(r, 'image/png')); const [b, sm] = await picSlide(blob); return { imgs: [b], smalls: [sm], texts: [], sections: [] }; })();
+  const p = (async () => { await welcomeFonts(); const blob = await new Promise(r => welcomeCanvas(welcomeText()).toBlob(r, 'image/png')); const [b, sm] = await picSlide(blob); return { imgs: [b], smalls: [sm], texts: [], sections: [] }; })();
   deckCache.set(prFile(item).id, p);
   pr.songs.unshift(item); pr.si = pr.si + (pr.songs.length > 1 && !pr.fresh ? 1 : 0);
   p.then(() => { if (pr && pr.songs[pr.si] === item) prShowSong(pr.si, 0); else if (pr) prRender(); });
@@ -5996,14 +6006,14 @@ function welcomeBtn() { const on = pr && pr.songs.some(x => x.welcome); $('#prWe
 $('#prWelcomeBtn').onclick = () => {
   const on = pr && pr.songs.some(x => x.welcome);
   const box = document.createElement('div'); box.className = 'framebox';
-  box.innerHTML = `<div class="framecard" style="width:min(560px,calc(100vw - 24px))"><b>Welcome Slide</b><small>The first line is the big one. Shown first, before the songs.</small>
+  box.innerHTML = `<div class="framecard" style="width:min(560px,calc(100vw - 24px))"><b>Welcome Slide</b><small>The first line is written large; today's date goes underneath. Shown first, before the songs.</small>
     <canvas width="1920" height="1080" style="width:100%;border-radius:8px;border:1px solid var(--line)"></canvas>
     <textarea rows="3" style="width:100%;box-sizing:border-box;padding:10px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--text);font:inherit;font-size:15px"></textarea>
     <div class="row2" style="display:flex;gap:8px;width:100%">${on ? '<button class="pbtn ghost" data-w="off" style="flex:1">Take It Out</button>' : ''}<button class="pbtn ghost" data-w="cancel" style="flex:1">Cancel</button><button class="pbtn" data-w="ok" style="flex:1.4">${on ? 'Save' : 'Add Welcome Slide'}</button></div></div>`;
   document.body.appendChild(box);
   const ta = box.querySelector('textarea'), cv = box.querySelector('canvas');
   const draw = () => cv.getContext('2d').drawImage(welcomeCanvas(ta.value), 0, 0);
-  ta.value = welcomeText(); draw(); ta.oninput = draw; ta.focus();
+  ta.value = welcomeText(); draw(); welcomeFonts().then(draw); ta.oninput = draw; ta.focus();
   box.onclick = e => {
     const b = e.target.closest('[data-w]'); if (!b && e.target !== box) return;
     const w = b ? b.dataset.w : 'cancel'; box.remove();
