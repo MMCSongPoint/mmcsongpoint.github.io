@@ -187,6 +187,7 @@
   .acts .play { width: 36px; height: 36px; margin-right: 4px; flex: none; } .acts .play svg { width: 15px; height: 15px; }
   .acts .playgap { width: 40px; flex: none; }
   html.listen .song .acts > :not(.play) { display: none; } html.listen .song .acts .playgap { display: none; }
+  html:not(.listen) .song .acts .play, html:not(.listen) .song .acts .playgap { display: none; }   /* the app: swipe right to play (the playing song's name turns pink) */
   html.listen .sub2 .keyb, html.listen .sub2 .stwait, html.listen .sub2 .startn { display: none; }
   /* swipe a song to the right to play it */
   .list { position: relative; }
@@ -10236,7 +10237,7 @@ const TUTOR = [
     { go: tHome, el: '#searchBox', t: 'Search', x: 'Type a title, some of the words, or a hymn number.' },
     { el: '#tabs', t: 'Books', x: 'Each book has its own tab. All shows every song.' },
     { el: '#filt', t: 'Show', x: 'Show only some songs: favorites, songs with chord sheets, songs we know, and more.' },
-    { el: () => tFirst('.song .play'), t: 'Play', x: 'Plays the recording. Once it\'s playing, pick your part (Soprano, Alto, Tenor, Bass).' },
+    { el: () => LISTEN ? tFirst('.song .play') : tFirst('.song .info'), t: 'Play', x: LISTEN ? 'Plays the recording.' : 'Swipe a song to the right to play its recording (swipe again to pause). Once it\'s playing, pick your part (Soprano, Alto, Tenor, Bass).' },
     { el: () => tFirst('.song .keyb'), t: 'Key', x: 'Tap to hear the starting note. Hold, then drag up or down to change the key.' },
     { el: () => tFirst('.song [data-act=sheet]'), t: 'Sheet Music', x: 'Opens the song: sheet music, chords and slides.' },
     { el: () => tFirst('.song .acts [data-act=sheet]') || tFirst('.song [data-act=more]'), t: 'More', x: 'Press and hold the sheet music icon (or ⋮ on songs without sheet music) for favorites, saving for offline, and chord sheet options.' },
