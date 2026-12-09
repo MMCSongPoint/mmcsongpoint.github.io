@@ -7983,6 +7983,9 @@ function vcSample() {
   return [...vc.sm].sort((a, b) => a - b)[vc.sm.length >> 1];   // the middle of the last three: no single-frame jumps
 }
 async function vcStart(aec = false) {
+  // Android: echo cancelling makes it a "phone call" (the sound moves to call volume, quieter, the volume keys change
+  // the ringer/call level), so there the microphone always runs plain; headphones keep the music out of it
+  if (/Android/i.test(navigator.userAgent)) aec = false;
   if (vc.on && vc.aec === aec) return true;
   if (vc.on) { const keep = { sing: vc.sing }; vc.sing = null; vcStop(); vc.sing = keep.sing; }
   try { vc.stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: aec, noiseSuppression: false, autoGainControl: false } }); vc.aec = aec; }

@@ -51,6 +51,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
+        setVolumeControlStream(android.media.AudioManager.STREAM_MUSIC);   // the volume keys change media volume, never the ringer
         current = this;
         diary("create" + (savedInstanceState != null ? " (restored)" : ""));
         // a crash's reason is kept so the page can show it next time (the app has no other way to report one)
