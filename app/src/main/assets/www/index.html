@@ -1753,6 +1753,7 @@
   <h3>Settings</h3>
   <p id="acctLine" style="margin:0 0 4px"></p>
   <button class="act" id="usersBtn">Manage Users</button>
+  <button class="act" id="logoBtn" style="display:none">Church Logo</button>
   <button class="act" id="churchesBtn" style="display:none">Churches (Super Admin)</button>
   <button class="act" id="appUseBtn">App Usage (Who Uses the App)</button>
   <button class="act" id="recordsBtn">Usage Records (Delete Entries)</button>
@@ -7805,6 +7806,7 @@ function renderWelcome() {
   $('#dReviewSlides').hidden = !isLibAdmin();
   $('#midiBtn').style.display = isSuper() ? '' : 'none';
   $('#churchesBtn').style.display = isSuper() ? '' : 'none';
+  $('#logoBtn').style.display = isAdmin() && !signedOut() ? '' : 'none';
   $('#recordsBtn').style.display = isSuper() ? '' : 'none';
   $('#appUseBtn').style.display = isSuper() ? '' : 'none';
   $('#ssBtn').style.display = isAdmin() ? '' : 'none';
@@ -7920,8 +7922,34 @@ async function churchLogoSave(id, png) {
     if (mine && mine.id === id && png) store.set('churchLogo', { key: id + '|' + mine.logo, data: png });
     if (mine) setChurch(Object.assign({}, church, mine), false);
     toast(png ? 'Logo saved' : 'Logo removed'); if ($('#churchesPanel').classList.contains('show')) openChurches();
+    if (logoBoxDraw) logoBoxDraw();
   } catch { toast('Connect to the internet to save the logo'); }
 }
+// Settings › Church Logo: an admin changes their own church's logo (the Super Admin can do any church in Churches)
+var logoBoxDraw = null;
+$('#logoBtn').onclick = () => {
+  closeSheet(); if (!church) return;
+  const box = document.createElement('div'); box.className = 'framebox';
+  box.innerHTML = `<div class="framecard" style="width:min(380px,calc(100vw - 24px))"><b>Church Logo</b><small>Shown in the header, the browser tab, and on the welcome and prayer slides for everyone in ${esc(church.name || 'your church')}.</small>
+    <div class="lgview" style="width:160px;height:160px;border-radius:16px;background:var(--bg);border:1px solid var(--line);display:grid;place-items:center;color:var(--muted)"></div>
+    <div style="display:flex;gap:8px;width:100%"><button class="pbtn ghost" data-l="off" style="flex:1">Remove</button><button class="pbtn ghost" data-l="done" style="flex:1">Done</button><button class="pbtn" data-l="set" style="flex:1.4">Change Logo</button></div></div>`;
+  document.body.appendChild(box);
+  logoBoxDraw = () => {
+    const v = box.querySelector('.lgview'), have = store.get('churchLogo', null), want = church && church.logo ? church.id + '|' + church.logo : '';
+    const src = want ? (have && have.key === want ? have.data : mediaUrl(church.logo)) : '';
+    v.innerHTML = src ? `<img src="${esc(src)}" alt="" style="max-width:140px;max-height:140px;object-fit:contain">` : 'No logo yet';
+    box.querySelector('[data-l=off]').style.display = want ? '' : 'none';
+    box.querySelector('[data-l=set]').textContent = want ? 'Change Logo' : 'Choose a Logo';
+  };
+  logoBoxDraw();
+  box.onclick = e => {
+    const b = e.target.closest('[data-l]'); if (!b && e.target !== box) return;
+    const w = b ? b.dataset.l : 'done';
+    if (w === 'set') { logoFor = church.id; $('#logoFile').value = ''; return $('#logoFile').click(); }
+    if (w === 'off') { if (confirm('Remove the church logo?')) churchLogoSave(church.id, ''); return; }
+    box.remove(); logoBoxDraw = null;
+  };
+};
 function showTemp(name, username, temp, verb, must = true) {
   $('#tempBox').style.display = '';
   $('#tempBox').innerHTML = `<b>${esc(verb)} ${esc(name)}</b><p class="m" style="margin:6px 0 0">Give them these to sign in.${must ? ' They\'ll pick their own password right away.' : ''}</p>
