@@ -1396,6 +1396,7 @@
   <div class="wheel arrbox">
     <h3 id="arrTitle">Section Order</h3>
     <p id="arrInfo">Saved for everyone. The original chart isn't changed.</p>
+    <div id="arrNameRow"><div class="arrlbl">Name</div><input id="arrName" class="arrnote" style="min-height:0;height:40px" maxlength="40" placeholder="Leave empty for the usual order, or name it: Christmas, Short…"></div>
     <div class="arrlist" id="arrList"></div>
     <div class="arrlbl">Add a Section</div>
     <div class="arradd" id="arrAdd"></div>
@@ -2503,7 +2504,17 @@ function applyKeyChecks(map) {
   for (const s of songs) s.musicKey = (keyChecks[s.key] && keyChecks[s.key].key) || s.keyOrig || '';
   render();
 }
-async function loadKeyChecks() { try { const r = await api('getKeyChecks'); if (r.ok && JSON.stringify(r.keys) !== JSON.stringify(keyChecks)) applyKeyChecks(r.keys); } catch {} }
+async function loadKeyChecks() { try { const r = await api('getKeyChecks'); if (!r.ok) return; if (JSON.stringify(r.starts || {}) !== JSON.stringify(churchStarts)) { churchStarts = r.starts || {}; store.set('churchStarts', churchStarts); render(); } if (JSON.stringify(r.keys) !== JSON.stringify(keyChecks)) applyKeyChecks(r.keys); } catch {} }
+// the church's own starting notes (semitones from do) and chord sheets
+var churchStarts = store.get('churchStarts', {}), churchChords = store.get('churchChords', []);
+async function loadChurchChords() {
+  try {
+    const r = await api('churchChords'); if (!r.ok) return;
+    if (JSON.stringify(r.chords) === JSON.stringify(churchChords)) return;
+    churchChords = r.chords; store.set('churchChords', churchChords); chordText.clear(); buildIndex(); renderTabs(); search();
+  } catch {}
+}
+function applyChurchChords(list) { churchChords = list || []; store.set('churchChords', churchChords); chordText.clear(); buildIndex(); renderTabs(); search(); }
 async function loadKnown() { try { const r = await api('getKnown'); if (r.ok) applyKnown(r.known); } catch {} }
 // Verse counts from verses.js (by hymn number for SFP, by title for Misc)
 const verseNumbers = new Map(), verseTitles = new Map();
@@ -2573,6 +2584,14 @@ function buildIndex() {
   attach(library.sheets || [], 'sheets');
   attach(library.chords || [], 'chords');
   attach(library.slides || [], 'slides');
+  // the church's own chord sheets (its edits; the shared files are never changed): shown instead of the shared one
+  for (const o of (typeof churchChords !== 'undefined' && churchChords) || []) {
+    const s = songIndex.get(o.song) || songIndex.get(aliases.get(o.song)); if (!s) continue;
+    const entry = { id: o.id, name: o.name, modified: o.modified, collection: s.collection, number: s.number, title: s.title, ext: 'chordpro', church: true, core: o.core, by: o.by, at: o.at };
+    s.chordsShared = s.chords.slice();
+    const i = o.core ? s.chords.findIndex(x => x.id === o.core) : -1;
+    if (i >= 0) s.chords[i] = entry; else s.chords.unshift(entry);
+  }
   for (const s of songIndex.values()) {
     // "With optional ending" versions are left out (unless that's all a song has)
     const optEnd = p => /^with\b.*\boptional\b/i.test(p.part);
@@ -3807,7 +3826,7 @@ function chordKeyState(s, chart) {
   return { semis, table, label: name.replace('b', '♭').replace('#', '♯'), written: semis ? wName : '' };
 }
 // ---- shared section order ("arrangement") per chord chart, saved on the server for everyone
-let arrangements = new Map(store.get('arrangements', []).map(a => [a.chartId, a]));
+let arrangements = new Map(store.get('arrangements', []).filter(a => !a.name).map(a => [a.chartId, a])), arrNamed = store.get('arrangements', []).filter(a => a.name);
 let arrLoadedAt = 0, chordView = 'arranged';
 // A chart's arrangement; if the chord file was replaced or moved (new file ID), the song's arrangement still applies.
 function arrFor(f) {
@@ -3840,10 +3859,18 @@ function listEditable() {
 // The order being shown: the list's, the song's usual one ("Arranged") or none ("Original").
 function viewArr(f) {
   if (!f || chordView === 'original') return null;
+  if (String(chordView).startsWith('n:')) { const a = namedFor(f).find(x => x.name === chordView.slice(2)); if (a) return a; }
   const L = viewing && viewing.chords.includes(f) ? listArrFor(viewing) : null, G = arrFor(f);
   return chordView === 'arranged' ? (G || L) : (L || G);
 }
-function applyArrangements(list) { arrangements = new Map(list.map(a => [a.chartId, a])); store.set('arrangements', list); }
+function applyArrangements(list) { arrangements = new Map(list.filter(a => !a.name).map(a => [a.chartId, a])); arrNamed = list.filter(a => a.name); store.set('arrangements', list); }
+// the church's named arrangements of a chart ("Christmas", "Short"…): by the chart, else by the song (a replaced chart)
+function namedFor(f) {
+  if (!f) return [];
+  const song = viewing && viewing.chords.includes(f) ? viewing : null, byName = new Map();
+  for (const a of arrNamed) if (a.chartId === f.id || (song && a.songKey === song.key)) { const b = byName.get(a.name); if (!b || a.chartId === f.id || (a.at || '') > (b.at || '')) byName.set(a.name, a); }
+  return [...byName.values()].sort((a, b) => a.name.localeCompare(b.name));
+}
 async function loadArrangements(force = false) {
   if (!navigator.onLine || !auth.token || (!force && Date.now() - arrLoadedAt < 60000)) return;
   arrLoadedAt = Date.now();
@@ -3906,7 +3933,7 @@ function drawChords() {
   if (!viewing || !chordChart || !$('#viewer').classList.contains('chordmode')) return;
   const s = viewing, k = chordKeyState(s, chordChart), m = chordChart.meta;
   const L = listArrFor(s), G = chordFile && arrFor(chordFile), arr = viewArr(chordFile), useArr = !!arr;
-  const shownView = arr ? (arr.list ? 'list' : 'arranged') : 'original', lEdit = listEditable();
+  const shownView = arr ? (arr.list ? 'list' : arr.name ? 'n:' + arr.name : 'arranged') : 'original', lEdit = listEditable(), NA = namedFor(chordFile);
   const ch = useArr ? arrangedChart(chordChart, arr) : chordChart;
   // piano capo: draw the chords in the key to play in (the sounding key stays as it is for everyone)
   const pk = parseKeyName(plainKey(k.label)), pt = pk ? capoT(s.key, pk.pc) : 0;
@@ -3924,12 +3951,13 @@ function drawChords() {
       <button class="ctog${simpleChords ? ' on' : ''}" data-c="simple" aria-label="Simple chords" title="${simpleChords ? 'Show the chords as written' : 'Show every chord as a plain major or minor (easier on guitar)'}">Simple</button>
     </div>
     <div class="cview">
-      ${L || G ? `<div class="cgrp seg">${L ? `<button class="${shownView === 'list' ? 'on' : ''}" data-c="list" title="The order for ${esc(L.listTitle || 'this song list')}">List</button>` : ''}${G ? `<button class="${shownView === 'arranged' ? 'on' : ''}" data-c="arranged" title="The song's usual order">Arranged</button>` : ''}<button class="${shownView === 'original' ? 'on' : ''}" data-c="original">Original</button></div>` : ''}
-      <button data-c="arrange">${lEdit ? (L ? 'Edit List Order' : 'List Order') : G ? 'Edit Order' : 'Section Order'}</button>
-      ${isLibAdmin() && chordFile ? '<button data-c="editsheet" title="Change the chords or words (for everyone)">Edit Sheet</button>' : ''}
+      ${L || G || NA.length ? `<div class="cgrp seg">${L ? `<button class="${shownView === 'list' ? 'on' : ''}" data-c="list" title="The order for ${esc(L.listTitle || 'this song list')}">List</button>` : ''}${G ? `<button class="${shownView === 'arranged' ? 'on' : ''}" data-c="arranged" title="The song's usual order">Arranged</button>` : ''}${NA.map(a => `<button class="${shownView === 'n:' + a.name ? 'on' : ''}" data-c="n:${esc(a.name)}" title="A saved arrangement">${esc(a.name)}</button>`).join('')}<button class="${shownView === 'original' ? 'on' : ''}" data-c="original">Original</button></div>` : ''}
+      ${lEdit || isAdmin() ? `<button data-c="arrange">${lEdit ? (L ? 'Edit List Order' : 'List Order') : arr && !arr.list ? 'Edit Order' : 'Section Order'}</button>` : ''}
+      ${isAdmin() && chordFile ? `<button data-c="editsheet" title="Change the chords or words${isSuper() ? '' : ' (for your church; the shared chord sheet isn\'t changed)'}">Edit Sheet</button>` : ''}
       ${chordFile && auth.token && !isGuest() ? '<button data-c="issue" title="Note a problem with this chord sheet (wrong chord, words, order…), for whoever fixes it">⚑ Note an Issue</button>' : ''}
       ${keyMoved ? '<button class="ctog on" data-c="savekey">Save Key</button>' : ''}
     </div>
+    ${chordFile && chordFile.church ? `<div class="cmeta">${esc(church && church.name ? church.name : 'Your church')}'s chord sheet${chordFile.by ? ` · edited by ${esc(chordFile.by)}` : ''}${chordFile.at ? ' ' + esc(shortDate(chordFile.at)) : ''}</div>` : ''}
     <div class="cbody${useArr && arr.note ? ' hasnote' : ''}">
     ${useArr && arr.note ? `<button class="cnote${noteOpen ? ' open' : ''}" data-c="note" aria-label="Note"><span class="cnote-txt">${esc(arr.note)}</span></button>` : ''}
     ${useArr ? `<div class="cmeta">${arr.list ? `<b>${esc(arr.listTitle || 'Song list')}:</b> ` : ''}${esc(resolveOrder(chordChart, arr.order).map(x => x.label).join(' → '))}${arr.by ? ` · set by ${esc(arr.by)}${arr.at ? ' ' + esc(shortDate(arr.at)) : ''}` : ''}</div>` : ''}
@@ -3997,7 +4025,7 @@ $('#vPages').addEventListener('click', e => {
   else if (c === 'only') { chordsOnly = !chordsOnly; drawChords(); }
   else if (c === 'pcapo') pickPianoCapo(viewing, chordKeyState(viewing, chordChart));
   else if (c === 'simple') { simpleChords = !simpleChords; store.set('simpleChords', simpleChords); drawChords(); toast(simpleChords ? 'Simple chords: plain major and minor' : 'Chords as written', 1800); }
-  else if (c === 'arranged' || c === 'original' || c === 'list') { chordView = c; if (c !== 'original') applyArrKey(viewing, viewArr(chordFile)); drawChords(); }
+  else if (c === 'arranged' || c === 'original' || c === 'list' || c.startsWith('n:')) { chordView = c; if (c !== 'original') applyArrKey(viewing, viewArr(chordFile)); drawChords(); }
   else if (c === 'arrange') openArrange();
   else if (c === 'editsheet') chEditOpen(viewing, chordFile);
   else if (c === 'issue') chordIssueAdd(viewing, chordFile);
@@ -4014,15 +4042,17 @@ function openArrange() {
   if (isGuest()) return;
   if (!viewing || !chordChart || !chordFile) return;
   const secs = chartSections(chordChart), ln = listEditable(), forList = !!ln;
-  const L = listArrFor(viewing), G = arrFor(chordFile), arr = forList ? L : G, start = forList ? (L || G) : G;
+  const L = listArrFor(viewing), shown = viewArr(chordFile), G = shown && !shown.list ? shown : arrFor(chordFile), arr = forList ? L : G, start = forList ? (L || G) : G;
   if (!secs.length) return toast('This chart has no sections to arrange');
   arrDraft = { secs, forList, order: (start ? resolveOrder(chordChart, start.order) : secs).map(x => ({ i: x.i, label: x.label })) };
   $('#arrNote').value = arr ? arr.note || '' : '';
+  arrDraft.was = !forList && arr && arr.name ? arr.name : undefined;
+  $('#arrNameRow').style.display = forList ? 'none' : ''; $('#arrName').value = arrDraft.was || '';
   $('#arrTitle').textContent = `${forList ? 'List Order' : 'Section Order'} · ${viewing.title}`;
-  $('#arrInfo').textContent = forList ? `Only for the song list “${ln.title || 'Untitled'}”. The song's usual order and other song lists aren't changed.` : 'Saved for everyone. The original chart isn\'t changed.';
+  $('#arrInfo').textContent = forList ? `Only for the song list “${ln.title || 'Untitled'}”. The song's usual order and other song lists aren't changed.` : `Saved for ${church && church.name ? church.name : 'your church'}. The original chart isn't changed. Give it a name to keep it beside the usual order, and choose it when you play the song.`;
   $('#arrBy').textContent = arr && arr.by ? `Last saved by ${arr.by}${arr.at ? ' on ' + shortDate(arr.at) : ''}.` : '';
   $('#arrRemove').style.display = arr ? '' : 'none';
-  $('#arrRemove').textContent = forList ? 'Use Usual Order' : 'Use Original';
+  $('#arrRemove').textContent = forList ? 'Use Usual Order' : arrDraft.was ? 'Delete' : 'Use Original';
   renderArr(); $('#arrBox').classList.add('show');
 }
 function renderArr() {
@@ -4127,16 +4157,17 @@ function saveListArr(order, keyOnly = false) {
   toast(how === 'draft' ? 'Order added to the song list. Save the list to keep it.' : keyOnly ? `Key ${k.label} saved for this song list` : 'Order saved for this song list only');
 }
 async function saveArrangement(order, keyOnly = false) {
-  const old = arrFor(chordFile), note = keyOnly ? (old && old.note) || '' : $('#arrNote').value.trim();
+  const name = keyOnly ? (String(chordView).startsWith('n:') ? chordView.slice(2) : '') : $('#arrName').value.trim().slice(0, 40), was = keyOnly ? undefined : arrDraft && arrDraft.was;
+  const old = name ? namedFor(chordFile).find(a => a.name === name) : arrFor(chordFile), note = keyOnly ? (old && old.note) || '' : $('#arrNote').value.trim();
   if (!navigator.onLine) return toast('Connect to the internet to save');
   const s = viewing, x = chordFile, k = chordKeyState(s, chordChart);
   const btn = $('#arrSave'); btn.disabled = true;
   try {
-    const r = await api('setArrangement', { chartId: x.id, songKey: s.key, title: s.title, book: s.collection, order, key: plainKey(k.label), note });
+    const r = await api('setArrangement', { chartId: x.id, songKey: s.key, title: s.title, book: s.collection, order, key: plainKey(k.label), note, name, ...(was !== undefined ? { was } : {}) });
     if (!r.ok) throw new Error(r.error || 'Couldn\'t save');
     applyArrangements(r.arrangements); arrLoadedAt = Date.now();
-    chordView = 'arranged'; closeArrange(); drawChords();
-    toast(keyOnly ? `Key ${k.label} saved for everyone` : 'Section order saved for everyone');
+    chordView = name ? 'n:' + name : 'arranged'; closeArrange(); drawChords();
+    toast(keyOnly ? `Key ${k.label} saved` : name ? `“${name}” saved` : 'Section order saved');
   } catch (e) { toast(e.message || 'Couldn\'t save', 4000); }
   finally { btn.disabled = false; }
 }
@@ -4151,12 +4182,13 @@ $('#arrRemove').onclick = async () => {
     chordView = 'list'; applyArrKey(viewing, viewArr(chordFile)); drawChords(); perfSync();
     return toast(how === 'draft' ? 'Removed. Save the list to keep the change.' : 'This song list uses the song\'s usual order again');
   }
-  const x = chordFile; closeArrange();
-  const c = await choose('Use the original order?', 'This removes the saved section order and key for everyone. The chart goes back to how it was written.',
-    [{ label: 'Remove It', value: 'go', primary: true }, { label: 'Cancel', value: 'cancel' }]);
+  const x = chordFile, nm = arrDraft && arrDraft.was || '', a = nm ? namedFor(x).find(y => y.name === nm) : arrFor(x); closeArrange();
+  const c = await choose(nm ? `Delete “${nm}”?` : 'Use the original order?', nm ? 'This saved arrangement is removed for your church. The chart and the usual order aren\'t changed.' : 'This removes the saved section order and key for your church. The chart goes back to how it was written.',
+    [{ label: nm ? 'Delete It' : 'Remove It', value: 'go', primary: true }, { label: 'Cancel', value: 'cancel' }]);
   if (c !== 'go') return;
   try {
-    const r = await api('deleteArrangement', { chartId: x.id });
+    const r = await api('deleteArrangement', { chartId: a ? a.chartId : x.id, name: nm });
+    if (nm && chordView === 'n:' + nm) chordView = 'arranged';
     if (!r.ok) throw new Error(r.error);
     applyArrangements(r.arrangements); arrLoadedAt = Date.now(); drawChords(); toast('Back to the original order');
   } catch (e) { toast(e.message || 'Couldn\'t remove it', 4000); }
@@ -6670,6 +6702,14 @@ function firstSoprano(song) {
 }
 // what to show for song s: { p (to play, from middle C), name, syl } or null
 function startNote(s) {
+  const ov = s && churchStarts[s.key];
+  if (ov !== undefined && ov !== null) {   // the church's own starting note, from do in the key it's sung in
+    const k = songKeyState(s);
+    if (k.p >= 0) {
+      const doP = k.p + (/m$/.test(plainKey(k.label || '')) ? 3 : 0), p = doP + ov, pc = ((p % 12) + 12) % 12;
+      return { p, own: true, dir: p > k.p ? '↑' : p < k.p ? '↓' : '→', name: pitchName(pc, !/[#♯]/.test(k.label || s.musicKey || '')), syl: SOLF[((p - doP) % 12 + 12) % 12] };
+    }
+  }
   const part = startPart(s), c = part && startCache[part.id + '|' + (part.modified || '')]; if (!c) return null;
   const k = songKeyState(s), written = basePitch(s);
   const isMinor = name => /m$/.test(plainKey(name || ''));
@@ -9127,8 +9167,11 @@ function openRowMenu(s, btn) {
   $('#rowMenu').innerHTML =
     `<button data-m="fav"><span class="ic star">${isFav(s) ? '★' : '☆'}</span>${isFav(s) ? 'Remove from Favorites' : 'Add to Favorites'}</button>`
     + (N && files.length ? `<button data-m="dl"><span class="ic">${saved ? '✓' : '⬇'}</span>${busy ? 'Saving… (Tap to Cancel)' : saved ? 'Remove Offline Copy' : 'Save for Offline'}</button>` : '')
-    + (isLibAdmin() ? `<button data-m="editchords"><span class="ic">✎</span>${s.chords.length ? 'Edit Chord Sheet' : 'Write a Chord Sheet'}</button>` : '')
-    + (isLibAdmin() ? `<button data-m="chords"><span class="ic">♪</span>${s.chords.length ? 'Replace Chord Sheet (Upload a File)' : 'Upload a Chord Sheet'}</button>` : '')
+    + (isAdmin() ? `<button data-m="editchords"><span class="ic">✎</span>${s.chords.length ? 'Edit Chord Sheet' : 'Write a Chord Sheet'}</button>` : '')
+    + (isAdmin() ? `<button data-m="chords"><span class="ic">♪</span>${s.chords.length ? 'Replace Chord Sheet (Upload a File)' : 'Upload a Chord Sheet'}</button>` : '')
+    + (isAdmin() && s.chords.some(x => x.church) ? `<button data-m="chorig"><span class="ic">↺</span>Use the Shared Chord Sheet</button>` : '')
+    + (isSuper() && s.chords.some(x => x.church) ? `<button data-m="chpush"><span class="ic">⇧</span>Use Ours for Every Church</button>` : '')
+    + (isAdmin() && !isTextDoc(s) ? `<button data-m="startn"><span class="ic">♩</span>Change Starting Note${churchStarts[s.key] !== undefined ? ' (set)' : ''}</button>` : '')
     + (isAdmin() ? `<button data-m="savedkey"><span class="ic">♯</span>Change Saved Key${s.musicKey ? ` (${esc(s.musicKey.replace('b', '♭').replace('#', '♯'))})` : ''}</button>` : '')
     + (isAdmin() ? `<button data-m="known"><span class="ic known">▍</span>${isKnown(s) ? 'Not a Song We Know' : 'Mark as a Song We Know'}</button>` : '')
     + (s.collection === myPrivate() && auth.token && !isVisitor() ? `<button data-m="mydel"><span class="ic">🗑</span>Delete from My Songs</button>` : '')
@@ -9248,6 +9291,9 @@ $('#rowMenu').addEventListener('click', e => {
   else if (b.dataset.m === 'mydel') deleteMySong(s);
   else if (b.dataset.m === 'tunemain') setTuneMain(s, tuneMains[s.key] !== true);
   else if (b.dataset.m === 'editchords') chEditOpen(s, s.chords[0] || null);
+  else if (b.dataset.m === 'chorig') chordUseShared(s);
+  else if (b.dataset.m === 'chpush') chordPushAll(s);
+  else if (b.dataset.m === 'startn') pickStartNote(s);
   else if (b.dataset.m === 'savedkey') openKeyPick(s);
   else if (b.dataset.m === 'chords') { chordUploadSong = s; $('#chordFile').value = ''; $('#chordFile').click(); }
 });
@@ -9377,11 +9423,12 @@ $('#cheSave').onclick = async () => {
   if (!navigator.onLine) return toast('Connect to the internet to save');
   $('#cheSave').disabled = true; $('#cheSave').textContent = 'Saving…';
   try {
-    let r = e.x ? await api('chordSave', { id: e.x.id, text, was: e.x.modified || '' }) : await api('chordUpload', { book: e.s.collection, name: chEditName(e.s, text), text });
+    const everyone = await chordForEveryone(); if (everyone === null) return;
+    let r = e.x ? await api('chordSave', { id: e.x.id, text, was: e.x.modified || '', song: e.s.key, book: e.s.collection, everyone }) : await api('chordUpload', { book: e.s.collection, name: chEditName(e.s, text), text, song: e.s.key, everyone });
     if (!r.ok && r.changed) {
       const c = await choose('Someone else changed this chord sheet', 'It was changed after you opened it. Save yours anyway (theirs is kept in Chord Sheet Backups), or cancel and open it again to see their changes.', [{ label: 'Save Mine', value: 'go', primary: true }, { label: 'Cancel', value: 'cancel' }]);
       if (c !== 'go') return;
-      r = await api('chordSave', { id: e.x.id, text, force: true });
+      r = await api('chordSave', { id: e.x.id, text, force: true, song: e.s.key, book: e.s.collection, everyone });
     }
     if (!r.ok) return toast(r.error || 'Couldn\'t save it', 4500);
     chordLibAdd(e.s, r);
@@ -9392,7 +9439,48 @@ $('#cheSave').onclick = async () => {
   finally { $('#cheSave').disabled = false; $('#cheSave').textContent = 'Save'; }
 };
 // ---- upload a chord sheet (ChordPro / OnSong / SongSelect .txt) for a song: saved to the Chord Pro folder on Drive
+// the Super Admin chooses: just this church, or the shared chord sheet every church sees. Everyone else: their church.
+async function chordForEveryone() {
+  if (!isSuper()) return false;
+  const c = await choose('Save the chord sheet for…', `${church && church.name ? church.name : 'Your church'} only keeps the shared chord sheet as it is for every other church. Every Church changes the shared one (the old text is kept in Chord Sheet Backups).`,
+    [{ label: `${church && church.name ? church.name : 'Our Church'} Only`, value: 'church', primary: true }, { label: 'Every Church', value: 'all' }, { label: 'Cancel', value: 'cancel' }]);
+  return c === 'church' ? false : c === 'all' ? true : null;
+}
+async function chordUseShared(s) {
+  const x = s.chords.find(y => y.church); if (!x) return;
+  const c = await choose(`Use the shared chord sheet for “${s.title}”?`, `${church && church.name ? church.name : 'Your church'}'s own copy goes to the Drive trash, and the chord sheet every church shares shows again.`, [{ label: 'Use the Shared One', value: 'go', primary: true }, { label: 'Cancel', value: 'cancel' }]);
+  if (c !== 'go') return;
+  try { const r = await api('chordRevert', { song: s.key, id: x.id }); if (!r.ok) return toast(r.error || 'Couldn\'t change it'); applyChurchChords(r.chords); toast('Back to the shared chord sheet'); } catch { toast('Connect to the internet to change it'); }
+}
+async function chordPushAll(s) {
+  const x = s.chords.find(y => y.church); if (!x) return;
+  const c = await choose(`Use ${church && church.name ? church.name : 'our'} chord sheet for every church?`, `“${s.title}”: the shared chord sheet is replaced with this church's copy, for every church (the old text is kept in Chord Sheet Backups). This church's copy is then removed.`, [{ label: 'Use for Every Church', value: 'go', primary: true }, { label: 'Cancel', value: 'cancel' }]);
+  if (c !== 'go') return;
+  try {
+    const r = await api('chordPush', { song: s.key, id: x.id }); if (!r.ok) return toast(r.error || 'Couldn\'t change it');
+    chordLibAdd(s, r); applyChurchChords(r.chords); toast('Every church now has this chord sheet');
+  } catch { toast('Connect to the internet to change it'); }
+}
+// a starting note for this church: from do in the key the song is sung in (the recording's is worked out from its MIDI)
+async function pickStartNote(s) {
+  const k = songKeyState(s); if (!(k.p >= 0)) return toast('This song has no key to start from');
+  const doP = k.p + (/m$/.test(plainKey(k.label || '')) ? 3 : 0), flat = !/[#♯]/.test(k.label || s.musicKey || '');
+  const opts = [-5, -3, -1, 0, 2, 4, 5, 7, 9].map(o => { const p = doP + o, dir = p > k.p ? '↑' : p < k.p ? '↓' : '→'; return { label: `${SOLF[((o % 12) + 12) % 12]} ${dir} (${pitchName(((p % 12) + 12) % 12, flat)})`, value: String(o), primary: churchStarts[s.key] === o }; });
+  const c = await choose(`Starting note for “${s.title}”`, `The note the sopranos start on, in ${k.label}. ${church && church.name ? church.name : 'Your church'} only.`,
+    [...opts, ...(churchStarts[s.key] !== undefined ? [{ label: 'Use the Recording\'s', value: 'clear' }] : []), { label: 'Cancel', value: 'cancel' }]);
+  if (!c || c === 'cancel') return;
+  try {
+    const r = await api('setStartNote', { song: s.key, title: s.title, off: c === 'clear' ? null : Number(c) });
+    if (!r.ok) return toast(r.error || 'Couldn\'t save it');
+    churchStarts = r.starts || {}; store.set('churchStarts', churchStarts); render(); if (viewing === s) renderViewerKey();
+    toast(c === 'clear' ? 'Using the recording\'s starting note' : 'Starting note saved');
+  } catch { toast('Connect to the internet to save it'); }
+}
 function chordLibAdd(s, r) {   // a chord sheet saved on the server: into the library on this device
+  if (r.church) {   // the church's own copy
+    churchChords = churchChords.filter(x => x.song !== (r.song || s.key)).concat({ song: r.song || s.key, id: r.id, name: r.name, core: r.core || '', book: s.collection, by: userName(), at: new Date().toISOString(), modified: r.modified });
+    store.set('churchChords', churchChords); chordText.clear(); buildIndex(); renderTabs(); search(); return;
+  }
   const old = (library.chords || []).find(x => x.id === r.id);
   const p = parseChordFile(r.name, true) || { ext: 'chordpro', number: s.number, title: s.title };
   const entry = Object.assign({}, old || { collection: s.collection, number: p.number || s.number || '', title: p.title || s.title, ext: p.ext }, { id: r.id, name: r.name, modified: r.modified });
@@ -9418,12 +9506,13 @@ $('#chordFile').onchange = async e => {
   // a song that already has a chord sheet: the new one replaces it (the one showing, if this song is open)
   const old = s.chords.length ? ((viewing === s && chordFile && s.chords.includes(chordFile)) ? chordFile : s.chords[0]) : null;
   const c = await choose(`${old ? 'Replace the chords' : 'Upload chords'} for “${s.title}”?`,
-    `${mismatch ? `⚠ This file is titled “${chart.meta.title}”, not “${s.title}”. Make sure it's the right song. ` : ''}${f.name}${chart.meta.title ? ` (${chart.meta.title}${key ? ', key of ' + key : ''})` : ''} will be saved for everyone as “${name}” in Chord Pro › ${s.collection}.${converted ? ' The chords were above the words; they\'ve been put into the words (ChordPro).' : ''}${old ? ` It replaces the current chord sheet (“${old.name}”); the old one is kept in Drive (Chord Sheet Backups).` : ''}`,
+    `${mismatch ? `⚠ This file is titled “${chart.meta.title}”, not “${s.title}”. Make sure it's the right song. ` : ''}${f.name}${chart.meta.title ? ` (${chart.meta.title}${key ? ', key of ' + key : ''})` : ''} will be saved as “${name}”${isSuper() ? '' : ` for ${church && church.name ? church.name : 'your church'} only (the shared chord sheet isn't changed)`}.${converted ? ' The chords were above the words; they\'ve been put into the words (ChordPro).' : ''}${old ? ` It's used instead of the current chord sheet (“${old.name}”).` : ''}`,
     [{ label: old ? 'Replace' : 'Upload', value: 'go', primary: true }, { label: 'Cancel', value: 'cancel' }]);
   if (c !== 'go') return;
   toast('Uploading…', 1500);
   try {
-    const r = await api('chordUpload', { book: s.collection, name, text, replace: old ? old.id : '' });
+    const everyone = await chordForEveryone(); if (everyone === null) return;
+    const r = await api('chordUpload', { book: s.collection, name, text, replace: old ? old.id : '', song: s.key, everyone });
     if (!r.ok) return toast(r.error || 'Couldn\'t upload it', 4500);
     chordLibAdd(s, r);
     toast(old ? `Chords replaced for ${s.title}` : `Chords added to ${s.title}`);
@@ -10571,7 +10660,7 @@ function startApp(fresh = false) {
   if (!library.synced || Date.now() - library.synced > CFG.syncMinutes * 60000 || !library.sheets || (CFG.slideImagesFolder && (!library.slides || library.slidesV !== 2)) || (CFG.chordsFolder && !library.chords)) sync();
   if (!started || fresh) {
     started = true;
-    if (isVisitor()) { loadArrangements(true); loadSlideSecs(); return; }   // a visitor only follows the performance
+    if (isVisitor()) { loadArrangements(true); loadChurchChords(); loadSlideSecs(); return; }   // a visitor only follows the performance
     flushLog();
     if (fresh || !usage || Date.now() - (usage.fetched || 0) > 3600000) loadUsage();
     if (navigator.onLine && auth.token) loadTextDocs();
@@ -10579,6 +10668,7 @@ function startApp(fresh = false) {
     if (navigator.onLine && auth.token) { loadKeyChecks(); loadSlideSecs(); shareNewPictures(); }
     if (navigator.onLine && auth.token) { loadApproved(); loadSlidesApproved(); }
     if (navigator.onLine && auth.token) loadArrangements(true);
+    if (navigator.onLine && auth.token) loadChurchChords();
     if (navigator.onLine && auth.token) loadLists();
     if (navigator.onLine && auth.token) api('me').then(r => { if (r.ok) {
       const was = JSON.stringify((auth.user && auth.user.books) || []);

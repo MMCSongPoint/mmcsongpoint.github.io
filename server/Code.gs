@@ -70,9 +70,9 @@ var GUEST_BLOCKED = ['setPhoto', 'shareSong', 'sharedAdd', 'sharedDismiss', 'cho
   'listSave', 'listDelete', 'listShare', 'listsImport', 'setArrangement', 'deleteArrangement', 'perfHost', 'perfRemote', 'perfRemoteCode', 'perfChurch', 'log', 'slideUpload', 'listPeople', 'favsSync', 'slideOffice'];
 // A visitor (joined by QR code, no account) can only follow the performance they joined.
 var VISITOR_OK = ['me', 'perfJoin', 'perfSend', 'perfPoll', 'perfState', 'file', 'slideDeck', 'deckFile', 'slideLive', 'getArrangements', 'slideSections',
-  'slidesApproved', 'mp3Approved', 'getKnown', 'getTuneMains', 'getKeyChecks', 'getTextDocs', 'slideImagesIndex', 'slideChordsIndex', 'slideChordsGet'];
+  'slidesApproved', 'mp3Approved', 'getKnown', 'getTuneMains', 'getKeyChecks', 'churchChords', 'getTextDocs', 'slideImagesIndex', 'slideChordsIndex', 'slideChordsGet'];
 var SUPER_ONLY = ['slideQueue', 'slideQueueSet', 'slideQueueNotify', 'restoreFiles', 'archiveFiles', 'scoresIndex', 'activityStats', 'logRecords', 'deleteLog', 'mp3Issues', 'mp3Review', 'mp3IssueDelete', 'getIgnored', 'setIgnored', 'setTextDoc'];
-var LIBRARY_ADMIN = ['ssInbox', 'setIgnored', 'setTextDoc', 'setSlidesApproved', 'setSlideSections', 'slideImagesRun', 'slideChordsSave', 'chordSave', 'slideImagesIndexBuild',
+var LIBRARY_ADMIN = ['ssInbox', 'setIgnored', 'setTextDoc', 'setSlidesApproved', 'setSlideSections', 'slideImagesRun', 'slideChordsSave', 'slideImagesIndexBuild',
   'slideImagesShare', 'slideImagesStatus', 'verseCountsBuild', 'slideImagesDedupe', 'mp3Review', 'mp3IssueDelete', 'setTuneMain'];
 var CHORDS_FOLDER = '1ep5r5BFyVg9Wu9tZvkEKQwcZc4Lm2tGQ';   // Chord Pro (one subfolder per book): uploaded chord sheets go here
 var SHARED_SLIDES_FOLDER = '1A_h83VBsar3VD4j2LQ2js8sbdrBAIGQc';   // built PowerPoints are saved here (PowerPoint Presentations)
@@ -377,7 +377,7 @@ function activityStats_() {
 }
 
 // ------------------------------------------------------------------ request handling
-function doGet() { return json_({ ok: true, app: 'MMC SongPoint server', version: 98 }); }
+function doGet() { return json_({ ok: true, app: 'MMC SongPoint server', version: 99 }); }
 
 function doPost(e) {
   var d;
@@ -425,7 +425,8 @@ function handle_(d) {
   if (a === 'getKnown') return { ok: true, known: known_(me.church) };
   if (a === 'verseCounts') return verseCounts_();
   if (a === 'favsSync') return favsSync_(me, d);   // this person's favorite songs (kept per user, on every device)
-  if (a === 'getKeyChecks') return { ok: true, keys: keyChecks_(me.church) };
+  if (a === 'getKeyChecks') return { ok: true, keys: keyChecks_(me.church), starts: startNotes_(me.church) };
+  if (a === 'churchChords') return { ok: true, chords: churchChords_(me.church) };
   if (a === 'mp3Approved') return { ok: true, reviewed: mp3Reviewed_() };
   if (a === 'slidesApproved') return { ok: true, approved: slidesApproved_() };
   if (a === 'slideSections') return { ok: true, sections: slideSections_() };
@@ -436,7 +437,7 @@ function handle_(d) {
   if (a === 'slideOffice') return slideOffice_(d);
   if (a === 'deckFile') return deckFile_(d);
   // chord sheets are shared by every church: only Martindale's admins and the Super Admin replace them
-  if (a === 'chordUpload') return me.super || (me.admin && me.church === HOME_CHURCH) ? chordUpload_(me, d) : { ok: false, error: 'Chord sheets are shared by every church, so they\'re looked after by Martindale\'s admins.' };
+  if (a === 'chordUpload') return me.super || me.admin ? chordUpload_(me, d) : { ok: false, error: 'Only admins can change chord sheets.' };
   if (a === 'listsGet') return listsGet_(me);
   if (a === 'listSave') return listSave_(me, d);
   if (a === 'listDelete') return listDelete_(me, d);
@@ -502,6 +503,9 @@ function handle_(d) {
   if (a === 'setTuneMain') return setTuneMain_(me, d);
   if (a === 'setSetting') return setSetting_(me, d);
   if (a === 'setKeyCheck') return setKeyCheck_(me, d);
+  if (a === 'setStartNote') return setStartNote_(me, d);
+  if (a === 'chordRevert') return chordRevert_(me, d);
+  if (a === 'chordPush') return me.super ? chordPush_(me, d) : { ok: false, error: 'Only the Super Admin can change the shared chord sheets.' };
   if (a === 'setSlidesApproved') return setSlidesApproved_(me, d);
   if (a === 'setSlideSections') return setSlideSections_(me, d);
   if (a === 'importListCreate') return importListCreate_(me, d);
@@ -903,6 +907,31 @@ function setKeyCheck_(me, d) {
   return { ok: true, keys: keyChecks_(me.church) };
 }
 
+/** A church's own starting note for a song: semitones above (or below) do, used instead of the one read from the MIDI. */
+var STARTS = 'Start Notes', STHEAD = ['Song', 'Church', 'From do', 'Title', 'By', 'When'];
+function startNotes_(church) {
+  var sh = tab_(STARTS, STHEAD), n = sh.getLastRow() - 1, out = {};
+  if (n < 1) return out;
+  sh.getRange(2, 1, n, 6).getValues().forEach(function (r) { if (r[0] && rowChurch_(r[1]) === church && r[2] !== '') out[String(r[0])] = Number(r[2]); });
+  return out;
+}
+function setStartNote_(me, d) {
+  var song = String(d.song || ''); if (!song) return { ok: false, error: 'No song given.' };
+  var off = d.off === null || d.off === undefined || d.off === '' ? null : Math.round(Number(d.off));
+  if (off !== null && !(off >= -12 && off <= 12)) return { ok: false, error: 'That isn\'t a starting note.' };
+  var lock = LockService.getScriptLock(); lock.waitLock(20000);
+  try {
+    var sh = tab_(STARTS, STHEAD), n = sh.getLastRow() - 1;
+    var ids = n > 0 ? sh.getRange(2, 1, n, 2).getValues().map(function (r) { return String(r[0]) + '|' + rowChurch_(r[1]); }) : [], i = ids.indexOf(song + '|' + me.church);
+    if (off === null) { if (i >= 0) sh.deleteRow(i + 2); }   // back to the recording's
+    else {
+      var row = [song, me.church, off, String(d.title || '').slice(0, 120), me.name || me.username, new Date()];
+      if (i >= 0) sh.getRange(i + 2, 1, 1, row.length).setValues([row]); else sh.appendRow(row);
+    }
+  } finally { lock.releaseLock(); }
+  return { ok: true, starts: startNotes_(me.church) };
+}
+
 // ---- chords placed on the slide pictures (musicians' "View Slides" + Chords): one JSON file per song in "Slide Chords"
 var SCH = 'Slide Chords', SCHEAD = ['Song', 'Title', 'Book', 'Status', 'Slides', 'Unsure', 'Deck ID', 'Deck modified', 'Chart ID', 'File ID', 'By', 'When'];
 function slideChordsRows_() {
@@ -1289,38 +1318,42 @@ function file_(d) {
 
 // ------------------------------------------------------------------ chord chart arrangements
 // One shared section order (and key) per chord chart. The chart file itself is never changed.
-var ARR = 'Arrangements', AHEAD = ['Chart ID', 'Song key', 'Title', 'Book', 'Order', 'Key', 'Updated by', 'Updated', 'Note', 'Church'];
+// A church can also keep named arrangements of a chart ("Christmas", "Short"…), chosen when it's played: Name column.
+var ARR = 'Arrangements', AHEAD = ['Chart ID', 'Song key', 'Title', 'Book', 'Order', 'Key', 'Updated by', 'Updated', 'Note', 'Church', 'Name'];
 function arrangements_(church) {
   var sh = tab_(ARR, AHEAD), n = sh.getLastRow() - 1;
   if (n < 1) return [];
   return sh.getRange(2, 1, n, AHEAD.length).getValues().filter(function (r) { return r[0] && rowChurch_(r[9]) === church; }).map(function (r) {
     var order = []; try { order = JSON.parse(r[4] || '[]'); } catch (e) {}
     return { chartId: String(r[0]), songKey: String(r[1]), order: order, key: String(r[5] || ''), by: String(r[6] || ''),
-      at: r[7] instanceof Date ? r[7].toISOString() : String(r[7] || ''), note: String(r[8] || '') };
+      at: r[7] instanceof Date ? r[7].toISOString() : String(r[7] || ''), note: String(r[8] || ''), name: String(r[10] || '') };
   });
 }
 function setArrangement_(me, d) {
+  if (!me.admin && !me.super) return { ok: false, error: 'Only admins can save arrangements for the church. (A song list can have its own order.)' };
   var id = String(d.chartId || ''); if (!id) return { ok: false, error: 'No chart given.' };
   var order = (d.order || []).slice(0, 60).map(function (x) { return { i: Number(x.i) || 0, label: String(x.label || '').slice(0, 60) }; });
   if (!order.length) return { ok: false, error: 'Choose at least one section.' };
   var row = [id, String(d.songKey || ''), String(d.title || '').slice(0, 120), String(d.book || '').slice(0, 60), JSON.stringify(order),
-    String(d.key || '').slice(0, 8), me.name || me.username, new Date(), String(d.note || '').slice(0, 1000), me.church];
+    String(d.key || '').slice(0, 8), me.name || me.username, new Date(), String(d.note || '').slice(0, 1000), me.church, String(d.name || '').trim().slice(0, 40)];
   var lock = LockService.getScriptLock(); lock.waitLock(20000);
   try {
-    var sh = tab_(ARR, AHEAD), n = sh.getLastRow() - 1; ensureHead_(sh, 10, 'Church');
-    var ids = n > 0 ? sh.getRange(2, 1, n, 10).getValues().map(function (r) { return String(r[0]) + '|' + rowChurch_(r[9]); }) : [];
-    var i = ids.indexOf(id + '|' + me.church);
+    var sh = tab_(ARR, AHEAD), n = sh.getLastRow() - 1; ensureHead_(sh, 10, 'Church'); ensureHead_(sh, 11, 'Name');
+    var ids = n > 0 ? sh.getRange(2, 1, n, 11).getValues().map(function (r) { return String(r[0]) + '|' + rowChurch_(r[9]) + '|' + String(r[10] || ''); }) : [];
+    var i = ids.indexOf(id + '|' + me.church + '|' + row[10]);
+    if (i < 0 && d.was !== undefined && String(d.was) !== row[10]) i = ids.indexOf(id + '|' + me.church + '|' + String(d.was));   // renamed
     if (i >= 0) sh.getRange(i + 2, 1, 1, row.length).setValues([row]); else sh.appendRow(row);
   } finally { lock.releaseLock(); }
   return { ok: true, arrangements: arrangements_(me.church) };
 }
 function deleteArrangement_(me, d) {
+  if (!me.admin && !me.super) return { ok: false, error: 'Only admins can change the church\'s arrangements.' };
   var id = String(d.chartId || '');
   var lock = LockService.getScriptLock(); lock.waitLock(20000);
   try {
     var sh = tab_(ARR, AHEAD), n = sh.getLastRow() - 1;
-    var ids = n > 0 ? sh.getRange(2, 1, n, 10).getValues().map(function (r) { return String(r[0]) + '|' + rowChurch_(r[9]); }) : [];
-    var i = ids.indexOf(id + '|' + me.church);
+    var ids = n > 0 ? sh.getRange(2, 1, n, 11).getValues().map(function (r) { return String(r[0]) + '|' + rowChurch_(r[9]) + '|' + String(r[10] || ''); }) : [];
+    var i = ids.indexOf(id + '|' + me.church + '|' + String(d.name || ''));
     if (i >= 0) sh.deleteRow(i + 2);
   } finally { lock.releaseLock(); }
   return { ok: true, arrangements: arrangements_(me.church) };
@@ -1933,7 +1966,7 @@ function chordUpload_(me, d) {
   if (!text.trim() || text.length > 200000) return { ok: false, error: 'That file is empty or too big.' };
   if (!/\[[A-G][^\]]*\]/.test(text)) return { ok: false, error: 'No [chords] found. Upload a ChordPro chord sheet.' };
   if (d.replace) {   // a new chord sheet for a song that has one: it replaces that file (the old text goes to Chord Sheet Backups)
-    var r = chordSave_(me, { id: d.replace, text: text, force: true });
+    var r = chordSave_(me, { id: d.replace, text: text, force: true, song: d.song, book: d.book, name: d.name, everyone: d.everyone });
     if (!r.ok) return r;
     var nn = String(d.name || '').replace(/[\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 120);
     if (nn && nn !== r.name) { try { var g = DriveApp.getFileById(r.id); g.setName(nn); r.name = nn; r.modified = g.getLastUpdated().toISOString(); } catch (e) {} }
@@ -1941,6 +1974,7 @@ function chordUpload_(me, d) {
   }
   var book = String(d.book || 'Misc').replace(/[\\/:*?"<>|]+/g, ' ').trim().slice(0, 60) || 'Misc';
   var name = String(d.name || 'Chord sheet').replace(/[\\/:*?"<>|]+/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 120);
+  if (!(me.super && d.everyone)) return churchChordSave_(me, String(d.song || ''), book, name, '', text);   // a church's own
   if (!/\.(cho|chordpro|chopro|crd|pro|onsong|txt)$/i.test(name)) name += '.chordpro';
   var root = DriveApp.getFolderById(CHORDS_FOLDER), it = root.getFoldersByName(book);
   var folder = it.hasNext() ? it.next() : root.createFolder(book);
@@ -1951,11 +1985,76 @@ function chordUpload_(me, d) {
   return { ok: true, id: f.getId(), name: f.getName(), modified: f.getLastUpdated().toISOString() };
 }
 
-/** An admin edited a chord sheet in the app: the file in the Chord Pro folder is replaced (the old text is kept in "Chord Sheet Backups"). */
+// ---- each church's own chord sheets. The shared Chord Pro files are never changed by a church: an admin's edit or upload
+// is saved as the church's copy in "Church Files/<church>/<book>/", and that church sees it instead of the shared one. Only
+// the Super Admin can put a church's copy into the shared file for everyone (chordPush; the old text goes to the backups).
+var CCH = 'Church Chords', CCHEAD = ['Song', 'Church', 'File ID', 'Name', 'Shared file', 'Book', 'By', 'When'];
+function churchChordRows_() { var sh = tab_(CCH, CCHEAD), n = sh.getLastRow() - 1; return { sh: sh, rows: n > 0 ? sh.getRange(2, 1, n, CCHEAD.length).getValues() : [] }; }
+function churchChords_(church) {
+  return churchChordRows_().rows.filter(function (r) { return r[0] && r[2] && rowChurch_(r[1]) === church; }).map(function (r) {
+    var mod = ''; try { mod = DriveApp.getFileById(String(r[2])).getLastUpdated().toISOString(); } catch (e) { return null; }
+    return { song: String(r[0]), id: String(r[2]), name: String(r[3]), core: String(r[4] || ''), book: String(r[5] || ''), by: String(r[6] || ''), at: r[7] ? new Date(r[7]).toISOString() : '', modified: mod };
+  }).filter(Boolean);
+}
+function churchChordFolder_(church, book) {
+  var root = folder_('Church Files'), it = root.getFoldersByName(church), c = it.hasNext() ? it.next() : root.createFolder(church);
+  var b = String(book || 'Misc').replace(/[\\/:*?"<>|]+/g, ' ').trim().slice(0, 60) || 'Misc', jt = c.getFoldersByName(b);
+  return jt.hasNext() ? jt.next() : c.createFolder(b);
+}
+// save text as this church's copy for a song (a new file, or its existing copy)
+function churchChordSave_(me, song, book, name, core, text) {
+  if (!song) return { ok: false, error: 'No song given.' };
+  var lock = LockService.getScriptLock(); lock.waitLock(20000);
+  try {
+    var t = churchChordRows_(), i = -1;
+    t.rows.forEach(function (r, k) { if (String(r[0]) === song && rowChurch_(r[1]) === me.church) i = k; });
+    var f = null;
+    if (i >= 0) { try { f = DriveApp.getFileById(String(t.rows[i][2])); f.setContent(text); if (name && f.getName() !== name) f.setName(name); } catch (e) { f = null; } }
+    if (!f) {
+      f = churchChordFolder_(me.church, book).createFile(name || 'Chord sheet.chordpro', text, 'text/plain');
+      try { f.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW); } catch (e) {}
+    }
+    try { f.setDescription('Edited in SongPoint for ' + me.church + ' by ' + (me.name || me.username) + ' on ' + new Date().toDateString()); } catch (e) {}
+    var row = [song, me.church, f.getId(), f.getName(), core || (i >= 0 ? String(t.rows[i][4] || '') : ''), String(book || ''), me.name || me.username, new Date()];
+    if (i >= 0) t.sh.getRange(i + 2, 1, 1, row.length).setValues([row]); else t.sh.appendRow(row);
+    return { ok: true, id: f.getId(), name: f.getName(), modified: f.getLastUpdated().toISOString(), church: me.church, core: row[4], song: song };
+  } finally { lock.releaseLock(); }
+}
+function churchChordFind_(church, song, id) {
+  var t = churchChordRows_(), out = null;
+  t.rows.forEach(function (r, k) { if (rowChurch_(r[1]) === church && ((song && String(r[0]) === song) || (id && String(r[2]) === id))) out = { t: t, k: k, r: r }; });
+  return out;
+}
+// "Use the Original": the church's copy goes to the Drive trash and the shared file shows again
+function chordRevert_(me, d) {
+  var c = churchChordFind_(me.church, String(d.song || ''), String(d.id || '')); if (!c) return { ok: true, chords: churchChords_(me.church) };
+  try { DriveApp.getFileById(String(c.r[2])).setTrashed(true); } catch (e) {}
+  c.t.sh.deleteRow(c.k + 2);
+  return { ok: true, chords: churchChords_(me.church) };
+}
+// the Super Admin: a church's copy becomes the shared file for every church (the shared text is backed up first)
+function chordPush_(me, d) {
+  var c = churchChordFind_(me.church, String(d.song || ''), String(d.id || '')); if (!c) return { ok: false, error: 'There\'s no church copy of that chord sheet.' };
+  var text = DriveApp.getFileById(String(c.r[2])).getBlob().getDataAsString(), core = String(c.r[4] || ''), r;
+  if (core) r = chordSave_(me, { id: core, text: text, force: true, everyone: true });
+  else r = chordUpload_(me, { book: String(c.r[5] || 'Misc'), name: String(c.r[3]), text: text, everyone: true });
+  if (!r.ok) return r;
+  chordRevert_(me, { song: String(c.r[0]) });
+  r.chords = churchChords_(me.church);
+  return r;
+}
+
+/** An admin edited a chord sheet in the app. A church's copy is changed (or made); only the Super Admin, asking for
+ * everyone, replaces the shared file in the Chord Pro folder (the old text is kept in "Chord Sheet Backups"). */
 function chordSave_(me, d) {
   var text = String(d.text || '');
   if (!text.trim() || text.length > 200000) return { ok: false, error: 'The chord sheet is empty or too big.' };
   var f; try { f = DriveApp.getFileById(String(d.id || '')); } catch (e) { return { ok: false, error: 'Couldn\'t find that chord sheet.' }; }
+  var mine = churchChordFind_(me.church, '', f.getId());
+  if (mine || !(me.super && d.everyone)) {   // the church's copy
+    if (!mine && !inFolder_(f, CHORDS_FOLDER)) return { ok: false, error: 'That file isn\'t in the Chord Pro folder.' };
+    return churchChordSave_(me, String(d.song || (mine && mine.r[0]) || ''), String(d.book || (mine && mine.r[5]) || ''), String(d.name || f.getName()), mine ? '' : f.getId(), text);
+  }
   if (!inFolder_(f, CHORDS_FOLDER)) return { ok: false, error: 'That file isn\'t in the Chord Pro folder.' };
   var was = Date.parse(String(d.was || ''));
   if (!d.force && was && Math.abs(f.getLastUpdated().getTime() - was) > 2000) return { ok: false, changed: true, error: 'This chord sheet was changed since you opened it.' };
