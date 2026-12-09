@@ -71,7 +71,8 @@
   #syncIcon { display: none; color: var(--muted); margin-left: 8px; animation: spin 1s linear infinite; flex: none; }
   body.syncing #syncIcon { display: inline-block; }
   #brandIcon { cursor: pointer; }
-  .vcmodes { display: flex; gap: 6px; margin-bottom: 10px; overflow-x: auto; } .vcmodes button { flex: 1; white-space: nowrap; }
+  .vcmodes { display: flex; gap: 6px; margin-bottom: 10px; overflow-x: auto; scrollbar-width: none; } .vcmodes button { flex: 1 0 auto; white-space: nowrap; padding-left: 14px; padding-right: 14px; }
+  #vcPanel.vcplain .vcread, #vcPanel.vcplain #vcCanvas { display: none; }
   .vcmodes button.on { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
   .vcread { display: flex; align-items: center; gap: 14px; margin-bottom: 8px; } .vcnote { font-size: 34px; font-weight: 700; min-width: 84px; }
   .vcbar { flex: 1; height: 10px; border-radius: 5px; background: linear-gradient(90deg, #f85149 0 15%, #d29922 15% 35%, #3fb950 35% 65%, #d29922 65% 85%, #f85149 85%); position: relative; opacity: .85; }
@@ -1377,10 +1378,10 @@
 <div class="panel" id="vcPanel">
   <div class="phead">
     <button class="icon" data-close="vcPanel" aria-label="Back"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M15 5l-7 7 7 7"/></svg></button>
-    <h2>Vocal Coach (Beta)</h2>
+    <h2 style="flex:1">Vocal Coach (Beta)</h2><b id="vcStreak" style="font-size:17px;padding-right:8px"></b>
   </div>
   <div class="pbody">
-    <div class="vcmodes"><button class="pbtn ghost on" data-vm="live">Live Pitch</button><button class="pbtn ghost" data-vm="range">Vocal Range</button><button class="pbtn ghost" data-vm="record">Record</button><button class="pbtn ghost" data-vm="cal">Latency</button></div>
+    <div class="vcmodes"><button class="pbtn ghost on" data-vm="sing">Sing</button><button class="pbtn ghost" data-vm="warm">Warm-Up</button><button class="pbtn ghost" data-vm="games">Games</button><button class="pbtn ghost" data-vm="me">Progress</button><button class="pbtn ghost" data-vm="live">Pitch</button><button class="pbtn ghost" data-vm="range">Range</button><button class="pbtn ghost" data-vm="record">Record</button><button class="pbtn ghost" data-vm="cal">Latency</button></div>
     <div class="vcread"><div class="vcnote" id="vcNote">–</div><div style="flex:1"><div class="vcbar"><i id="vcNeedle"></i></div><small id="vcCents" style="color:var(--muted)">Start the microphone and sing</small></div></div>
     <canvas id="vcCanvas"></canvas>
     <div class="vcside" id="vcSide"></div>
@@ -2266,7 +2267,7 @@ class MidiPlayer extends EventTarget {
       const x = notes[this._next++]; if (x.t + x.d <= pos - 0.02) continue;
       if (x.ch === 9) continue;   // drums: not for hymns
       const start = Math.max(ctx.currentTime, this._t0 + (x.t - this._at0) / this._rate), len = x.d / this._rate - Math.max(0, (pos - x.t) / this._rate);
-      const vf = this.focus ? (x.vo === this.focus ? 1.25 : 0.28) : 1;
+      const vf = this.vgain ? (this.vgain[x.vo] ?? this.vgain['*'] ?? 1) : this.focus ? (x.vo === this.focus ? 1.25 : 0.28) : 1;
       const key = midiSoundFor(x.vo), snd = MIDI_SOUNDS[key], so = snd.opts;
       if (so && x.n + this.transpose < so.min) continue;   // too low for this instrument: left out
       const nn = shiftNote(so, x.n + this.transpose), f = 440 * Math.pow(2, (nn - 69) / 12);
@@ -7952,7 +7953,7 @@ async function churchLogoSave(id, png) {
 // Live pitch on a scrolling note grid, a vocal range finder, record a take and play it back over its pitch, and a
 // speaker-to-microphone latency test. The microphone runs raw (no echo cancelling / noise suppression / auto gain) so
 // pitch is measured as sung. Pitch: YIN on 2048 samples, halved to about 22–24 kHz, about 30 times a second.
-const vc = { ctx: null, stream: null, src: null, an: null, buf: null, sr: 0, on: false, hist: [], center: null, target: null, mode: 'live', raf: 0, frame: 0, sm: [],
+const vc = { ctx: null, stream: null, src: null, an: null, buf: null, sr: 0, on: false, hist: [], center: null, target: null, mode: 'sing', raf: 0, frame: 0, sm: [],
   rec: null, take: null, audio: null, rv: 0, range: null, cal: '' };
 const VC_NAMES = ['C', 'C♯', 'D', 'E♭', 'E', 'F', 'F♯', 'G', 'A♭', 'A', 'B♭', 'B'];
 const vcName = m => { const r = Math.round(m); return VC_NAMES[((r % 12) + 12) % 12] + (Math.floor(r / 12) - 1); };
@@ -7981,9 +7982,10 @@ function vcSample() {
   vc.sm.push(m); if (vc.sm.length > 3) vc.sm.shift();
   return [...vc.sm].sort((a, b) => a - b)[vc.sm.length >> 1];   // the middle of the last three: no single-frame jumps
 }
-async function vcStart() {
-  if (vc.on) return true;
-  try { vc.stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: false, noiseSuppression: false, autoGainControl: false } }); }
+async function vcStart(aec = false) {
+  if (vc.on && vc.aec === aec) return true;
+  if (vc.on) { const keep = { sing: vc.sing }; vc.sing = null; vcStop(); vc.sing = keep.sing; }
+  try { vc.stream = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: aec, noiseSuppression: false, autoGainControl: false } }); vc.aec = aec; }
   catch { toast('The microphone isn\'t available. Allow it for SongPoint, then try again.', 4500); return false; }
   vc.ctx = vc.ctx || new (window.AudioContext || window.webkitAudioContext)(); try { await vc.ctx.resume(); } catch {}
   vc.src = vc.ctx.createMediaStreamSource(vc.stream); vc.an = vc.ctx.createAnalyser(); vc.an.fftSize = 2048; vc.src.connect(vc.an);
@@ -8000,7 +8002,9 @@ function vcStop() {
 function vcLoop() {
   if (!vc.on) return; vc.raf = requestAnimationFrame(vcLoop);
   if (++vc.frame % 2) return;
-  const t = performance.now() / 1000, m = vcSample();
+  const t = performance.now() / 1000; let m = vcSample();
+  if (vc.game) m = vcGameFeed(m, t);
+  if (vc.sing) { vcSingFeed(m); if (vc.sing) vcSingDraw(); return; }
   vc.hist.push({ t, m }); while (vc.hist.length && vc.hist[0].t < t - 12) vc.hist.shift();
   if (vc.rec && vc.rec.state === 'recording') vc.take.track.push({ t: t - vc.take.t0, m });
   if (vc.mode === 'range') vcRangeFeed(m, t);
@@ -8017,6 +8021,8 @@ const vcColor = c => Math.abs(c) <= 15 ? '#3fb950' : Math.abs(c) <= 35 ? '#d2992
 const VC_GUT = 46, VC_SPAN = 20;
 let vcLo = 48;
 function vcDraw() {
+  if (vc.sing) return vcSingDraw();
+  if (vc.result && ['sing', 'warm', 'games'].includes(vc.mode)) return vcResultDraw();
   const cv = $('#vcCanvas'); if (!cv || !$('#vcPanel').classList.contains('show')) return;
   const dpr = window.devicePixelRatio || 1, W = cv.clientWidth, H = cv.clientHeight; if (!W || !H) return;
   if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); }
@@ -8083,7 +8089,7 @@ async function vcRecord() {
   rec.ondataavailable = e => { if (e.data.size) chunks.push(e.data); };
   rec.onstop = () => {
     vc.take.url = URL.createObjectURL(new Blob(chunks, { type: rec.mimeType || 'audio/webm' }));
-    vc.audio = new Audio(vc.take.url); vc.audio.onplay = () => vcPlayLoop(); vc.audio.onended = () => { vcDraw(); vcSide(); };
+    vcDid('record'); vc.audio = new Audio(vc.take.url); vc.audio.onplay = () => vcPlayLoop(); vc.audio.onended = () => { vcDraw(); vcSide(); };
     vcStop(); vcSide();
   };
   rec.start(); vcSide();
@@ -8136,6 +8142,7 @@ async function vcCalibrate(phones) {
 }
 function vcSide() {
   const el = $('#vcSide'), m = vc.mode, mic = vc.on ? '<button class="pbtn ghost" data-vc="stop">Stop Microphone</button>' : '<button class="pbtn" data-vc="start">Start Microphone</button>';
+  if (['sing', 'warm', 'games', 'me'].includes(m)) { vcStreakShow(); return vcFunSide(el); }
   const r = vcRange(), lat = store.get('vcLatency', null);
   if (m === 'live') el.innerHTML = `<p>Sing and watch your pitch: green is in tune, yellow is close, red is off. Tap a note on the left to hear it and aim for it.${r ? ` Your range (${vcName(r.lo)}–${vcName(r.hi)}) is shaded.` : ''}</p><div class="row">${mic}</div>`;
   else if (m === 'range') {
@@ -8157,7 +8164,7 @@ $('#vcSide').addEventListener('click', async e => {
   else if (a === 'rstart') { vc.range = { step: 'low', s: [], lo: null, hi: null }; vcStart(); vcSide(); }
   else if (a === 'rnext') { vc.range.step = 'high'; vc.range.s = []; vcSide(); }
   else if (a === 'rcancel') { vc.range = null; vcSide(); }
-  else if (a === 'rdone') { const R = vc.range; store.set('vcRange', { lo: R.lo, hi: R.hi, at: new Date().toISOString() }); vc.range = null; vc.center = (R.lo + R.hi) / 2; vcSide(); vcDraw(); }
+  else if (a === 'rdone') { const R = vc.range; store.set('vcRange', { lo: R.lo, hi: R.hi, at: new Date().toISOString() }); const rh = store.get('vcRangeHist', []); rh.push({ lo: R.lo, hi: R.hi, at: Date.now() }); store.set('vcRangeHist', rh.slice(-50)); vcDid('range'); vc.range = null; vc.center = (R.lo + R.hi) / 2; vcSide(); vcDraw(); }
   else if (a === 'rec') vcRecord(); else if (a === 'rstop') { if (vc.rec) vc.rec.stop(); }
   else if (a === 'play') { if (vc.audio.paused) { if (vc.audio.ended) vc.audio.currentTime = 0; vc.audio.play(); } else vc.audio.pause(); vcSide(); }
   else if (a === 'cal') vcCalibrate(false); else if (a === 'calh') vcCalibrate(true);
@@ -8165,11 +8172,364 @@ $('#vcSide').addEventListener('click', async e => {
 document.querySelector('.vcmodes').addEventListener('click', e => {
   const b = e.target.closest('[data-vm]'); if (!b) return;
   if (vc.audio) vc.audio.pause(); if (vc.rec && vc.rec.state === 'recording') vc.rec.stop();
-  vc.mode = b.dataset.vm; vc.range = null; document.querySelectorAll('.vcmodes button').forEach(x => x.classList.toggle('on', x === b)); vcSide(); vcDraw();
+  vcQuit(); vc.mode = b.dataset.vm; vc.range = null; document.querySelectorAll('.vcmodes button').forEach(x => x.classList.toggle('on', x === b));
+  $('#vcPanel').classList.toggle('vcplain', vc.mode === 'me'); vcSide(); vcDraw();
 });
 $('#vcBtn').onclick = () => { closeDrawer(); openPanel('vcPanel'); vcSide(); requestAnimationFrame(vcDraw); };
-document.querySelector('[data-close=vcPanel]').addEventListener('click', () => { if (vc.audio) vc.audio.pause(); vcStop(); });
+document.querySelector('[data-close=vcPanel]').addEventListener('click', () => { if (vc.audio) vc.audio.pause(); vcQuit(); vcStop(); });
 window.addEventListener('resize', () => { if (!vc.on) vcDraw(); });
+// ---- Vocal Coach: the fun parts (sing along with a hymn in your part, a daily warm-up, quick games, streaks, stars) ----
+const vcDay = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
+const vcLat = () => (store.get('vcLatency', 0) || 0) / 1000;
+const vcPartName = p => /^lead$/i.test(p) ? 'Soprano' : p;
+function vcDid(kind) {
+  const days = store.get('vcDays', []), t = vcDay(new Date()); if (!days.includes(t)) { days.push(t); store.set('vcDays', days.slice(-500)); }
+  const c = store.get('vcCounts', {}); c[kind] = (c[kind] || 0) + 1; store.set('vcCounts', c); vcStreakShow();
+}
+function vcStreak() {
+  const days = new Set(store.get('vcDays', [])), d = new Date(); let n = 0;
+  if (!days.has(vcDay(d))) d.setDate(d.getDate() - 1);
+  while (days.has(vcDay(d))) { n++; d.setDate(d.getDate() - 1); }
+  return n;
+}
+function vcStreakShow() { const n = vcStreak(), el = $('#vcStreak'); if (el) { el.textContent = n ? `🔥 ${n}` : ''; el.title = n ? `${n}-day streak` : ''; } }
+const vcStars = p => p >= 0.85 ? 3 : p >= 0.7 ? 2 : p >= 0.5 ? 1 : 0;
+const vcStarText = n => '★'.repeat(n) + '☆'.repeat(3 - n);
+function vcQuit() {
+  const S = vc.sing; vc.sing = null;
+  if (S) { if (S.mp) { try { S.mp.pause(); S.mp.unload(); } catch {} } (S.oscs || []).forEach(o => { try { o.stop(); } catch {} }); }
+  if (vc.game) { clearTimeout(vc.game.timer); (vc.game.oscs || []).forEach(o => { try { o.stop(); } catch {} }); vc.game = null; vc.target = null; }
+  vc.result = null; cancelAnimationFrame(vc.fxRaf);
+}
+// ---------------------------------------------------------------- the sing-along engine
+// S.notes: the notes to sing [{ t, d, n }] in song seconds; S.clock(): where the music is now (negative while counting in).
+// Your voice is placed where you heard the music (the Latency result is taken off), its octave folded onto the note
+// (a man singing the soprano line an octave down still scores), and each note is judged when it ends.
+function vcSingBegin(S) {
+  Object.assign(S, { track: [], ji: 0, total: 0, count: 0, combo: 0, maxCombo: 0, pops: [], lastN: null, hit: 0 });
+  vc.result = null; vc.sing = S; vc.center = null; vcSide();
+}
+function vcSingFeed(m) {
+  const S = vc.sing, st = S.clock() - (S.clock() > 0 ? vcLat() : 0);
+  while (S.ci < S.notes.length - 1 && S.notes[S.ci].t + S.notes[S.ci].d <= st) S.ci++;
+  let tgt = null; for (let i = Math.max(0, (S.ci || 0) - 2); i < S.notes.length && S.notes[i].t <= st; i++) if (st < S.notes[i].t + S.notes[i].d) tgt = S.notes[i];
+  const ref = tgt ? tgt.n : S.lastN, mm = m != null && ref != null ? m + 12 * Math.round((ref - m) / 12) : m;
+  let c = '#9aa0a6';
+  if (tgt) {
+    S.lastN = tgt.n; const r = tgt.r || (tgt.r = { f: 0, sum: 0 });
+    if (st - tgt.t > Math.min(0.12, tgt.d * 0.3)) { r.f++; if (mm != null) { const e = Math.abs(mm - tgt.n) * 100; r.sum += e <= 25 ? 1 : e <= 50 ? 0.6 : e <= 80 ? 0.2 : 0; c = vcColor(e * Math.sign(mm - tgt.n)); } }
+    if (mm != null) { const e = Math.round((mm - tgt.n) * 100); $('#vcNote').textContent = vcName(tgt.n); $('#vcNeedle').style.left = (50 + Math.max(-50, Math.min(50, e))) + '%'; }
+  }
+  S.track.push({ st, m: mm, c }); if (S.track.length > 4000) S.track.splice(0, 1000);
+  while (S.ji < S.notes.length && S.notes[S.ji].t + S.notes[S.ji].d <= st) {
+    const x = S.notes[S.ji++], r = x.r; if (!r || r.f < 2) continue;
+    const q = r.sum / r.f; x.q = q; S.total += q; S.count++;
+    if (q >= 0.55) { S.combo++; S.hit++; S.maxCombo = Math.max(S.maxCombo, S.combo); } else S.combo = 0;
+    S.pops.push({ at: performance.now(), n: x.n, text: q >= 0.85 ? 'Perfect!' : q >= 0.65 ? 'Great' : q >= 0.45 ? 'Good' : 'Miss', c: q >= 0.65 ? '#3fb950' : q >= 0.45 ? '#d29922' : '#f85149' });
+  }
+  $('#vcCents').textContent = st < 0 ? 'Get ready…' : `${S.count ? Math.round(S.total / S.count * 100) : 0}%${S.combo > 2 ? ` · Combo ×${S.combo}` : ''} · ${S.label}`;
+  if (!S.mp && st > S.dur + 0.4) vcSingEnd();
+}
+function vcSingEnd() {
+  const S = vc.sing; if (!S) return; vc.sing = null;
+  if (S.mp) { try { S.mp.pause(); S.mp.unload(); } catch {} }
+  for (; S.ji < S.notes.length; S.ji++) { const r = S.notes[S.ji].r; if (r && r.f >= 2) { const q = r.sum / r.f; S.total += q; S.count++; if (q >= 0.55) S.hit++; } }   // the last notes (still sounding as the music ended)
+  const pct = S.count ? S.total / S.count : 0, stars = vcStars(pct);
+  let best = false;
+  if (S.save && S.count >= 4) {
+    const all = store.get('vcStarsBy', {}), old = all[S.save];
+    best = !old || pct > old.p; all[S.save] = { p: best ? pct : old.p, s: Math.max(stars, old ? old.s : 0), at: Date.now(), title: S.title, part: S.part };
+    store.set('vcStarsBy', all);
+  }
+  if (S.count >= 4) vcDid(S.kind);
+  vc.result = { title: S.title, sub: S.label, pct, stars, best, maxCombo: S.maxCombo, hit: S.hit, of: S.count, at: performance.now(), conf: stars === 3 ? vcConfetti() : [] };
+  vcSide(); vcFx();
+}
+function vcConfetti() { const cols = ['#3fb950', '#d29922', '#58a6ff', '#f778ba', '#ffffff']; return Array.from({ length: 90 }, () => ({ x: Math.random(), y: -Math.random() * 0.4, vx: (Math.random() - 0.5) * 0.004, vy: 0.003 + Math.random() * 0.006, r: Math.random() * 6.3, c: cols[Math.floor(Math.random() * cols.length)] })); }
+function vcFx() { cancelAnimationFrame(vc.fxRaf); const go = () => { if (!vc.result) return; vcDraw(); if (performance.now() - vc.result.at < 4000) vc.fxRaf = requestAnimationFrame(go); }; go(); }
+function vcCanvas() {
+  const cv = $('#vcCanvas'); if (!cv || !$('#vcPanel').classList.contains('show')) return null;
+  const dpr = window.devicePixelRatio || 1, W = cv.clientWidth, H = cv.clientHeight; if (!W || !H) return null;
+  if (cv.width !== Math.round(W * dpr) || cv.height !== Math.round(H * dpr)) { cv.width = Math.round(W * dpr); cv.height = Math.round(H * dpr); }
+  const g = cv.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.clearRect(0, 0, W, H); return { g, W, H };
+}
+function vcGrid(g, W, H, lo) {
+  const Y = m => H - (m - lo) / VC_SPAN * H, row = H / VC_SPAN, r = vcRange();
+  g.font = '11px system-ui, sans-serif'; g.textBaseline = 'middle'; g.textAlign = 'left';
+  for (let n = Math.floor(lo); n <= Math.ceil(lo + VC_SPAN); n++) {
+    const y = Y(n), black = [1, 3, 6, 8, 10].includes(((n % 12) + 12) % 12);
+    if (r && n >= r.lo && n <= r.hi) { g.fillStyle = 'rgba(63,185,80,.06)'; g.fillRect(VC_GUT, y - row / 2, W, row); }
+    if (n === vc.target) { g.fillStyle = 'rgba(255,255,255,.14)'; g.fillRect(0, y - row / 2, W, row); }
+    g.fillStyle = black ? '#141418' : '#1b1b20'; g.fillRect(0, y - row / 2, VC_GUT - 2, row - 1);
+    g.strokeStyle = n % 12 === 0 ? 'rgba(255,255,255,.16)' : 'rgba(255,255,255,.05)'; g.beginPath(); g.moveTo(VC_GUT, y); g.lineTo(W, y); g.stroke();
+    if (row >= 11 || n % 12 === 0) { g.fillStyle = n % 12 === 0 ? '#fff' : black ? '#777' : '#bbb'; g.fillText(vcName(n), 6, y); }
+  }
+  return { Y, row };
+}
+function vcRR(g, x, y, w, h, r) { r = Math.min(r, h / 2, w / 2); g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r); g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath(); }
+function vcSingDraw() {
+  const S = vc.sing, c = vcCanvas(); if (!S || !c) return; const { g, W, H } = c;
+  const clock = S.clock(), st = clock - (clock > 0 ? vcLat() : 0), secs = 6, nowX = VC_GUT + 0.28 * (W - VC_GUT), X = t => nowX + (t - st) / secs * (W - VC_GUT);
+  const vis = S.notes.filter(x => x.t < st + secs && x.t + x.d > st - secs * 0.3);
+  const near = vis.length ? vis : S.notes.slice(0, 6), mid = near.reduce((a, x) => a + x.n, 0) / Math.max(1, near.length);
+  if (vc.center == null) vc.center = mid; vc.center += (mid - vc.center) * 0.06;
+  const lo = vcLo = vc.center - VC_SPAN / 2, { Y, row } = vcGrid(g, W, H, lo);
+  for (const x of vis) {
+    const x1 = Math.max(VC_GUT, X(x.t)), x2 = X(x.t + x.d) - 2; if (x2 <= x1) continue;
+    const on = st >= x.t && st < x.t + x.d;
+    g.fillStyle = x.q != null ? (x.q >= 0.65 ? 'rgba(63,185,80,.55)' : x.q >= 0.45 ? 'rgba(210,153,34,.55)' : 'rgba(248,81,73,.45)') : on ? 'rgba(255,255,255,.85)' : 'rgba(255,255,255,.32)';
+    vcRR(g, x1, Y(x.n) - row * 0.38, x2 - x1, row * 0.76, 6); g.fill();
+  }
+  g.strokeStyle = 'rgba(255,255,255,.5)'; g.lineWidth = 2; g.beginPath(); g.moveTo(nowX, 0); g.lineTo(nowX, H); g.stroke();
+  g.lineWidth = 4; g.lineCap = 'round';
+  for (let i = 1; i < S.track.length; i++) {
+    const a = S.track[i - 1], b = S.track[i]; if (a.m == null || b.m == null || b.st - a.st > 0.25 || b.st < st - secs * 0.3) continue;
+    g.strokeStyle = b.c; g.beginPath(); g.moveTo(X(a.st), Y(a.m)); g.lineTo(X(b.st), Y(b.m)); g.stroke();
+  }
+  g.lineWidth = 1; const nowMs = performance.now();
+  S.pops = S.pops.filter(p => nowMs - p.at < 900);
+  g.textAlign = 'center'; g.font = '700 18px system-ui, sans-serif';
+  for (const p of S.pops) { const k = (nowMs - p.at) / 900; g.globalAlpha = 1 - k; g.fillStyle = p.c; g.fillText(p.text, nowX, Y(p.n) - row - 14 - k * 30); } g.globalAlpha = 1;
+  // score, combo, the count-in, and how far through
+  g.textAlign = 'right'; g.font = '700 22px system-ui, sans-serif'; g.fillStyle = '#fff';
+  g.fillText(`${S.count ? Math.round(S.total / S.count * 100) : 0}%`, W - 12, 22);
+  if (S.combo > 2) { g.font = '700 14px system-ui, sans-serif'; g.fillStyle = '#d29922'; g.fillText(`Combo ×${S.combo}`, W - 12, 46); }
+  if (S.section) { const sec = S.sections.filter(x => x.t <= st + 0.5).pop(); if (sec) { g.textAlign = 'left'; g.font = '600 15px system-ui, sans-serif'; g.fillStyle = '#ddd'; g.fillText(sec.label, VC_GUT + 10, 22); } }
+  if (clock < 0) { g.textAlign = 'center'; g.font = '800 72px system-ui, sans-serif'; g.fillStyle = 'rgba(255,255,255,.9)'; g.fillText(String(Math.ceil(-clock)), (W + VC_GUT) / 2, H / 2); }
+  g.fillStyle = 'rgba(255,255,255,.12)'; g.fillRect(VC_GUT, H - 4, W - VC_GUT, 4);
+  g.fillStyle = getComputedStyle(document.documentElement).getPropertyValue('--accent').trim() || '#8a1c45'; g.fillRect(VC_GUT, H - 4, (W - VC_GUT) * Math.max(0, Math.min(1, st / S.dur)), 4);
+  g.textAlign = 'left';
+}
+function vcResultDraw() {
+  const R = vc.result, c = vcCanvas(); if (!R || !c) return; const { g, W, H } = c;
+  g.fillStyle = '#0d0d0f'; g.fillRect(0, 0, W, H); g.textAlign = 'center'; g.textBaseline = 'middle';
+  const k = Math.min(1, (performance.now() - R.at) / 700);
+  g.font = '600 16px system-ui, sans-serif'; g.fillStyle = '#bbb'; g.fillText(R.title + (R.sub ? ' · ' + R.sub : ''), W / 2, H * 0.17);
+  g.font = `${Math.round(46 + 10 * k)}px system-ui, sans-serif`;
+  for (let i = 0; i < 3; i++) { g.fillStyle = i < R.stars && k > (i + 1) / 4 ? '#f2c94c' : '#3a3a40'; g.fillText('★', W / 2 + (i - 1) * 62, H * 0.38); }
+  g.font = '800 44px system-ui, sans-serif'; g.fillStyle = '#fff'; g.fillText(Math.round(R.pct * 100 * k) + '%', W / 2, H * 0.6);
+  g.font = '500 15px system-ui, sans-serif'; g.fillStyle = '#ccc';
+  g.fillText(`${R.hit} of ${R.of} notes · best combo ×${R.maxCombo}${R.best ? ' · new best!' : ''}`, W / 2, H * 0.74);
+  for (const p of R.conf) { p.x += p.vx; p.y += p.vy; p.r += 0.15; g.save(); g.translate(p.x * W, p.y * H); g.rotate(p.r); g.fillStyle = p.c; g.fillRect(-4, -2, 8, 4); g.restore(); }
+  g.textBaseline = 'alphabetic'; g.textAlign = 'left';
+}
+// ---------------------------------------------------------------- sing along with a hymn
+async function vcMidiBuf(s) {
+  const ms = (s.parts || []).filter(p => p.midi), p = ms.find(p => /all parts|standard/i.test(p.part)) || startPart(s);
+  try { if (driveBlocked()) throw 0; const r = await fetch(sourceFor(p)); if (!r.ok) throw 0; return await r.arrayBuffer(); }
+  catch { if (canRelay()) return await (await fetch(await relayFile(p.id))).arrayBuffer(); throw new Error('Couldn\'t load the music'); }
+}
+const VC_ORDER = ['Lead', 'Soprano', 'Melody', 'Descant', 'Alto', 'Tenor', 'Baritone', 'Bass'];
+async function vcPickSong(key) {
+  const s = songIndex.get(key); if (!s) return;
+  vc.pick = { s, loading: true }; vcSide();
+  try {
+    const ab = await vcMidiBuf(s), song = parseMidi(ab);
+    const parts = [...new Set(song.notes.filter(x => x.ch !== 9 && x.vo).map(x => x.vo))].sort((a, b) => (VC_ORDER.indexOf(a.replace(/\s*\d$/, '')) + 99) % 99 - (VC_ORDER.indexOf(b.replace(/\s*\d$/, '')) + 99) % 99 || a.localeCompare(b));
+    if (!parts.length) { const n = song.notes.filter(x => x.ch !== 9); n.forEach(x => x.vo = 'Melody'); parts.push('Melody'); }
+    const r = vcRange(), fit = p => { const ns = song.notes.filter(x => x.vo === p).map(x => x.n); if (!r || !ns.length) return 0; return ns.filter(n => n >= r.lo && n <= r.hi).length / ns.length; };
+    const remembered = store.get('vcPart', '');
+    const part = parts.includes(remembered) ? remembered : r ? parts.reduce((a, b) => fit(b) > fit(a) + 0.05 ? b : a) : parts[0];
+    vc.pick = { s, ab, song, parts, part, shift: 0, guide: store.get('vcGuide', true) };
+  } catch (e) { vc.pick = { s, err: e.message || 'Couldn\'t load the music' }; }
+  vcSide();
+}
+function vcPartRange(P) { const ns = P.song.notes.filter(x => x.vo === P.part).map(x => x.n + P.shift); return ns.length ? [Math.min(...ns), Math.max(...ns)] : null; }
+function vcFitShift(P) {   // the key change that puts this part best inside your range
+  const r = vcRange(); if (!r) return 0; const ns = P.song.notes.filter(x => x.vo === P.part).map(x => x.n);
+  let best = 0, bs = -1; for (let k = -7; k <= 7; k++) { const sc = ns.filter(n => n + k >= r.lo && n + k <= r.hi).length - Math.abs(k) * 0.01; if (sc > bs) { bs = sc; best = k; } } return best;
+}
+async function vcSongGo() {
+  const P = vc.pick; if (!P || !P.song) return;
+  if (!(await vcStart(true))) return;
+  try { if (audio && !audio.paused) audio.pause(); } catch {}
+  store.set('vcPart', P.part); store.set('vcGuide', P.guide);
+  const mp = new MidiPlayer(), key = 'vc:' + P.s.key + ':' + Date.now(); midiPrefetch.set(key, Promise.resolve(P.ab));
+  mp.transpose = P.shift; mp.vgain = { [P.part]: P.guide ? 0.9 : 0, '*': P.guide ? 0.45 : 0.7 }; mp.load(key);
+  const notes = P.song.notes.filter(x => x.vo === P.part && x.ch !== 9).map(x => ({ t: x.t, d: x.d, n: x.n + P.shift }));
+  const t0 = performance.now() / 1000 + 3.2;
+  const S = { kind: 'song', title: P.s.title, part: P.part, label: vcPartName(P.part) + (P.shift ? ` · key ${P.shift > 0 ? '+' : ''}${P.shift}` : ''), notes, dur: P.song.duration, mp, ci: 0, save: P.s.key + '|' + P.part,
+    clock: () => { const w = performance.now() / 1000; return w < t0 ? w - t0 : mp.currentTime; } };
+  mp.addEventListener('ended', () => { if (vc.sing === S) vcSingEnd(); });
+  vcSingBegin(S);
+  setTimeout(() => { if (vc.sing === S) mp.play(); }, 3200);
+}
+// ---------------------------------------------------------------- the daily warm-up (made from your range)
+function vcWarmGo() {
+  vcStart(true).then(ok => {
+    if (!ok) return;
+    const r = vcRange() || { lo: 50, hi: 65 }, ctx = vc.ctx, t0 = ctx.currentTime + 3.2, notes = [], sections = [], oscs = [];
+    let t = 0;
+    const tone = (n, at, d, gain = 0.22) => {
+      const o = ctx.createOscillator(), gg = ctx.createGain(), s = t0 + at; o.type = 'triangle'; o.frequency.value = 440 * Math.pow(2, (n - 69) / 12);
+      gg.gain.setValueAtTime(0, s); gg.gain.linearRampToValueAtTime(gain, s + 0.02); gg.gain.setTargetAtTime(gain * 0.5, s + 0.05, 0.15); gg.gain.setTargetAtTime(0, s + d - 0.03, 0.04);
+      o.connect(gg).connect(ctx.destination); o.start(s); o.stop(s + d + 0.3); oscs.push(o);
+    };
+    const block = (label, pattern, step, from, rounds, dir) => {
+      sections.push({ t, label });
+      for (let k = 0; k < rounds; k++) {
+        const root = from + k * dir;
+        tone(root, t, 0.9, 0.12); tone(root + 7, t, 0.9, 0.08); t += 1;   // the key chord, then sing
+        for (const iv of pattern) { notes.push({ t, d: step * 0.92, n: root + iv }); tone(root + iv, t, step * 0.92); t += step; }
+        t += 0.5;
+      }
+    };
+    const span = Math.max(2, Math.min(6, r.hi - r.lo - 9));
+    block('Hum, or lip trill: 1 2 3 4 5 4 3 2 1', [0, 2, 4, 5, 7, 5, 4, 2, 0], 0.42, r.lo + 2, span, 1);
+    block('“Ah”: 1 3 5 8 5 3 1', [0, 4, 7, 12, 7, 4, 0], 0.5, r.lo + 2 + Math.floor(span / 2), Math.max(2, span - 1), 1);
+    block('“Oo”, gently down: 5 4 3 2 1', [7, 5, 4, 2, 0], 0.55, r.lo + 4, 3, -1);
+    vcSingBegin({ kind: 'warmup', title: 'Daily Warm-Up', label: 'Warm-up', notes, dur: t, oscs, sections, section: true, ci: 0, save: 'warmup',
+      clock: () => ctx.currentTime - t0 });
+  });
+}
+// ---------------------------------------------------------------- games
+// Match the Note (hear it, find it fast), Hold It (one note, as long and steady as you can), Echo (sing a tune back,
+// longer each time). Notes come from your range; any octave counts.
+function vcGameNote() { const r = vcRange() || { lo: 50, hi: 67 }; return r.lo + 2 + Math.floor(Math.random() * Math.max(1, r.hi - r.lo - 3)); }
+function vcGameTone(G, n, at, d) { const c = vc.ctx, o = c.createOscillator(), g = c.createGain(), s = c.currentTime + at; o.type = 'triangle'; o.frequency.value = 440 * Math.pow(2, (n - 69) / 12); g.gain.setValueAtTime(0, s); g.gain.linearRampToValueAtTime(0.3, s + 0.02); g.gain.setValueAtTime(0.3, s + d - 0.05); g.gain.linearRampToValueAtTime(0, s + d); o.connect(g).connect(c.destination); o.start(s); o.stop(s + d + 0.05); (G.oscs = G.oscs || []).push(o); }
+async function vcGameGo(kind) {
+  vcQuit(); if (!(await vcStart(true))) return;
+  const G = vc.game = { kind, round: 0, score: 0, lives: 3, level: 3, msg: '' }; vc.hist = [];
+  if (kind === 'match') vcMatchNext(G); else if (kind === 'hold') vcHoldStart(G); else vcEchoNext(G);
+  vcSide();
+}
+function vcGameFeed(m, t) {
+  const G = vc.game; if (!G) return m;
+  if (G.mute && t < G.mute) return null;   // our own note is still sounding: not you
+  if (m != null && vc.target != null) m = m + 12 * Math.round((vc.target - m) / 12);
+  const e = m != null && vc.target != null ? Math.abs(m - vc.target) * 100 : null;
+  if (G.kind === 'match' && G.listen) {
+    if (e != null && e <= 30) { G.lockFrom = G.lockFrom || t; if (t - G.lockFrom >= 0.5) { const s = t - G.listen - 0.5, pts = Math.max(10, Math.round(100 - s * 16)); G.score += pts; G.listen = 0; G.msg = `Got it in ${s.toFixed(1)}s · +${pts}`; vcDing(); G.timer = setTimeout(() => vcMatchNext(G), 1300); vcSide(); } }
+    else G.lockFrom = 0;
+    if (G.listen && t - G.listen > 7) { G.listen = 0; G.msg = 'Out of time · +0'; G.timer = setTimeout(() => vcMatchNext(G), 1300); vcSide(); }
+  } else if (G.kind === 'hold' && G.on) {
+    if (e != null && e <= 40) { if (!G.from) G.from = t; G.out = 0; G.len = t - G.from; G.wob.push(e); }
+    else if (G.from) { G.out = G.out || t; if (t - G.out > 0.5) vcHoldEnd(G); }
+    else if (t - G.on > 8) vcHoldEnd(G);
+  } else if (G.kind === 'echo' && G.listen) {
+    if (m != null) G.sung.push({ t, n: Math.round(m) }); else if (G.sung.length) G.sung.push({ t, n: null });
+    const notes = vcEchoNotes(G.sung), last = G.sung.length ? G.sung[G.sung.length - 1] : null;
+    if ((notes.length >= G.tune.length && last && last.n == null && t - (G.sung.filter(x => x.n != null).pop() || { t }).t > 0.6) || t - G.listen > G.tune.length * 0.9 + 4) vcEchoJudge(G, notes);
+  }
+  return m;
+}
+function vcDing() { const c = vc.ctx, t = c.currentTime; [76, 83].forEach((n, i) => { const o = c.createOscillator(), g = c.createGain(); o.frequency.value = 440 * Math.pow(2, (n - 69) / 12); g.gain.setValueAtTime(0.12, t + i * 0.09); g.gain.exponentialRampToValueAtTime(0.001, t + i * 0.09 + 0.4); o.connect(g).connect(c.destination); o.start(t + i * 0.09); o.stop(t + i * 0.09 + 0.45); }); }
+function vcMatchNext(G) {
+  if (vc.game !== G) return;
+  if (G.round >= 5) return vcGameEnd(G, G.score, `${G.score} of 500`, 'vcBestMatch', G.score / 500);
+  G.round++; const n = vcGameNote(); vc.target = n; G.lockFrom = 0; G.msg = 'Listen…';
+  vcGameTone(G, n, 0.05, 1); G.mute = performance.now() / 1000 + 1.25;
+  G.timer = setTimeout(() => { if (vc.game !== G) return; G.listen = performance.now() / 1000; G.msg = 'Now sing it!'; vcSide(); }, 1250); vcSide();
+}
+function vcHoldStart(G) {
+  const r = vcRange() || { lo: 50, hi: 67 }; vc.target = Math.round((r.lo + r.hi) / 2) - 1; vc.center = vc.target;
+  vcGameTone(G, vc.target, 0.05, 1.2); G.mute = performance.now() / 1000 + 1.4; G.wob = []; G.from = 0; G.len = 0; G.msg = 'Listen, then hold that note as long and steady as you can';
+  G.timer = setTimeout(() => { if (vc.game !== G) return; G.on = performance.now() / 1000; G.msg = 'Go! Hold it…'; vcSide(); }, 1400);
+}
+function vcHoldEnd(G) { G.on = 0; const steady = G.wob.length ? Math.round(G.wob.reduce((a, x) => a + x, 0) / G.wob.length) : 0; vcGameEnd(G, Math.round(G.len * 10) / 10, `${G.len.toFixed(1)} seconds · steady to ±${steady} cents`, 'vcBestHold', Math.min(1, G.len / 20)); }
+function vcEchoNext(G) {
+  if (vc.game !== G) return;
+  const r = vcRange() || { lo: 50, hi: 67 }, scale = [0, 2, 4, 5, 7, 9, 11, 12], root = Math.max(r.lo, Math.round((r.lo + r.hi) / 2) - 6);
+  let i = Math.floor(Math.random() * 4); G.tune = [];
+  for (let k = 0; k < G.level; k++) { G.tune.push(root + scale[i]); let j; do { j = Math.max(0, Math.min(7, i + [-2, -1, 1, 2][Math.floor(Math.random() * 4)])); } while (j === i); i = j; }
+  G.tune.forEach((n, k) => vcGameTone(G, n, 0.1 + k * 0.55, 0.5));
+  vc.target = null; G.listen = 0; G.sung = []; G.msg = `Listen: ${G.level} notes`; const len = 0.1 + G.tune.length * 0.55 + 0.25;
+  G.mute = performance.now() / 1000 + len;
+  G.timer = setTimeout(() => { if (vc.game !== G) return; G.listen = performance.now() / 1000; G.msg = 'Your turn: sing it back'; vcSide(); }, len * 1000); vcSide();
+}
+function vcEchoNotes(sung) {   // the notes sung: each held for about a fifth of a second, repeats joined
+  const out = []; let run = null, len = 0;
+  for (const x of sung) { if (x.n != null && x.n === run) len++; else { run = x.n; len = 1; } if (run != null && len === 5 && out[out.length - 1] !== run) out.push(run); }
+  return out;
+}
+function vcEchoJudge(G, notes) {
+  G.listen = 0; const pc = n => ((n % 12) + 12) % 12; let k = 0;
+  for (const n of notes) if (k < G.tune.length && pc(n) === pc(G.tune[k])) k++;
+  if (k === G.tune.length) { G.score = G.level; G.level++; G.msg = `Yes! All ${G.tune.length} notes. Next: ${G.level}`; vcDing(); }
+  else { G.lives--; G.msg = `${k} of ${G.tune.length} right. ${G.lives ? `${G.lives} ${G.lives === 1 ? 'try' : 'tries'} left` : ''}`; }
+  vcSide();
+  if (!G.lives) return setTimeout(() => vc.game === G && vcGameEnd(G, G.score, G.score ? `Echoed ${G.score} notes` : 'Keep practising!', 'vcBestEcho', Math.min(1, G.score / 8)), 1400);
+  G.timer = setTimeout(() => vcEchoNext(G), 1600);
+}
+function vcGameEnd(G, score, text, key, frac) {
+  if (vc.game !== G) return; const best = store.get(key, 0), nb = score > best; if (nb) store.set(key, score);
+  vc.game = null; vc.target = null; vcDid('game');
+  const stars = frac >= 0.85 ? 3 : frac >= 0.6 ? 2 : frac >= 0.3 ? 1 : 0;
+  vc.result = { title: { match: 'Match the Note', hold: 'Hold It', echo: 'Echo' }[G.kind], sub: '', pct: frac, stars, best: nb, maxCombo: 0, hit: 0, of: 0, at: performance.now(), conf: nb || stars === 3 ? vcConfetti() : [], text };
+  vcSide(); vcFx();
+}
+// ---------------------------------------------------------------- the side area for these modes
+function vcFunSide(el) {
+  const m = vc.mode, R = vc.result;
+  const again = R ? `<p class="vcbig">${esc(R.text || `${Math.round(R.pct * 100)}% · ${vcStarText(R.stars)}`)}${R.best ? ' · new best!' : ''}</p>` : '';
+  if (m === 'sing') {
+    if (vc.sing) return el.innerHTML = `<p>${esc(vc.sing.title)} · ${esc(vc.sing.label)}. Sing the white bars as they reach the line.</p><div class="row"><button class="pbtn ghost" data-vf="stop">Stop</button></div>`;
+    const P = vc.pick;
+    if (P && P.s) {
+      if (P.loading) return el.innerHTML = `<p>Loading ${esc(P.s.title)}…</p>`;
+      if (P.err) return el.innerHTML = `<p>${esc(P.err)}</p><div class="row"><button class="pbtn ghost" data-vf="back">Choose Another Song</button></div>`;
+      const pr = vcPartRange(P), r = vcRange(), fits = pr && r ? (pr[0] >= r.lo && pr[1] <= r.hi ? 'fits your range' : pr[1] > r.hi ? 'goes above your range' : 'goes below your range') : '';
+      return el.innerHTML = `${again}<p class="vcbig" style="font-size:17px">${esc(P.s.title)}</p>
+        <div class="row">${P.parts.map(p => `<button class="pbtn${p === P.part ? '' : ' ghost'}" data-vpart="${esc(p)}">${esc(vcPartName(p))}</button>`).join('')}</div>
+        <p>${pr ? `${vcName(pr[0])}–${vcName(pr[1])}${fits ? ' · ' + fits : ''}` : ''}</p>
+        <div class="row"><button class="pbtn ghost" data-vf="down" style="flex:0 0 52px">−</button><button class="pbtn ghost" data-vf="fit">Key ${P.shift > 0 ? '+' : ''}${P.shift}${r ? ' · Fit My Range' : ''}</button><button class="pbtn ghost" data-vf="up" style="flex:0 0 52px">＋</button></div>
+        <label style="display:flex;gap:8px;align-items:center;font-size:14px"><input type="checkbox" data-vf="guide" ${P.guide ? 'checked' : ''}> Play my part too (turn off once you know it)</label>
+        <div class="row"><button class="pbtn ghost" data-vf="back">Other Song</button><button class="pbtn" data-vf="go">▶ ${R ? 'Sing Again' : 'Sing'}</button></div>`;
+    }
+    const q = (vc.q || '').trim().toLowerCase(), done = store.get('vcStarsBy', {});
+    let list = songs.filter(s => (s.parts || []).some(p => p.midi));
+    if (q) list = list.filter(s => (s.title || '').toLowerCase().includes(q) || String(s.number || '') === q);
+    else { const tried = new Set(Object.keys(done).map(k => k.split('|')[0])); list = [...list.filter(s => tried.has(s.key)), ...list.filter(s => !tried.has(s.key) && knownBase(s)), ...list.filter(s => !tried.has(s.key) && !knownBase(s))]; }
+    const best = key => Object.entries(done).filter(([k]) => k.split('|')[0] === key).reduce((a, [, v]) => Math.max(a, v.s), -1);
+    el.innerHTML = `<p>Sing a hymn in your part: the notes scroll by as bars, the other parts play with you, and you earn up to three stars.</p>
+      <input type="search" id="vcQ" placeholder="Find a song (title or number)" value="${esc(vc.q || '')}" style="width:100%;box-sizing:border-box;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--text);font:inherit">
+      <div style="display:grid;gap:4px;max-height:40vh;overflow:auto">${list.slice(0, 40).map(s => { const b = best(s.key); return `<button class="pbtn ghost" data-vsong="${esc(s.key)}" style="display:flex;justify-content:space-between;text-align:left;font-weight:500"><span>${s.number ? `<small style="color:var(--muted)">${esc(bookShort(s.collection))} ${esc(s.number)}</small> ` : ''}${esc(s.title)}</span><span style="color:#f2c94c">${b >= 0 ? vcStarText(b) : ''}</span></button>`; }).join('') || '<p>No songs with music found.</p>'}</div>`;
+    const qi = $('#vcQ'); qi.oninput = () => { vc.q = qi.value; const at = qi.selectionStart; vcSide(); const n = $('#vcQ'); n.focus(); try { n.setSelectionRange(at, at); } catch {} };
+    return;
+  }
+  if (m === 'warm') {
+    if (vc.sing) return el.innerHTML = `<p>Follow the bars. Easy and relaxed; it moves up a step each time.</p><div class="row"><button class="pbtn ghost" data-vf="stop">Stop</button></div>`;
+    const r = vcRange();
+    return el.innerHTML = `${again}<p>About three minutes: humming scales, open “ah” arpeggios, then gentle “oo” slides down${r ? `, made for your range (${vcName(r.lo)}–${vcName(r.hi)})` : '. Find your range first (Range) and it fits you'}.</p><div class="row"><button class="pbtn" data-vf="warm">▶ Start Warm-Up</button></div>`;
+  }
+  if (m === 'games') {
+    const G = vc.game;
+    if (G) return el.innerHTML = `<p class="vcbig">${esc(G.msg || '')}</p><p>${G.kind === 'match' ? `Round ${G.round} of 5 · ${G.score} points` : G.kind === 'echo' ? `Level ${G.level} · ${'♥'.repeat(G.lives)}` : G.len ? `Holding ${G.len.toFixed(1)}s` : ''}</p><div class="row">${G.kind === 'match' ? '<button class="pbtn ghost" data-vf="again1">Hear It Again</button>' : ''}<button class="pbtn ghost" data-vf="stop">Stop</button></div>`;
+    const b = k => store.get(k, 0);
+    return el.innerHTML = `${again}<div class="row" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr))">
+      <button class="pbtn ghost" data-vgame="match" style="text-align:left;padding:12px"><b>Match the Note</b><br><small>Hear a note, find it fast. 5 rounds.</small><br><small style="color:#f2c94c">Best ${b('vcBestMatch')} / 500</small></button>
+      <button class="pbtn ghost" data-vgame="hold" style="text-align:left;padding:12px"><b>Hold It</b><br><small>One note, as long and steady as you can.</small><br><small style="color:#f2c94c">Best ${b('vcBestHold')}s</small></button>
+      <button class="pbtn ghost" data-vgame="echo" style="text-align:left;padding:12px"><b>Echo</b><br><small>Sing a tune back. It grows each time.</small><br><small style="color:#f2c94c">Best ${b('vcBestEcho')} notes</small></button></div>`;
+  }
+  if (m === 'me') {
+    const days = store.get('vcDays', []), month = vcDay(new Date()).slice(0, 7), c = store.get('vcCounts', {}), by = store.get('vcStarsBy', {}), r = vcRange(), hist = store.get('vcRangeHist', []);
+    const total = Object.values(by).reduce((a, x) => a + (x.s || 0), 0), first = hist[0];
+    const grow = r && first ? (first.lo - r.lo) + (r.hi - first.hi) : 0;
+    const card = (v, l) => `<div style="background:var(--row);border-radius:12px;padding:12px"><div style="font-size:22px;font-weight:700">${v}</div><small style="color:var(--muted)">${l}</small></div>`;
+    const songsDone = Object.entries(by).filter(([k]) => k !== 'warmup').sort((a, b) => b[1].at - a[1].at).slice(0, 12);
+    return el.innerHTML = `<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:8px">
+      ${card(`🔥 ${vcStreak()}`, 'day streak')}${card(days.filter(d => d.startsWith(month)).length, 'days this month')}${card(`★ ${total}`, 'stars earned')}
+      ${card(r ? `${vcName(r.lo)}–${vcName(r.hi)}` : '–', r ? `range · ${esc(vcType(r.lo, r.hi))}${grow > 0 ? ` · +${grow} since you started` : ''}` : 'range: find it in Range')}
+      ${card(c.warmup || 0, 'warm-ups')}${card((c.song || 0) + (c.game || 0), 'songs and games')}</div>
+      <p style="margin-top:6px"><b style="color:var(--text)">Bests:</b> Match the Note ${store.get('vcBestMatch', 0)}/500 · Hold It ${store.get('vcBestHold', 0)}s · Echo ${store.get('vcBestEcho', 0)} notes</p>
+      ${songsDone.length ? `<div style="display:grid;gap:4px">${songsDone.map(([, v]) => `<div style="display:flex;justify-content:space-between;padding:8px 10px;border:1px solid var(--line);border-radius:10px"><span>${esc(v.title || '')} <small style="color:var(--muted)">${esc(vcPartName(v.part || ''))}</small></span><span style="color:#f2c94c">${vcStarText(v.s || 0)} <small style="color:var(--muted)">${Math.round((v.p || 0) * 100)}%</small></span></div>`).join('')}</div>` : '<p>Sing a song to start collecting stars.</p>'}`;
+  }
+}
+$('#vcSide').addEventListener('click', e => {
+  const P = vc.pick, b = e.target.closest('[data-vf],[data-vsong],[data-vpart],[data-vgame]'); if (!b) return;
+  if (b.dataset.vsong) return vcPickSong(b.dataset.vsong);
+  if (b.dataset.vpart) { P.part = b.dataset.vpart; P.shift = 0; vc.result = null; return vcSide(); }
+  if (b.dataset.vgame) return vcGameGo(b.dataset.vgame);
+  const a = b.dataset.vf;
+  if (a === 'guide') { P.guide = b.checked; return; }
+  if (a === 'up' || a === 'down') { P.shift = Math.max(-12, Math.min(12, P.shift + (a === 'up' ? 1 : -1))); return vcSide(); }
+  if (a === 'fit') { P.shift = vcFitShift(P); return vcSide(); }
+  if (a === 'back') { vc.pick = null; vc.result = null; return vcSide(); }
+  if (a === 'go') return vcSongGo();
+  if (a === 'warm') return vcWarmGo();
+  if (a === 'again1' && vc.game && vc.target != null) { vcGameTone(vc.game, vc.target, 0.05, 1); vc.game.mute = performance.now() / 1000 + 1.2; return; }
+  if (a === 'stop') { vcQuit(); vcDraw(); vcSide(); }
+});
 // Settings › Church Logo: an admin changes their own church's logo (the Super Admin can do any church in Churches)
 var logoBoxDraw = null;
 $('#logoBtn').onclick = () => {
