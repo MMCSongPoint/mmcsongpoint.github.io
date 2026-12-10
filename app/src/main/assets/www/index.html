@@ -8657,6 +8657,11 @@ $('#vcSide').addEventListener('click', e => {
               let v = kid(e, 'voice'); if (!v) { v = doc.createElement('voice'); e.appendChild(v); } v.textContent = voice;
               let st = kid(e, 'stem'); if (!kid(e, 'rest')) { if (!st) { st = doc.createElement('stem'); const after = kid(e, 'type') || kid(e, 'voice'); e.insertBefore(st, after ? after.nextSibling : null); } st.textContent = gi === 0 ? 'up' : 'down'; }
               if (!keepWords) kids(e, 'lyric').forEach(l => e.removeChild(l));
+              else if (opt.verse) {
+                const ls = kids(e, 'lyric'), num = l => +(l.getAttribute('number') || 1), mine = ls.filter(l => num(l) === opt.verse);
+                const keep = mine.length ? mine : ls.length && Math.max(...ls.map(num)) < opt.verse ? ls.filter(l => num(l) === Math.min(...ls.map(num))) : [];
+                ls.forEach(l => { if (!keep.includes(l)) e.removeChild(l); else { l.setAttribute('number', '1'); l.setAttribute('name', '1'); } });
+              }
               const who = role(group[gi].getAttribute('id'));
               if (mark && who === mark && !kid(e, 'rest')) e.setAttribute('color', opt.color || '#b3124a');
             }
@@ -8740,13 +8745,14 @@ function verovioLib() {
   return vrvP;
 }
 const scoreXmls = new Map(), SC_IV = ['', 'm2', 'M2', 'm3', 'M3', 'P4', 'A4'];
-let sco = { key: '', part: store.get('scorePart', ''), shift: 0, wall: false };
+let sco = { key: '', part: store.get('scorePart', ''), shift: 0, wall: false, verse: 1 };
 async function scoreShow(s) {
-  if (sco.key !== s.key) sco = { key: s.key, part: store.get('scorePart', ''), shift: 0, wall: sco.wall };
+  if (sco.key !== s.key) sco = { key: s.key, part: store.get('scorePart', ''), shift: 0, wall: sco.wall, verse: 1 };
   const box = $('#vPages'); $('#vBody').scrollTo(0, 0);
   box.innerHTML = `<div class="scbar">${['S', 'A', 'T', 'B'].map(p => `<button class="pbtn ghost${sco.part === p ? ' on' : ''}" data-scp="${p}" title="Show my part in colour">${p}</button>`).join('')}
     <button class="pbtn ghost" data-sck="-1" title="Lower">−</button><span id="scKey" style="min-width:64px;text-align:center"></span><button class="pbtn ghost" data-sck="1" title="Higher">＋</button>
-    <button class="pbtn ghost${sco.wall ? ' on' : ''}" data-scw="1" title="As slides for the projector (16:9)">Projector</button><small>Beta: drawn by the app</small></div><div id="scOut"><div class="vmsg">Getting the score…</div></div>`;
+    <button class="pbtn ghost${sco.wall ? ' on' : ''}" data-scw="1" title="As slides for the projector (16:9)">Projector</button><small>Beta: drawn by the app</small></div>
+    <div class="scbar" id="scVerses"></div><div id="scOut"><div class="vmsg">Getting the score…</div></div>`;
   try {
     let xml = scoreXmls.get(s.key);
     if (!xml) { const [b, n] = scoreKey(s).split('|'); const r = await api('scoreXml', { book: b, num: n }); if (!r.ok) throw new Error(r.error || 'No score'); xml = r.xml; scoreXmls.set(s.key, xml); }
@@ -8758,7 +8764,17 @@ async function scoreShow(s) {
 }
 function scoreDraw(tk, xml) {
   const out = $('#scOut'); if (!out) return;
-  const doc = ShapeMusic.hymnal(new DOMParser().parseFromString(xml, 'text/xml'), { mine: sco.part, color: '#b3124a' });
+  const nV = Math.max(1, ...[...xml.matchAll(/<lyric[^>]*\bnumber="(\d+)"/g)].map(m => +m[1]));
+  if (sco.verse > nV) sco.verse = 1;
+  $('#scVerses').innerHTML = nV > 1 ? (sco.wall ? '<small style="margin:0">Projector: each verse in turn</small>' : [...Array(nV)].map((_, i) => `<button class="pbtn ghost${sco.verse === i + 1 ? ' on' : ''}" data-scv="${i + 1}">Verse ${i + 1}</button>`).join('') + `<button class="pbtn ghost${!sco.verse ? ' on' : ''}" data-scv="0">All</button>`) : '';
+  // the projector: verse 1's slides, then verse 2's…; otherwise the verse picked (or all)
+  const verses = sco.wall ? [...Array(nV)].map((_, i) => i + 1) : [sco.verse];
+  let html = '';
+  for (const v of verses) html += scoreRender(tk, xml, v, nV, out);
+  out.innerHTML = html || '<div class="vmsg">The engraver couldn\'t read this score.</div>';
+}
+function scoreRender(tk, xml, verse, nV, out) {
+  const doc = ShapeMusic.hymnal(new DOMParser().parseFromString(xml, 'text/xml'), { mine: sco.part, color: '#b3124a', verse });
   const W = Math.max(280, out.clientWidth || 360), base = { footer: 'none', header: 'none', breaks: 'auto', lyricSize: 4.2, spacingStaff: 6, pageMarginLeft: 20, pageMarginRight: 20, pageMarginTop: 20, pageMarginBottom: 20 };
   // pageWidth is the music's own width (about 250 a measure); scale only sets how big that's drawn
   const units = sco.wall ? 1920 : Math.round(Math.min(2400, Math.max(900, W * 2.2)));
@@ -8766,16 +8782,17 @@ function scoreDraw(tk, xml) {
     : { ...base, pageWidth: units, pageHeight: 60000, scale: Math.max(10, Math.round(W / units * 100)), adjustPageHeight: true };
   if (sco.shift) opts.transpose = (sco.shift < 0 ? '-' : '') + SC_IV[Math.abs(sco.shift)];
   tk.setOptions(opts);
-  if (!tk.loadData(new XMLSerializer().serializeToString(doc))) { out.innerHTML = '<div class="vmsg">The engraver couldn\'t read this score.</div>'; return; }
+  if (!tk.loadData(new XMLSerializer().serializeToString(doc))) return '';
   const fifths = ShapeMusic.meiFifths(tk.getMEI()), pages = tk.getPageCount(), attr = id => tk.getElementAttr(id);
   $('#scKey').textContent = (ShapeMusic.KEYS[fifths + 7] || '').replace('b', '♭').replace('#', '♯') + (sco.shift ? ` (${sco.shift > 0 ? '+' : ''}${sco.shift})` : '');
   let html = '';
   const fit = svg => svg.replace(/<svg([^>]*?)\swidth="([\d.]+)px"\s+height="([\d.]+)px"/, (m, a, w, h) => `<svg${a} viewBox="0 0 ${w} ${h}" data-w="${w}"`);   // scalable: a viewBox, no fixed size
   for (let i = 1; i <= pages; i++) { const svg = fit(ShapeMusic.shapeSvg(tk.renderToSVG(i), attr, fifths)); html += sco.wall ? `<div class="scwall">${svg}</div>` : svg; }
-  out.innerHTML = html;
+  return (sco.wall && nV > 1 ? `<small style="display:block;color:var(--muted);margin:6px 2px">Verse ${verse}</small>` : '') + html;
 }
 $('#vPages').addEventListener('click', e => {
-  const b = e.target.closest('[data-scp],[data-sck],[data-scw]'); if (!b || vSheet !== 'Score β') return;
+  const b = e.target.closest('[data-scp],[data-sck],[data-scw],[data-scv]'); if (!b || vSheet !== 'Score β') return;
+  if (b.dataset.scv) sco.verse = +b.dataset.scv;
   if (b.dataset.scp) { sco.part = sco.part === b.dataset.scp ? '' : b.dataset.scp; store.set('scorePart', sco.part); }
   if (b.dataset.sck) sco.shift = Math.max(-6, Math.min(6, sco.shift + +b.dataset.sck));
   if (b.dataset.scw) sco.wall = !sco.wall;
