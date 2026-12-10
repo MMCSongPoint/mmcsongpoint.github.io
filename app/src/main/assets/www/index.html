@@ -3939,8 +3939,8 @@ function chordKeyState(s, chart) {
   const minor = written.minor;
   let target = written.pc, name;
   const k = songKeyState(s);
-  if (k.i >= 0 && (keyOverrides.has(s.key) || s.musicKey)) { target = k.p % 12; name = k.label.replace('♭', 'b').replace('♯', '#'); }
-  if (!name || parseKeyName(name).pc !== target) name = (minor ? MINOR_NAMES : MAJOR_NAMES)[target] + (minor ? 'm' : '');
+  if (k.i >= 0 && (keyOverrides.has(s.key) || s.musicKey)) { target = ((k.p % 12) + 12) % 12; name = String(k.label || '').replace('♭', 'b').replace('♯', '#'); }   // a key moved below the written one: still 0–11
+  if (!name || !parseKeyName(name) || parseKeyName(name).pc !== target) name = (minor ? MINOR_NAMES : MAJOR_NAMES)[target] + (minor ? 'm' : '');
   const table = spellingFor(name), semis = (target - written.pc + 12) % 12;
   const wName = chart.meta.key || s.musicKey;
   return { semis, table, label: name.replace('b', '♭').replace('#', '♯'), written: semis ? wName : '' };
