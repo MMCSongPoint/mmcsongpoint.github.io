@@ -3967,7 +3967,20 @@ function viewArr(f) {
   if (!f || chordView === 'original') return null;
   if (String(chordView).startsWith('n:')) { const a = namedFor(f).find(x => x.name === chordView.slice(2)); if (a) return a; }
   const L = viewing && viewing.chords.includes(f) ? listArrFor(viewing) : null, G = arrFor(f);
-  return chordView === 'arranged' ? (G || L) : (L || G);
+  return (chordView === 'arranged' ? (G || L) : (L || G)) || sungOrder(f);
+}
+// No arrangement saved: a hymn written as verses and one chorus is shown the way it's sung (and the way the slides
+// go), the chorus after every verse: Verse 1 → Chorus → Verse 2 → Chorus… ("Original" still shows it as written).
+function sungOrder(f) {
+  if (!chordChart || f !== chordFile) return null;
+  const secs = chartSections(chordChart), type = x => chordChart.blocks[x.i].type;
+  if (chordChart.blocks.some(b => b.type === 'ref')) return null;   // the file already says where the chorus comes again
+  const verses = secs.filter(x => type(x) === 'verse'), ch = secs.filter(x => type(x) === 'chorus'), other = secs.filter(x => !['verse', 'chorus'].includes(type(x)));
+  // a heading or note before the first verse stays at the top; a bridge, tag or anything else: shown as written
+  if (verses.length < 2 || ch.length !== 1 || other.some(x => type(x) !== 'plain' || x.i > verses[0].i)) return null;
+  const order = other.map(x => ({ i: x.i, label: x.label }));
+  for (const v of verses) order.push({ i: v.i, label: v.label }, { i: ch[0].i, label: ch[0].label });
+  return { order, auto: true };
 }
 function applyArrangements(list) { arrangements = new Map(list.filter(a => !a.name).map(a => [a.chartId, a])); arrNamed = list.filter(a => a.name); store.set('arrangements', list); }
 // the church's named arrangements of a chart ("Christmas", "Short"…): by the chart, else by the song (a replaced chart)
@@ -4066,7 +4079,7 @@ function drawChords() {
     ${chordFile && chordFile.church ? `<div class="cmeta">${esc(church && church.name ? church.name : 'Your church')}'s chord sheet${chordFile.by ? ` · edited by ${esc(chordFile.by)}` : ''}${chordFile.at ? ' ' + esc(shortDate(chordFile.at)) : ''}</div>` : ''}
     <div class="cbody${useArr && arr.note ? ' hasnote' : ''}">
     ${useArr && arr.note ? `<button class="cnote${noteOpen ? ' open' : ''}" data-c="note" aria-label="Note"><span class="cnote-txt">${esc(arr.note)}</span></button>` : ''}
-    ${useArr ? `<div class="cmeta">${arr.list ? `<b>${esc(arr.listTitle || 'Song list')}:</b> ` : ''}${esc(resolveOrder(chordChart, arr.order).map(x => x.label).join(' → '))}${arr.by ? ` · set by ${esc(arr.by)}${arr.at ? ' ' + esc(shortDate(arr.at)) : ''}` : ''}</div>` : ''}
+    ${useArr ? `<div class="cmeta">${arr.list ? `<b>${esc(arr.listTitle || 'Song list')}:</b> ` : ''}${esc(resolveOrder(chordChart, arr.order).map(x => x.label).join(' → '))}${arr.auto ? ' · sung order' : ''}${arr.by ? ` · set by ${esc(arr.by)}${arr.at ? ' ' + esc(shortDate(arr.at)) : ''}` : ''}</div>` : ''}
     ${m.title && normalize(m.title) !== normalize(s.title) ? `<div class="ctitle">${esc(m.title)}</div>` : ''}
     ${m.subtitle || m.artist ? `<div class="cmeta">${esc([m.subtitle, m.artist].filter(Boolean).join(' · '))}</div>` : ''}
     ${info ? `<div class="cmeta">${esc(info)}</div>` : ''}
