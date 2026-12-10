@@ -412,7 +412,7 @@ function activityStats_() {
 }
 
 // ------------------------------------------------------------------ request handling
-function doGet() { return json_({ ok: true, app: 'MMC SongPoint server', version: 109 }); }
+function doGet() { return json_({ ok: true, app: 'MMC SongPoint server', version: 110 }); }
 
 function doPost(e) {
   var d;
@@ -498,6 +498,7 @@ function handle_(d) {
   if (a === 'setArrangement') return setArrangement_(me, d);
   if (a === 'deleteArrangement') return deleteArrangement_(me, d);
 
+  if (a === 'scoreSlurs') return scoreSlurs_(d);   // for MIDI playback: which notes of each part are sung on one breath
   if (a === 'topicsFile') return topicsFile_(d);   // the Topical Index spreadsheet in the SongPoint folder
   if (a === 'tuneFile') return homeXlsx_('Hymn tune index.xlsx', d);   // songs that share a melody (tune groups)
   if (a === 'firstLinesFile') return homeXlsx_('First Lines.xlsx', d);   // the first words of each song (search by words)
@@ -1908,6 +1909,36 @@ function scoreXml_(d) {
     return { ok: true, name: hits[0].name, mod: hits[0].modifiedTime, xml: x.getDataAsString('UTF-8') };
   }
   return { ok: false, error: 'No scores folder for that book.' };
+}
+// A hymn's slurs, for the MIDI player: for each voice part, its notes in order (tied notes counted once, as the MIDI
+// plays them) and which ones flow on from the note before: under a slur, or a held syllable (no new word under it).
+function scoreSlurs_(d) {
+  var key = 'slur2:' + String(d.book) + ':' + String(d.num), c = CacheService.getScriptCache(), hit = c.get(key); if (hit) return JSON.parse(hit);
+  var x = scoreXml_(d); if (!x.ok) return x;
+  var root = XmlService.parse(x.xml).getRootElement(), ns = root.getNamespace(), names = {};
+  var list = root.getChild('part-list', ns); if (list) list.getChildren('score-part', ns).forEach(function (sp) { names[sp.getAttribute('id').getValue()] = (sp.getChildText('part-name', ns) || '').trim(); });
+  var parts = root.getChildren('part', ns).map(function (p) {
+    var name = names[p.getAttribute('id').getValue()] || '', notes = [], active = {}, prevSung = false;
+    p.getChildren('measure', ns).forEach(function (m) {
+      m.getChildren('note', ns).forEach(function (n) {
+        if (n.getChild('grace', ns) || n.getChild('chord', ns)) return;
+        if (n.getChild('rest', ns)) { prevSung = false; return; }
+        var ties = n.getChildren('tie', ns).map(function (t) { return t.getAttribute('type').getValue(); });
+        var nt = n.getChild('notations', ns), slurs = nt ? nt.getChildren('slur', ns) : [];
+        var under = Object.keys(active).length > 0;
+        slurs.forEach(function (sl) { var num = (sl.getAttribute('number') || { getValue: function () { return '1'; } }).getValue(), ty = sl.getAttribute('type').getValue(); if (ty === 'stop') delete active[num]; else if (ty === 'start') active[num] = 1; });
+        if (ties.indexOf('stop') >= 0) return;   // the rest of a tied note: the MIDI holds it as one
+        notes.push({ s: under ? 1 : 0, w: n.getChildren('lyric', ns).length > 0 ? 1 : 0, after: prevSung ? 1 : 0 });
+        prevSung = true;
+      });
+    });
+    var withWords = notes.filter(function (q) { return q.w; }).length, useWords = withWords >= notes.length * 0.5;
+    var leg = []; notes.forEach(function (q, i) { if (i && q.after && (q.s || (useWords && !q.w))) leg.push(i); });
+    return { name: name, count: notes.length, legato: leg };
+  });
+  var out = { ok: true, parts: parts };
+  try { c.put(key, JSON.stringify(out), 21600); } catch (e) {}
+  return out;
 }
 function scoresIndex_(d) {
   var c = CacheService.getScriptCache(), hit = !d.fresh && c.get('scoresIndex'); if (hit) return JSON.parse(hit);

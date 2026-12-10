@@ -2110,18 +2110,20 @@ let midiVoiceSounds = store.get('midiVoiceSounds', null);   // null = off; else 
 const MIDI_VOICE_DEFAULTS = { Lead: 'flute', Alto: 'choir', Tenor: 'choir', Bass: 'strings' };
 function midiSoundFor(vo) { vo = (vo || '').replace(/\s*\d$/, ''); return (midiVoiceSounds && vo && MIDI_SOUNDS[midiVoiceSounds[vo === 'Soprano' ? 'Lead' : vo]]) ? midiVoiceSounds[vo === 'Soprano' ? 'Lead' : vo] : midiSound; }
 // one note: its own small set of audio nodes, from start to off (seconds on the audio clock)
-function midiNote(ctx, out, key, f, start, off, peak, waves, n) {
+function midiNote(ctx, out, key, f, start, off, peak, waves, n, leg) {
   const sm = MIDI_SOUNDS[key].sampled;
   if (sm) {
     const s = sampleBuf(ctx, key, n);
-    if (!s) return midiNote(ctx, out, sm[4], f, start, off, peak, waves);   // still loading: the built-in sound meanwhile
+    if (!s) return midiNote(ctx, out, sm[4], f, start, off, peak, waves, undefined, leg);   // still loading: the built-in sound meanwhile
     const src = ctx.createBufferSource(), g = ctx.createGain(); let end = Math.min(off + sm[3] * 3, start + s.buf.duration / s.rate);
     src.buffer = s.buf; src.playbackRate.value = s.rate;
     const p = peak * sm[2] * s.norm, ring = sm[5] && sm[5].ring;
-    g.gain.setValueAtTime(0, start); g.gain.linearRampToValueAtTime(p, start + 0.004);
+    // slurred on from the note before: no strike, the sound starts past its attack and swells in as the last one fades
+    const skip = leg && s.buf.duration > 0.4 ? 0.07 : 0;
+    g.gain.setValueAtTime(0, start); g.gain.linearRampToValueAtTime(p, start + (leg ? 0.06 : 0.004));
     if (ring) { g.gain.setTargetAtTime(0, start + 0.05, ring / 4); end = Math.min(end, start + ring + 0.15); }   // a short ring, however long the note
     g.gain.setTargetAtTime(0, off, sm[3] / 3);
-    src.connect(g); g.connect(out); src.start(start); src.stop(Math.max(start + 0.05, end));
+    src.connect(g); g.connect(out); src.start(start, skip * s.rate); src.stop(Math.max(start + 0.05, end));
     return { g, oscs: [src], end };
   }
   const snd = MIDI_SOUNDS[key]; if (!waves[key]) waves[key] = ctx.createPeriodicWave(new Float32Array(snd.amps.length), new Float32Array(snd.amps));
@@ -2149,8 +2151,9 @@ function midiNote(ctx, out, key, f, start, off, peak, waves, n) {
     o.connect(g); o.start(start); o.stop(end); oscs.push(o);
   }
   const p = snd.det ? peak * 0.7 : peak;
-  g.gain.setValueAtTime(0, start); g.gain.linearRampToValueAtTime(p, start + snd.attack);
-  if (snd.decay) g.gain.setTargetAtTime(p * snd.sustain, start + snd.attack, snd.decay / 3);
+  const att = leg ? Math.max(snd.attack, 0.05) : snd.attack;   // slurred on: swells in rather than striking
+  g.gain.setValueAtTime(0, start); g.gain.linearRampToValueAtTime(p, start + att);
+  if (snd.decay) g.gain.setTargetAtTime(p * snd.sustain, start + att, snd.decay / 3);
   g.gain.setTargetAtTime(0, off, snd.release / 3);
   return { g, oscs, end };
 }
@@ -2219,6 +2222,7 @@ class MidiPlayer extends EventTarget {
     (pre || fetch(url).then(r => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); })).then(ab => {
       if (this._token !== me) return;
       this.song = parseMidi(ab); this.voices = this.song.voices; this.readyState = 4; try { this._prep(); } catch {}
+      try { slurHook(this); } catch {}
       ['loadedmetadata', 'durationchange', 'loadeddata', 'canplay', 'canplaythrough'].forEach(e => this._emit(e));
       if (this._wantPlay) { this._wantPlay = false; this.play(); }
     }).catch(() => { if (this._token === me) { this._wantPlay = false; this._emit('error'); } });
@@ -2285,8 +2289,9 @@ class MidiPlayer extends EventTarget {
       const key = midiSoundFor(x.vo), snd = MIDI_SOUNDS[key], so = snd.opts;
       if (so && x.n + this.transpose < so.min) continue;   // too low for this instrument: left out
       const nn = shiftNote(so, x.n + this.transpose), f = 440 * Math.pow(2, (nn - 69) / 12);
-      const peak = (snd.gain || 0.22) * (0.35 + 0.65 * x.v) * vf * Math.min(1, 1.6 - (x.n - 60) / 80), off = start + Math.max(0.03, len);
-      const v = midiNote(ctx, this.out, key, f, start, off, peak, this._waves, nn); v.start = start; v.idx = this._next - 1; this.live.push(v);
+      // a slurred note holds on a little into the next, which comes in without a new attack: sung, not struck
+      const peak = (snd.gain || 0.22) * (0.35 + 0.65 * x.v) * vf * Math.min(1, 1.6 - (x.n - 60) / 80), off = start + Math.max(0.03, len) + (x.legNext && this.legato !== false ? 0.07 : 0);
+      const v = midiNote(ctx, this.out, key, f, start, off, peak, this._waves, nn, x.legIn && this.legato !== false); v.start = start; v.idx = this._next - 1; this.live.push(v);
     }
     const now2 = ctx.currentTime; if (this.live.length > 64) this.live = this.live.filter(v => v.end > now2);
     if (pos >= this.duration - 0.01 && this._next >= notes.length) {
@@ -2327,6 +2332,33 @@ function mediaSwitch(el, midiNow) {
   });
 }
 const audio = mediaSwitch($('#audio'), () => !!(now && now.part && now.part.midi));
+// ---- slurs in MIDI playback: notes sung on one syllable (from the hymn's score: slurs, and notes with no new word under
+// them) play joined, like singing, not struck one by one. Each voice's notes are matched to the score's in order; a voice
+// that doesn't match note for note plays as before. Kept on the device once fetched.
+const SLUR_ROLE = n => /sop|treble|melody|lead/i.test(n) ? 'S' : /alto/i.test(n) ? 'A' : /ten/i.test(n) ? 'T' : /bass|bari/i.test(n) ? 'B' : '';
+function slurApply(song, map) {
+  let used = 0;
+  for (const part of map.parts || []) {
+    const role = SLUR_ROLE(part.name); if (!role) continue;
+    const vn = song.notes.filter(x => x.ch !== 9 && SLUR_ROLE(x.vo || '') === role);
+    if (!vn.length || vn.length !== part.count) continue;
+    for (const i of part.legato) { if (vn[i] && vn[i - 1]) { vn[i].legIn = true; vn[i - 1].legNext = true; } }
+    used++;
+  }
+  return used;
+}
+function slurHook(p) {
+  const s = p.forSong || (audio && p === audio.midi && now ? now.song : null), k = s && scoreKey(s);
+  if (!k || !p.song) return;
+  const song = p.song, have = store.get('slurs:' + k, null);
+  if (have) { if (!have.none) slurApply(song, have); return; }
+  if (!auth.token || signedOut()) return;
+  const [book, num] = k.split('|');
+  api('scoreSlurs', { book, num }).then(r => {
+    store.set('slurs:' + k, r.ok ? { parts: r.parts } : { none: true });
+    if (r.ok && p.song === song) slurApply(song, r);
+  }).catch(() => {});
+}
 
 // ------------------------------------------------------------------ text helpers
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -8429,7 +8461,7 @@ async function vcSongGo() {
   try { if (audio && !audio.paused) audio.pause(); } catch {}
   store.set('vcPart', P.part); store.set('vcGuide', P.guide);
   const mp = new MidiPlayer(), key = 'vc:' + P.s.key + ':' + Date.now(); midiPrefetch.set(key, Promise.resolve(P.ab));
-  mp.transpose = P.shift; mp.vgain = { [P.part]: P.guide ? 0.9 : 0, '*': P.guide ? 0.45 : 0.7 }; mp.load(key);
+  mp.transpose = P.shift; mp.vgain = { [P.part]: P.guide ? 0.9 : 0, '*': P.guide ? 0.45 : 0.7 }; mp.forSong = P.s; mp.load(key);
   const notes = P.song.notes.filter(x => x.vo === P.part && x.ch !== 9).map(x => ({ t: x.t, d: x.d, n: x.n + P.shift }));
   const t0 = performance.now() / 1000 + 3.2;
   const S = { kind: 'song', title: P.s.title, part: P.part, label: vcPartName(P.part) + (P.shift ? ` · key ${P.shift > 0 ? '+' : ''}${P.shift}` : ''), notes, dur: P.song.duration, mp, ci: 0, save: P.s.key + '|' + P.part,
