@@ -2340,7 +2340,8 @@ function slurApply(song, map) {
   let used = 0;
   for (const part of map.parts || []) {
     const role = SLUR_ROLE(part.name); if (!role) continue;
-    const vn = song.notes.filter(x => x.ch !== 9 && SLUR_ROLE(x.vo || '') === role);
+    const same = song.notes.filter(x => x.ch !== 9 && (x.vo || '').toLowerCase() === part.name.toLowerCase());   // "Bass 1", "Bass 2": by name first
+    const vn = same.length ? same : song.notes.filter(x => x.ch !== 9 && SLUR_ROLE(x.vo || '') === role);
     if (!vn.length || vn.length !== part.count) continue;
     for (const i of part.legato) { if (vn[i] && vn[i - 1]) { vn[i].legIn = true; vn[i - 1].legNext = true; } }
     used++;
