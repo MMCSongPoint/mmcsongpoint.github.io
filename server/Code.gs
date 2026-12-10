@@ -15,7 +15,9 @@ var UHEAD = ['Username', 'Name', 'Admin', 'Salt', 'Hash', 'Must change password'
 // The app serves several churches in the district. Each user belongs to one; each church has its own song lists and usage,
 // Songs We Know, saved keys, arrangements, admins and CCLI number, and sees the books the Super Admin picks for it, in its
 // own colour and app name (no books picked = no books). The song library itself is shared. Martindale (the home church) looks after the library.
-var SUPER = ['jadon1676', 'tyrell401'], HOME_CHURCH = 'martindale';
+var SUPER = ['jadon1676'], HOME_CHURCH = 'martindale';
+// beta testers: may use the features still being tried out (Score β) without being the Super Admin
+var BETA = ['tyrell401'], BETA_ACTIONS = ['scoresIndex', 'scoreXml'];
 var DEFAULT_CHURCHES = [
   { id: 'martindale', name: 'Martindale Mennonite', appName: 'SongPoint', accent: '', books: null },
   { id: 'cambridge', name: 'Cambridge Mennonite', appName: 'Cambridge SongPoint', accent: '#0071bb', books: null },
@@ -164,7 +166,7 @@ function users_() {
     return { row: i + 2, username: String(r[0]), name: String(r[1]), admin: r[2] === true || r[2] === 'TRUE',
       salt: String(r[3]), hash: String(r[4]), mustChange: r[5] === true || r[5] === 'TRUE',
       created: r[6], lastLogin: r[7], validAfter: Number(r[8]) || 0, disabled: r[9] === true || r[9] === 'TRUE',
-      guest: r[10] === true || r[10] === 'TRUE', church: rowChurch_(r[11]), list: String(r[12] || ''), super: SUPER.indexOf(String(r[0])) >= 0,
+      guest: r[10] === true || r[10] === 'TRUE', church: rowChurch_(r[11]), list: String(r[12] || ''), super: SUPER.indexOf(String(r[0])) >= 0, beta: SUPER.indexOf(String(r[0])) >= 0 || BETA.indexOf(String(r[0])) >= 0,
       books: String(r[13] || '').split('|').map(function (b) { return b.trim(); }).filter(Boolean),   // books seen besides their church's
       photo: String(r[14] || '') };   // their profile picture: a small square JPEG, as a data URL
   }).filter(function (u) { return u.username; });
@@ -182,7 +184,7 @@ function saveUser_(u) {
 }
 function publicUser_(u) {
   return { username: u.username, name: u.name, admin: u.admin, guest: !!u.guest, visitor: !!u.visitor, mustChange: u.mustChange, disabled: u.disabled,
-    lastLogin: u.lastLogin ? new Date(u.lastLogin).toISOString() : '', church: u.church || HOME_CHURCH, super: !!u.super, list: u.list || '', books: u.books || [], photo: u.photo || '' };
+    lastLogin: u.lastLogin ? new Date(u.lastLogin).toISOString() : '', church: u.church || HOME_CHURCH, super: !!u.super, beta: !!u.beta, list: u.list || '', books: u.books || [], photo: u.photo || '' };
 }
 function checkToken_(token) {
   var parts = String(token || '').split('.');
@@ -410,7 +412,7 @@ function activityStats_() {
 }
 
 // ------------------------------------------------------------------ request handling
-function doGet() { return json_({ ok: true, app: 'MMC SongPoint server', version: 108 }); }
+function doGet() { return json_({ ok: true, app: 'MMC SongPoint server', version: 109 }); }
 
 function doPost(e) {
   var d;
@@ -522,7 +524,7 @@ function handle_(d) {
   if (a === 'logCrash') { tab_('App Crashes', ['When', 'User', 'Device', 'Crash']).appendRow([new Date(), me.username, String(d.device || '').slice(0, 80), String(d.text || '').slice(0, 3000)]); return { ok: true }; }
   if (!me.admin && !me.super) return { ok: false, error: 'Only admins can do that.' };
   // usage records, the library check and MIDI review: the Super Admin only
-  if (SUPER_ONLY.indexOf(a) >= 0 && !me.super) return { ok: false, error: 'Only the Super Admin can do that.' };
+  if (SUPER_ONLY.indexOf(a) >= 0 && !me.super && !(me.beta && BETA_ACTIONS.indexOf(a) >= 0)) return { ok: false, error: 'Only the Super Admin can do that.' };
   // the shared library (slides, chord sheets, …) is looked after by Martindale's admins
   if (LIBRARY_ADMIN.indexOf(a) >= 0 && !me.super && me.church !== HOME_CHURCH) return { ok: false, error: 'The song library is looked after by Martindale\'s admins.' };
   if (a === 'listUsers') return { ok: true, users: users_().filter(function (u) { return sameChurch_(me, u); }).map(publicUser_) };

@@ -6383,7 +6383,8 @@ function openViewer(s, keepOpen = false, list = null, mode = null) {
   const groups = [...new Set(s.sheets.map(x => x.label))];
   s.chords.forEach((x, i) => groups.push(i ? `Chords ${i + 1}` : 'Chords'));
   if (prFile(s)) groups.push('Slides');
-  if (isSuper() && scoreSet && scoreKey(s) && scoreSet.has(scoreKey(s))) groups.push('Score β');   // prototype: the app's own shape-note music
+  if (isBeta() && !scoreSet && !loadScores.busy) { loadScores.busy = true; loadScores().finally(() => { loadScores.busy = false; }); }   // a beta tester's first song: get the score list
+  if (isBeta() && scoreSet && scoreKey(s) && scoreSet.has(scoreKey(s))) groups.push('Score β');   // prototype: the app's own shape-note music
   $('#vTabs').innerHTML = groups.length > 1 ? groups.map((g, i) => `<button class="pp${i ? '' : ' now'}" data-g="${esc(g)}">${esc(g === 'Sheet Music' ? 'Music' : g)}</button>`).join('') : '';
   const wantChords = (viewerMode === 'chords' || !s.sheets.length) && s.chords.length;
   showSheetGroup(viewerMode === 'slides' && prFile(s) ? 'Slides' : wantChords ? 'Chords' : groups[0]);
@@ -7867,6 +7868,7 @@ async function accountMenu() {
 }
 const isAdmin = () => !!(auth.user && (auth.user.admin || auth.user.super));
 const isSuper = () => !!(auth.user && auth.user.super);
+const isBeta = () => isSuper() || !!(auth.user && auth.user.beta);   // beta testers: Score β
 // the shared song library (MIDI review, library check, slides, chord sheets) is looked after by Martindale's admins
 const isLibAdmin = () => isSuper() || (isAdmin() && (auth.user.church || HOME_CHURCH) === HOME_CHURCH);
 const isGuest = () => !!(auth.user && auth.user.guest);
@@ -8726,7 +8728,14 @@ $('#vcSide').addEventListener('click', e => {
       const open = glyph === 'E0A3' || glyph === 'E0A2';
       let k = deg; if (deg === 'fa') k = a['stem.dir'] === 'down' ? 'faDown' : 'faUp';
       return m.replace(/xlink:href="#E0A[0-4]-[^"]*"/, `xlink:href="#ah-${k}-${open ? 'w' : 'b'}"`);
-    });
+    }).replace(STEMRE, stemFix);
+  }
+  // stems are placed for a round note; on do's triangle (corners at the bottom) and ti's cone (corners at the top) the
+  // stem's end is moved onto the shape's corner, so it meets the note
+  const STEMRE = /(<use xlink:href="#ah-(do|ti)-[bw]" transform="translate\(([\d.-]+),\s*([\d.-]+)\) scale\(([\d.]+)[^"]*"\s*\/>\s*<\/g>\s*<g id="[^"]+" class="stem">\s*<path d=")M([\d.-]+) ([\d.-]+) L([\d.-]+) ([\d.-]+)"/g;
+  function stemFix(m, head, shape, hx, hy, sc, x1, y1, x2, y2) {
+    const at = +hy + (shape === 'do' ? 118 : -38) * +sc;   // the corner's height
+    return `${head}M${x1} ${Math.round(at)} L${x2} ${y2}"`;   // the end at the note (M) moved; the far end stays
   }
   root.ShapeMusic = { hymnal, keyFifths, meiFifths, shapeSvg, KEYS };
 })(window);
