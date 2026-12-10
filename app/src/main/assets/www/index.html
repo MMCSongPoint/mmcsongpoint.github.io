@@ -8643,8 +8643,9 @@ $('#vcSide').addEventListener('click', e => {
       const np = doc.createElement('part'), n = Math.max(...group.map(p => measures(p).length));
       for (let i = 0; i < n; i++) {
         const ms = group.map(p => measures(p)[i]).filter(Boolean); if (!ms.length) continue;
-        const nm = ms[0].cloneNode(false);
+        const nm = ms[0].cloneNode(false), rests = new Map();   // the first voice's rests, by where they start
         ms.forEach((m, gi) => {
+          let pos = 0;
           const r = role(group[gi].parentNode ? group[gi].getAttribute('id') : '');
           const voice = String(gi + 1), keepWords = isHi && gi === 0, len = dur(m);
           if (gi > 0) { const b = doc.createElement('backup'), d = doc.createElement('duration'); d.textContent = String(dur(ms[gi - 1])); b.appendChild(d); nm.appendChild(b); }
@@ -8655,7 +8656,18 @@ $('#vcSide').addEventListener('click', e => {
             if (e.nodeName === 'attributes') {
               const c = kid(e, 'clef'); if (c) { while (c.firstChild) c.removeChild(c.firstChild); const s = doc.createElement('sign'), l = doc.createElement('line'); s.textContent = clef[0]; l.textContent = clef[1]; c.appendChild(s); c.appendChild(l); }
             }
+            if (e.nodeName === 'backup') pos -= +txt(e, 'duration') || 0;
+            if (e.nodeName === 'forward') pos += +txt(e, 'duration') || 0;
             if (e.nodeName === 'note') {
+              const d = kid(e, 'chord') || kid(e, 'grace') ? 0 : +txt(e, 'duration') || 0, at = pos; pos += d;
+              // both voices resting together: one rest, in the middle of the staff (the second voice's becomes a gap)
+              if (kid(e, 'rest') && gi === 0) rests.set(at, { e, d });
+              if (kid(e, 'rest') && gi > 0 && rests.has(at) && rests.get(at).d === d) {
+                const f = doc.createElement('forward'), fd = doc.createElement('duration'), fv = doc.createElement('voice'); fd.textContent = String(d); fv.textContent = String(gi + 1); f.appendChild(fd); f.appendChild(fv);
+                nm.appendChild(f);
+                const r1 = kid(rests.get(at).e, 'rest'); if (r1 && !kid(r1, 'display-step')) { const ds = doc.createElement('display-step'), dO = doc.createElement('display-octave'); ds.textContent = clef[0] === 'F' ? 'D' : 'B'; dO.textContent = clef[0] === 'F' ? '3' : '4'; r1.appendChild(ds); r1.appendChild(dO); }
+                continue;
+              }
               let v = kid(e, 'voice'); if (!v) { v = doc.createElement('voice'); e.appendChild(v); } v.textContent = voice;
               let st = kid(e, 'stem'); if (!kid(e, 'rest')) { if (!st) { st = doc.createElement('stem'); const after = kid(e, 'type') || kid(e, 'voice'); e.insertBefore(st, after ? after.nextSibling : null); } st.textContent = gi === 0 ? 'up' : 'down'; }
               if (!keepWords) kids(e, 'lyric').forEach(l => e.removeChild(l));
