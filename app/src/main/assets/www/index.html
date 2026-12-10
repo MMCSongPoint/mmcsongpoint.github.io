@@ -8830,7 +8830,7 @@ function scoreRender(tk, xml, verse, nV, out) {
   const units = sco.wall ? 1920 : Math.round(Math.min(2400, Math.max(900, W * 2.2)));
   const opts = sco.wall ? { ...base, pageWidth: units, pageHeight: Math.round(units * 9 / 16), scale: 50, adjustPageHeight: true }
     : { ...base, pageWidth: units, pageHeight: 60000, scale: Math.max(10, Math.round(W / units * 100)), adjustPageHeight: true };
-  if (sco.shift) opts.transpose = (sco.shift < 0 ? '-' : '') + SC_IV[Math.abs(sco.shift)];
+  opts.transpose = sco.shift ? (sco.shift < 0 ? '-' : '') + SC_IV[Math.abs(sco.shift)] : '';   // always set: the engraver keeps the last one otherwise
   tk.setOptions(opts);
   if (!tk.loadData(new XMLSerializer().serializeToString(doc))) return '';
   const fifths = ShapeMusic.meiFifths(tk.getMEI()), pages = tk.getPageCount(), attr = id => tk.getElementAttr(id);
