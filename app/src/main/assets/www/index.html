@@ -3975,9 +3975,9 @@ function viewArr(f) {
 }
 // No arrangement saved: a hymn written as verses and one chorus is shown the way it's sung (and the way the slides
 // go), the chorus after every verse: Verse 1 → Chorus → Verse 2 → Chorus… ("Original" still shows it as written).
-function sungOrder(f) {
-  if (!chordChart || f !== chordFile) return null;
-  const secs = chartSections(chordChart), type = x => chordChart.blocks[x.i].type;
+function sungOrder(f) { return chordChart && f === chordFile ? sungOrderOf(chordChart) : null; }
+function sungOrderOf(chart) {
+  const chordChart = chart, secs = chartSections(chordChart), type = x => chordChart.blocks[x.i].type;
   if (chordChart.blocks.some(b => b.type === 'ref')) return null;   // the file already says where the chorus comes again
   const verses = secs.filter(x => type(x) === 'verse'), ch = secs.filter(x => type(x) === 'chorus'), other = secs.filter(x => !['verse', 'chorus'].includes(type(x)));
   // a heading or note before the first verse stays at the top; a bridge, tag or anything else: shown as written
@@ -5398,7 +5398,11 @@ async function prOrdered(s, deck) {
     labels = la.order.map(x => x.label); allLabels = [...new Set(sec.filter(Boolean))]; plain.how = 'arranged';
   } else try {
     const f = s.chords[0], chart = parseChordPro(await loadChordText(f)), arr = prArrFor(s, f);
-    labels = (arr ? resolveOrder(chart, arr.order) : chartSections(chart)).map(x => x.label);
+    // no arrangement saved: slides that already repeat a part (the chorus again) are in the order it's sung, so they
+    // stay as they are; otherwise a verse-and-chorus hymn goes in sung order (as its chord sheet shows it)
+    if (!arr) { const keys = sec.map(secKey), again = keys.some((k, i) => k && keys.indexOf(k) < i && keys[i - 1] !== k); if (again) return plain; }
+    const sung = arr ? null : sungOrderOf(chart);
+    labels = (arr ? resolveOrder(chart, arr.order) : sung ? sung.order : chartSections(chart)).map(x => x.label);
     allLabels = chartSections(chart).map(x => x.label);
     plain.how = arr ? 'arranged' : 'chords';
   } catch { return plain; }
