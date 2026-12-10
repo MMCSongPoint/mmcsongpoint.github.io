@@ -4181,7 +4181,7 @@ function chordStep(d) {
   afterKeyChange(s);
 }
 function afterKeyChange(s) {
-  render(); renderViewerKey(); drawChords();
+  render(); renderViewerKey(); drawChords(); scoreKeySync(s);
   if (now && now.song === s) applyShift();
   perfKeyChanged(s);
 }
@@ -8810,8 +8810,13 @@ function verovioLib() {
 }
 const scoreXmls = new Map(), SC_IV = ['', 'm2', 'M2', 'm3', 'M3', 'P4', 'A4'];
 let sco = { key: '', part: store.get('scorePart', ''), shift: 0, wall: false, verse: 1 };
+// the score's key is the song's key setting (the key button, the chord sheet's −/＋): the starting note follows it, and
+// a change on any of them shows here; a song with no written key keeps its own shift
+const scoreBase = s => s.musicKey && keyIndex(s.musicKey) >= 0 ? pitchOf(keyIndex(s.musicKey)) : null;
+function scoreKeySync(s) { if (vSheet === 'Score β' && viewing === s && $('#viewer').classList.contains('show')) scoreShow(s); }
 async function scoreShow(s) {
   if (sco.key !== s.key) sco = { key: s.key, part: store.get('scorePart', ''), shift: 0, wall: sco.wall, verse: 1 };
+  const kb = scoreBase(s); if (kb != null) { let d = ((songKeyState(s).p - kb) % 12 + 12) % 12; if (d > 6) d -= 12; sco.shift = d; }
   const box = $('#vPages'); $('#vBody').scrollTo(0, 0);
   box.innerHTML = `<div class="scbar">${['S', 'A', 'T', 'B'].map(p => `<button class="pbtn ghost${sco.part === p ? ' on' : ''}" data-scp="${p}" title="Show my part in colour">${p}</button>`).join('')}
     <button class="pbtn ghost" data-sck="-1" title="Lower">−</button><span id="scKey" style="min-width:64px;text-align:center"></span><button class="pbtn ghost" data-sck="1" title="Higher">＋</button>
@@ -8854,7 +8859,11 @@ $('#vPages').addEventListener('click', e => {
   const b = e.target.closest('[data-scp],[data-sck],[data-scw],[data-scv]'); if (!b || vSheet !== 'Score β') return;
   if (b.dataset.scv) sco.verse = +b.dataset.scv;
   if (b.dataset.scp) { sco.part = sco.part === b.dataset.scp ? '' : b.dataset.scp; store.set('scorePart', sco.part); }
-  if (b.dataset.sck) sco.shift = Math.max(-6, Math.min(6, sco.shift + +b.dataset.sck));
+  if (b.dataset.sck) {
+    const ns = Math.max(-6, Math.min(6, sco.shift + +b.dataset.sck)), kb = scoreBase(viewing);
+    if (kb != null) { if (ns) keyOverrides.set(viewing.key, kb + ns); else keyOverrides.delete(viewing.key); afterKeyChange(viewing); return; }
+    sco.shift = ns;
+  }
   if (b.dataset.scw) sco.wall = !sco.wall;
   scoreShow(viewing);
 });
@@ -9419,9 +9428,9 @@ $('#wheelDone').onclick = () => {
   const base = wheelSong.musicKey && keyIndex(wheelSong.musicKey) >= 0 ? pitchOf(keyIndex(wheelSong.musicKey)) : -1;
   if (wheelIdx === base) keyOverrides.delete(wheelSong.key); else keyOverrides.set(wheelSong.key, wheelIdx);
   const loaded = now && now.song === wheelSong, s = wheelSong;
-  closeWheel(); render(); if (loaded) applyShift(); renderViewerKey(); drawChords(); perfKeyChanged(s);
+  closeWheel(); render(); if (loaded) applyShift(); renderViewerKey(); drawChords(); scoreKeySync(s); perfKeyChanged(s);
 };
-$('#wheelReset').onclick = () => { const loaded = now && now.song === wheelSong, s = wheelSong; keyOverrides.delete(wheelSong.key); closeWheel(); render(); if (loaded) applyShift(); renderViewerKey(); drawChords(); perfKeyChanged(s); };
+$('#wheelReset').onclick = () => { const loaded = now && now.song === wheelSong, s = wheelSong; keyOverrides.delete(wheelSong.key); closeWheel(); render(); if (loaded) applyShift(); renderViewerKey(); drawChords(); scoreKeySync(s); perfKeyChanged(s); };
 $('#wheelBox').addEventListener('click', e => { if (e.target.id === 'wheelBox') closeWheel(); });
 
 // Settings › Copy web app link
