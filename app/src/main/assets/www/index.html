@@ -8760,8 +8760,7 @@ async function scoreShow(s) {
   const box = $('#vPages'); $('#vBody').scrollTo(0, 0);
   box.innerHTML = `<div class="scbar">${['S', 'A', 'T', 'B'].map(p => `<button class="pbtn ghost${sco.part === p ? ' on' : ''}" data-scp="${p}" title="Show my part in colour">${p}</button>`).join('')}
     <button class="pbtn ghost" data-sck="-1" title="Lower">−</button><span id="scKey" style="min-width:64px;text-align:center"></span><button class="pbtn ghost" data-sck="1" title="Higher">＋</button>
-    <button class="pbtn ghost${sco.wall ? ' on' : ''}" data-scw="1" title="As slides for the projector (16:9)">Projector</button><small>Beta: drawn by the app</small></div>
-    <div class="scbar" id="scVerses"></div><div id="scOut"><div class="vmsg">Getting the score…</div></div>`;
+    <button class="pbtn ghost${sco.wall ? ' on' : ''}" data-scw="1" title="As slides for the projector (16:9)">Projector</button><small>Beta: drawn by the app</small></div><div id="scOut"><div class="vmsg">Getting the score…</div></div>`;
   try {
     let xml = scoreXmls.get(s.key);
     if (!xml) { const [b, n] = scoreKey(s).split('|'); const r = await api('scoreXml', { book: b, num: n }); if (!r.ok) throw new Error(r.error || 'No score'); xml = r.xml; scoreXmls.set(s.key, xml); }
@@ -8774,10 +8773,8 @@ async function scoreShow(s) {
 function scoreDraw(tk, xml) {
   const out = $('#scOut'); if (!out) return;
   const nV = Math.max(1, ...[...xml.matchAll(/<lyric[^>]*\bnumber="(\d+)"/g)].map(m => +m[1]));
-  if (sco.verse > nV) sco.verse = 1;
-  $('#scVerses').innerHTML = nV > 1 ? (sco.wall ? '<small style="margin:0">Projector: each verse in turn</small>' : [...Array(nV)].map((_, i) => `<button class="pbtn ghost${sco.verse === i + 1 ? ' on' : ''}" data-scv="${i + 1}">Verse ${i + 1}</button>`).join('') + `<button class="pbtn ghost${!sco.verse ? ' on' : ''}" data-scv="0">All</button>`) : '';
-  // the projector: verse 1's slides, then verse 2's…; otherwise the verse picked (or all)
-  const verses = sco.wall ? [...Array(nV)].map((_, i) => i + 1) : [sco.verse];
+  // one verse after another (verse 1 through the song, then verse 2…), on the screen and on the projector
+  const verses = [...Array(nV)].map((_, i) => i + 1);
   let html = '';
   for (const v of verses) html += scoreRender(tk, xml, v, nV, out);
   out.innerHTML = html || '<div class="vmsg">The engraver couldn\'t read this score.</div>';
@@ -8797,7 +8794,7 @@ function scoreRender(tk, xml, verse, nV, out) {
   let html = '';
   const fit = svg => svg.replace(/<svg([^>]*?)\swidth="([\d.]+)px"\s+height="([\d.]+)px"/, (m, a, w, h) => `<svg${a} viewBox="0 0 ${w} ${h}" data-w="${w}"`);   // scalable: a viewBox, no fixed size
   for (let i = 1; i <= pages; i++) { const svg = fit(ShapeMusic.shapeSvg(tk.renderToSVG(i), attr, fifths)); html += sco.wall ? `<div class="scwall">${svg}</div>` : svg; }
-  return (sco.wall && nV > 1 ? `<small style="display:block;color:var(--muted);margin:6px 2px">Verse ${verse}</small>` : '') + html;
+  return (nV > 1 ? `<small style="display:block;color:var(--muted);margin:10px 2px 6px;font-weight:600">Verse ${verse}</small>` : '') + html;
 }
 $('#vPages').addEventListener('click', e => {
   const b = e.target.closest('[data-scp],[data-sck],[data-scw],[data-scv]'); if (!b || vSheet !== 'Score β') return;
