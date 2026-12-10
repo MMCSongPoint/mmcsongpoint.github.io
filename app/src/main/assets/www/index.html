@@ -6418,23 +6418,39 @@ function showSheetGroup(label) {
 // ---- Review Slides (library admins): the songs whose slides aren't approved yet, one at a time: songs on upcoming
 // song lists first, then songs we know, then the rest by book and number. Each slide shows with its part (changeable) and
 // that part's words from the chord sheet; ✓ approves and goes on, Skip leaves it for later, ⚑ puts it in the Slides Queue.
-const rvs = { queue: [], i: 0, cur: null, skipped: new Set(store.get('rvsSkipped', [])), book: store.get('rvsBook', ''), seq: 0 };
+const rvs = { queue: [], i: 0, cur: null, skipped: new Set(store.get('rvsSkipped', [])), book: store.get('rvsBook', ''), seq: 0, fixes: new Map(Object.entries(store.get('rvsFixes', {}))) };
+// songs sent to be fixed (from the Slides Queue): a waiting one stays out of the list, a fixed one comes back first
+const rvsFixKey = s => s.title + '|' + s.collection;
+async function rvsLoadFixes() {
+  try {
+    const r = await api('slideFixes'); if (!r.ok) return;
+    const m = new Map(); for (const x of r.fixes) { const k = x.title + '|' + x.book, o = m.get(k); if (!o || (x.at || '') > (o.at || '')) m.set(k, x); }
+    rvs.fixes = m; store.set('rvsFixes', Object.fromEntries(m));
+    let un = false; for (const s of songs) if (rvs.skipped.has(s.key) && m.has(rvsFixKey(s))) { rvs.skipped.delete(s.key); un = true; }   // flagged before this: it follows the queue now
+    if (un) store.set('rvsSkipped', [...rvs.skipped]);
+    if ($('#rvsPanel').classList.contains('show') && !rvs.cur) { rvs.queue = rvsQueue(); rvs.i = 0; rvsShow(); }
+    else if ($('#rvsPanel').classList.contains('show')) { const cur = rvs.queue[rvs.i]; rvs.queue = rvsQueue(); const j = cur ? rvs.queue.findIndex(x => x.s.key === cur.s.key) : -1; rvs.i = j >= 0 ? j : 0; if (j < 0) rvsShow(); }
+  } catch {}
+}
+const rvsFix = s => rvs.fixes.get(rvsFixKey(s));
+const rvsFixed = s => { const f = rvsFix(s); return f && f.status === 'done' && f.done && Date.now() - new Date(f.done).getTime() < 90 * 864e5; };
 function rvsQueue() {
   const today = new Date().toISOString().slice(0, 10), soon = new Map();
   for (const n of notes) if (n.date && n.date >= today) for (const r of n.songs || []) if (!soon.has(r.key) || soon.get(r.key) > n.date) soon.set(r.key, n.date);
   const order = c => { const i = CFG.collectionOrder.indexOf(c); return i < 0 ? 99 : i; };
-  return songs.filter(s => slidesUnchecked(s) && !rvs.skipped.has(s.key) && (!rvs.book || s.collection === rvs.book)).sort((a, b) => {
+  return songs.filter(s => slidesUnchecked(s) && !rvs.skipped.has(s.key) && (rvsFix(s) || {}).status !== 'waiting' && (!rvs.book || s.collection === rvs.book)).sort((a, b) => {
+    if (rvsFixed(a) !== rvsFixed(b)) return rvsFixed(a) ? -1 : 1;
     const da = soon.get(a.key), db = soon.get(b.key);
     if (!!da !== !!db) return da ? -1 : 1; if (da && db && da !== db) return da < db ? -1 : 1;
     if (isKnown(a) !== isKnown(b)) return isKnown(a) ? -1 : 1;
     return order(a.collection) - order(b.collection) || (parseInt(a.number) || 9999) - (parseInt(b.number) || 9999) || a.title.localeCompare(b.title);
-  }).map(s => ({ s, why: soon.has(s.key) ? 'On the song list for ' + new Date(soon.get(s.key) + 'T12:00').toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) : isKnown(s) ? 'A song we know' : '' }));
+  }).map(s => ({ s, why: rvsFixed(s) ? 'Fixed: check again' : soon.has(s.key) ? 'On the song list for ' + new Date(soon.get(s.key) + 'T12:00').toLocaleDateString(undefined, { month: 'short', day: 'numeric' }) : isKnown(s) ? 'A song we know' : '' }));
 }
 function openReviewSlides() {
   closeDrawer(); loadSlidesApproved(); loadSlideSecs();
   const books = [...new Set(songs.filter(s => slidesUnchecked(s)).map(s => s.collection))];
   $('#rvsBook').innerHTML = `<option value="">All books</option>` + books.map(b => `<option${b === rvs.book ? ' selected' : ''}>${esc(b)}</option>`).join('');
-  rvs.queue = rvsQueue(); rvs.i = 0; openPanel('rvsPanel'); rvsShow();
+  rvs.queue = rvsQueue(); rvs.i = 0; openPanel('rvsPanel'); rvsShow(); rvsLoadFixes();
 }
 async function rvsShow() {
   const box = $('#rvsBody'), x = rvs.queue[rvs.i], my = ++rvs.seq;
@@ -6470,7 +6486,7 @@ async function rvsAct(a) {
     if (!note) { ta.focus(); return toast('Write what\'s wrong first, then tap Needs Fixing'); }
     try { const r = await api('slideFix', { title: x.s.title, book: x.s.collection, note }); if (!r.ok) return toast(r.error || 'Couldn\'t save it'); } catch { return toast('Connect to the internet to save it'); }
     delete rvs.notes[x.s.key]; ta.value = '';
-    toast('In the Slides Queue to be fixed, with your note'); rvs.skipped.add(x.s.key); store.set('rvsSkipped', [...rvs.skipped]); rvs.i++; return rvsShow();
+    toast('In the Slides Queue to be fixed, with your note'); rvs.fixes.set(rvsFixKey(x.s), { title: x.s.title, book: x.s.collection, status: 'waiting', at: new Date().toISOString() }); store.set('rvsFixes', Object.fromEntries(rvs.fixes)); rvs.i++; return rvsShow();
   }
   if (a === 'ok') {
     const f = prFile(x.s); if (!f) return;

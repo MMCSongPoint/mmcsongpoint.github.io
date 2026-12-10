@@ -91,7 +91,7 @@ var VISITOR_OK = ['me', 'perfJoin', 'perfSend', 'perfPoll', 'perfState', 'file',
   'slidesApproved', 'mp3Approved', 'getKnown', 'getTuneMains', 'getKeyChecks', 'churchChords', 'getTextDocs', 'slideImagesIndex', 'slideChordsIndex', 'slideChordsGet'];
 var SUPER_ONLY = ['slideQueue', 'slideQueueSet', 'slideQueueNotify', 'restoreFiles', 'archiveFiles', 'scoresIndex', 'activityStats', 'activityClear', 'logRecords', 'deleteLog', 'mp3Issues', 'mp3Review', 'mp3IssueDelete', 'getIgnored', 'setIgnored', 'setTextDoc'];
 var LIBRARY_ADMIN = ['ssInbox', 'setIgnored', 'setTextDoc', 'setSlidesApproved', 'setSlideSections', 'slideImagesRun', 'slideChordsSave', 'slideImagesIndexBuild',
-  'slideImagesShare', 'slideImagesStatus', 'verseCountsBuild', 'slideImagesDedupe', 'mp3Review', 'mp3IssueDelete', 'setTuneMain', 'slideFix'];
+  'slideImagesShare', 'slideImagesStatus', 'verseCountsBuild', 'slideImagesDedupe', 'mp3Review', 'mp3IssueDelete', 'setTuneMain', 'slideFix', 'slideFixes'];
 var CHORDS_FOLDER = '1ep5r5BFyVg9Wu9tZvkEKQwcZc4Lm2tGQ';   // Chord Pro (one subfolder per book): uploaded chord sheets go here
 var SHARED_SLIDES_FOLDER = '1A_h83VBsar3VD4j2LQ2js8sbdrBAIGQc';   // built PowerPoints are saved here (PowerPoint Presentations)
 
@@ -410,7 +410,7 @@ function activityStats_() {
 }
 
 // ------------------------------------------------------------------ request handling
-function doGet() { return json_({ ok: true, app: 'MMC SongPoint server', version: 104 }); }
+function doGet() { return json_({ ok: true, app: 'MMC SongPoint server', version: 105 }); }
 
 function doPost(e) {
   var d;
@@ -570,6 +570,7 @@ function handle_(d) {
   if (a === 'slideQueue') return slideQueue_();
   if (a === 'slideQueueSet') return slideQueueSet_(d);
   if (a === 'slideFix') return slideFix_(me, d);
+  if (a === 'slideFixes') return slideFixes_();
   if (a === 'slideQueueNotify') return slideQueueNotify_(d);
   if (a === 'archiveFiles') return archiveFiles_(me, d);
   if (a === 'restoreFiles') return restoreFiles_(d);
@@ -2791,6 +2792,19 @@ function slideQueueSet_(d) {
   var st = { done: 'done', remove: 'removed', waiting: 'waiting' }[d.status]; if (!st) return { ok: false, error: 'Bad status.' };
   tab_(SQ, SQHEAD).getRange(x.row, 10, 1, 2).setValues([[st, st === 'waiting' ? '' : new Date()]]);
   return slideQueue_();
+}
+// Review Slides: the songs sent to be fixed, and whether each is fixed yet (a waiting one stays out of the review list;
+// a done one comes back to be checked). Marked done in the Slides Queue, or when the song's PowerPoint is replaced.
+function slideFixes_() {
+  var rows = slideQueueRows_().filter(function (r) { return /^Fix the slides/.test(r.note) && r.status !== 'removed'; }), sh = tab_(SQ, SQHEAD), folders = {};
+  rows.forEach(function (r) {
+    if (r.status !== 'waiting') return;
+    try {
+      var f = folders[r.book] || (folders[r.book] = ssSubfolder_(SLIDES_SRC, r.book)), have = ssExisting_(f, r.title, /\.pptx?$/i);
+      if (have && have.getLastUpdated().getTime() > new Date(r.at).getTime()) { r.status = 'done'; r.done = new Date().toISOString(); sh.getRange(r.row, 10, 1, 2).setValues([['done', new Date()]]); }
+    } catch (e) {}
+  });
+  return { ok: true, fixes: rows.map(function (r) { return { title: r.title, book: r.book, status: r.status, at: r.at, done: r.done }; }) };
 }
 // Review Slides: a song whose slides need fixing goes into the Slides Queue with what's wrong (done when its PowerPoint changes)
 function slideFix_(me, d) {
