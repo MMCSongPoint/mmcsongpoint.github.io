@@ -15,7 +15,7 @@ var UHEAD = ['Username', 'Name', 'Admin', 'Salt', 'Hash', 'Must change password'
 // The app serves several churches in the district. Each user belongs to one; each church has its own song lists and usage,
 // Songs We Know, saved keys, arrangements, admins and CCLI number, and sees the books the Super Admin picks for it, in its
 // own colour and app name (no books picked = no books). The song library itself is shared. Martindale (the home church) looks after the library.
-var SUPER = ['jadon1676'], HOME_CHURCH = 'martindale';
+var SUPER = ['jadon1676', 'tyrell401'], HOME_CHURCH = 'martindale';
 var DEFAULT_CHURCHES = [
   { id: 'martindale', name: 'Martindale Mennonite', appName: 'SongPoint', accent: '', books: null },
   { id: 'cambridge', name: 'Cambridge Mennonite', appName: 'Cambridge SongPoint', accent: '#0071bb', books: null },
@@ -410,7 +410,7 @@ function activityStats_() {
 }
 
 // ------------------------------------------------------------------ request handling
-function doGet() { return json_({ ok: true, app: 'MMC SongPoint server', version: 107 }); }
+function doGet() { return json_({ ok: true, app: 'MMC SongPoint server', version: 108 }); }
 
 function doPost(e) {
   var d;
