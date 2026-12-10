@@ -75,7 +75,8 @@
   .scbar small { color: var(--muted); margin-left: auto; }
   #scOut > svg { width: 100%; height: auto; display: block; background: #fff; border-radius: 6px; margin-bottom: 8px; }
   #scOut .scwall { aspect-ratio: 16 / 9; background: #fff; border-radius: 6px; margin-bottom: 10px; display: flex; align-items: center; justify-content: center; overflow: hidden; }
-  #scOut .scwall > svg { width: 100%; height: auto; max-height: 100%; margin: 0; display: block; }
+  #scOut .scwall > svg { width: 100%; height: 100%; margin: 0; display: block; background: transparent; }
+  #scOut { overflow: hidden; }
   .vcmodes { display: flex; gap: 6px; margin-bottom: 10px; overflow-x: auto; scrollbar-width: none; } .vcmodes button { flex: 1 0 auto; white-space: nowrap; padding-left: 14px; padding-right: 14px; }
   #vcPanel.vcplain .vcread, #vcPanel.vcplain #vcCanvas { display: none; }
   .vcmodes button.on { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
@@ -8765,7 +8766,8 @@ function scoreDraw(tk, xml) {
   const fifths = ShapeMusic.meiFifths(tk.getMEI()), pages = tk.getPageCount(), attr = id => tk.getElementAttr(id);
   $('#scKey').textContent = (ShapeMusic.KEYS[fifths + 7] || '').replace('b', '♭').replace('#', '♯') + (sco.shift ? ` (${sco.shift > 0 ? '+' : ''}${sco.shift})` : '');
   let html = '';
-  for (let i = 1; i <= pages; i++) { const svg = ShapeMusic.shapeSvg(tk.renderToSVG(i), attr, fifths); html += sco.wall ? `<div class="scwall">${svg}</div>` : svg; }
+  const fit = svg => svg.replace(/<svg([^>]*?)\swidth="([\d.]+)px"\s+height="([\d.]+)px"/, (m, a, w, h) => `<svg${a} viewBox="0 0 ${w} ${h}" data-w="${w}"`);   // scalable: a viewBox, no fixed size
+  for (let i = 1; i <= pages; i++) { const svg = fit(ShapeMusic.shapeSvg(tk.renderToSVG(i), attr, fifths)); html += sco.wall ? `<div class="scwall">${svg}</div>` : svg; }
   out.innerHTML = html;
 }
 $('#vPages').addEventListener('click', e => {
