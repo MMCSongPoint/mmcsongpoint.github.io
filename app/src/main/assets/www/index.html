@@ -2222,7 +2222,7 @@ class MidiPlayer extends EventTarget {
     (pre || fetch(url).then(r => { if (!r.ok) throw new Error(r.status); return r.arrayBuffer(); })).then(ab => {
       if (this._token !== me) return;
       this.song = parseMidi(ab); this.voices = this.song.voices; this.readyState = 4; try { this._prep(); } catch {}
-      try { slurHook(this); } catch {}
+      // slurred playback is turned off (it sounded awkward); slurHook(this) turns it back on
       ['loadedmetadata', 'durationchange', 'loadeddata', 'canplay', 'canplaythrough'].forEach(e => this._emit(e));
       if (this._wantPlay) { this._wantPlay = false; this.play(); }
     }).catch(() => { if (this._token === me) { this._wantPlay = false; this._emit('error'); } });
