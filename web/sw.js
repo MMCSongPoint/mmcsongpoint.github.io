@@ -4,7 +4,7 @@ const SHELL = 'songpoint-shell-' + VERSION;
 const FILES = 'songpoint-files-v1';
 const SHELL_FILES = ['./', 'index.html', 'config.js', 'keys.js', 'verses.js', 'known.js', 'buildlog.js', 'web.js', 'topics.js', 'projector.html', 'manifest.webmanifest',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png',
-  'vendor/pdf.min.mjs', 'vendor/pdf.worker.min.mjs', 'fonts/dancing-script-500.woff2', 'fonts/montserrat-300.woff2'];
+  'vendor/pdf.min.mjs', 'vendor/pdf.worker.min.mjs', 'fonts/dancing-script-500.woff2', 'fonts/montserrat-300.woff2', 'fonts/tinos-400.woff2', 'fonts/tinos-700.woff2'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(SHELL).then(c => c.addAll(SHELL_FILES)).then(() => self.skipWaiting()));
