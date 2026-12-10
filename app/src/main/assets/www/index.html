@@ -226,7 +226,9 @@
   .listbanner { padding: 12px 14px; border-bottom: 1px solid var(--line); } .listbanner b { font-size: 17px; display: block; } .listbanner small { color: var(--muted); }
   .listbanner button { margin-top: 8px; }
   /* Review Slides: one song at a time, every slide with its part and the chord sheet's words; the buttons stay at the bottom */
-  #rvsPanel .pbody { padding-bottom: 90px; }
+  #rvsPanel .pbody { padding-bottom: 170px; }
+  #rvsNote { width: 100%; box-sizing: border-box; min-height: 44px; max-height: 30vh; resize: vertical; padding: 9px 12px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); color: var(--text); font: inherit; font-size: 15px; margin-bottom: 8px; display: block; }
+  .rvsflag { margin-left: auto; padding: 2px 8px; font-size: 12px; }
   .rvsbar { position: absolute; left: 0; right: 0; bottom: 0; display: flex; gap: 8px; padding: 10px 12px calc(10px + env(safe-area-inset-bottom)); background: var(--panel); border-top: 1px solid var(--line); z-index: 3; }
   .rvsbar .pbtn { flex: 1; padding-left: 6px; padding-right: 6px; } .rvsbar [data-r=back] { flex: 0 0 48px; } .rvsbar [data-r=ok] { flex: 1.6; }
   .rvshead { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; margin: 4px 0 10px; }
@@ -1625,7 +1627,8 @@
     <select id="rvsBook" aria-label="Book" style="margin-left:auto;max-width:42vw"></select>
   </div>
   <div class="pbody" id="rvsBody"></div>
-  <div class="rvsbar" id="rvsBar">
+  <div class="rvsbar" id="rvsBar" style="flex-wrap:wrap">
+    <textarea id="rvsNote" rows="2" placeholder="What's wrong? e.g. Slide 3: “grace” is spelled wrong. (Tap ⚑ on a slide to note its number.)"></textarea>
     <button class="pbtn ghost" data-r="back" title="The song before (←)">◀</button>
     <button class="pbtn ghost" data-r="fix" title="Put it in the Slides Queue to be fixed">⚑ Needs Fixing</button>
     <button class="pbtn ghost" data-r="skip" title="Leave it for later (S)">Skip</button>
@@ -6435,6 +6438,7 @@ function openReviewSlides() {
 }
 async function rvsShow() {
   const box = $('#rvsBody'), x = rvs.queue[rvs.i], my = ++rvs.seq;
+  rvs.notes = rvs.notes || {}; $('#rvsNote').value = x ? rvs.notes[x.s.key] || '' : ''; $('#rvsNote').style.display = x ? '' : 'none';
   if (!x) { rvs.cur = null; box.innerHTML = `<div class="empty"><b>All caught up</b>${rvs.skipped.size ? `${rvs.skipped.size} skipped. <button class="pbtn ghost" id="rvsUnskip">Show the skipped songs again</button>` : 'Every song\'s slides are approved.'}</div>`; return; }
   const s = x.s, left = rvs.queue.length - rvs.i;
   box.innerHTML = `<div class="rvshead"><b>${esc(s.title)}</b><small>${esc(bookShort(s.collection))}${s.number ? ' ' + esc(s.number) : ''} · ${left} to go</small>${x.why ? `<span class="why">${esc(x.why)}</span>` : ''}<button class="pbtn ghost" id="rvsOpen" style="margin-left:auto">Open Song</button></div><div class="vmsg">Getting the slides…</div>`;
@@ -6454,7 +6458,7 @@ function rvsDraw() {
     return blk.lines.filter(l => l.kind === 'lyric').map(l => esc(l.segs.map(z => z[1]).join('').replace(/\s+-\s+/g, '').replace(/\s+/g, ' ').trim())).join('<br>');
   };
   $('#rvsBody').lastElementChild.outerHTML = `<div class="rvsgrid">${d.imgs.map((src, i) => `<div class="rvscard" data-n="${i}"><img src="${src}" alt="Slide ${i + 1}" loading="lazy">
-    <div class="rvsmeta"><span>${i + 1}</span>${svSecPick(cur, d.sections[i] || '')}</div><div class="rvswords">${words(d.sections[i] || '')}</div></div>`).join('')}</div>`;
+    <div class="rvsmeta"><span>${i + 1}</span>${svSecPick(cur, d.sections[i] || '')}<button class="pbtn ghost rvsflag" data-flag="${i + 1}" title="Note something wrong on this slide">⚑</button></div><div class="rvswords">${words(d.sections[i] || '')}</div></div>`).join('')}</div>`;
 }
 async function rvsAct(a) {
   const x = rvs.queue[rvs.i];
@@ -6462,9 +6466,11 @@ async function rvsAct(a) {
   if (!x) return;
   if (a === 'skip') { rvs.skipped.add(x.s.key); store.set('rvsSkipped', [...rvs.skipped]); rvs.i++; return rvsShow(); }
   if (a === 'fix') {
-    const note = prompt(`What's wrong with the slides for “${x.s.title}”?`, ''); if (note === null) return;
-    try { const r = await api('slideFix', { title: x.s.title, book: x.s.collection, note: note.trim() }); if (!r.ok) return toast(r.error || 'Couldn\'t save it'); } catch { return toast('Connect to the internet to save it'); }
-    toast('In the Slides Queue to be fixed'); rvs.skipped.add(x.s.key); store.set('rvsSkipped', [...rvs.skipped]); rvs.i++; return rvsShow();
+    const ta = $('#rvsNote'), note = ta.value.trim();
+    if (!note) { ta.focus(); return toast('Write what\'s wrong first, then tap Needs Fixing'); }
+    try { const r = await api('slideFix', { title: x.s.title, book: x.s.collection, note }); if (!r.ok) return toast(r.error || 'Couldn\'t save it'); } catch { return toast('Connect to the internet to save it'); }
+    delete rvs.notes[x.s.key]; ta.value = '';
+    toast('In the Slides Queue to be fixed, with your note'); rvs.skipped.add(x.s.key); store.set('rvsSkipped', [...rvs.skipped]); rvs.i++; return rvsShow();
   }
   if (a === 'ok') {
     const f = prFile(x.s); if (!f) return;
@@ -6481,7 +6487,13 @@ async function rvsAct(a) {
 $('#dReviewSlides').onclick = openReviewSlides;
 $('#rvsBar').onclick = e => { const b = e.target.closest('[data-r]'); if (b) rvsAct(b.dataset.r); };
 $('#rvsBook').onchange = () => { rvs.book = $('#rvsBook').value; store.set('rvsBook', rvs.book); rvs.queue = rvsQueue(); rvs.i = 0; rvsShow(); };
+$('#rvsNote').addEventListener('input', () => { const x = rvs.queue[rvs.i]; if (x) { rvs.notes = rvs.notes || {}; rvs.notes[x.s.key] = $('#rvsNote').value; } });
 $('#rvsBody').addEventListener('click', e => {
+  const fl = e.target.closest('[data-flag]');
+  if (fl) {   // start a line in the note for this slide
+    const ta = $('#rvsNote'), v = ta.value.replace(/\s+$/, ''); ta.value = (v ? v + '\n' : '') + `Slide ${fl.dataset.flag}: `;
+    ta.dispatchEvent(new Event('input')); ta.focus(); ta.setSelectionRange(ta.value.length, ta.value.length); return;
+  }
   if (e.target.closest('#rvsUnskip')) { rvs.skipped.clear(); store.set('rvsSkipped', []); rvs.queue = rvsQueue(); rvs.i = 0; return rvsShow(); }
   if (e.target.closest('#rvsOpen') && rvs.queue[rvs.i]) { const vm = viewerMode; openViewer(rvs.queue[rvs.i].s, false, null, 'slides'); viewerMode = vm; }
 });
