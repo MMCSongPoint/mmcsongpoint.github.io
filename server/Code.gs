@@ -89,7 +89,7 @@ var GUEST_BLOCKED = ['setChurchLogo', 'listLink', 'setPhoto', 'shareSong', 'shar
 // A visitor (joined by QR code, no account) can only follow the performance they joined.
 var VISITOR_OK = ['me', 'perfJoin', 'perfSend', 'perfPoll', 'perfState', 'file', 'slideDeck', 'deckFile', 'slideLive', 'getArrangements', 'slideSections',
   'slidesApproved', 'mp3Approved', 'getKnown', 'getTuneMains', 'getKeyChecks', 'churchChords', 'getTextDocs', 'slideImagesIndex', 'slideChordsIndex', 'slideChordsGet'];
-var SUPER_ONLY = ['slideQueue', 'slideQueueSet', 'slideQueueNotify', 'restoreFiles', 'archiveFiles', 'scoresIndex', 'activityStats', 'activityClear', 'logRecords', 'deleteLog', 'mp3Issues', 'mp3Review', 'mp3IssueDelete', 'getIgnored', 'setIgnored', 'setTextDoc'];
+var SUPER_ONLY = ['slideQueue', 'slideQueueSet', 'slideQueueNotify', 'restoreFiles', 'archiveFiles', 'scoresIndex', 'activityStats', 'activityClear', 'logRecords', 'deleteLog', 'mp3Issues', 'mp3Review', 'mp3IssueDelete', 'getIgnored', 'setIgnored', 'setTextDoc', 'scoreXml'];
 var LIBRARY_ADMIN = ['ssInbox', 'setIgnored', 'setTextDoc', 'setSlidesApproved', 'setSlideSections', 'slideImagesRun', 'slideChordsSave', 'slideImagesIndexBuild',
   'slideImagesShare', 'slideImagesStatus', 'verseCountsBuild', 'slideImagesDedupe', 'mp3Review', 'mp3IssueDelete', 'setTuneMain', 'slideFix', 'slideFixes'];
 var CHORDS_FOLDER = '1ep5r5BFyVg9Wu9tZvkEKQwcZc4Lm2tGQ';   // Chord Pro (one subfolder per book): uploaded chord sheets go here
@@ -410,7 +410,7 @@ function activityStats_() {
 }
 
 // ------------------------------------------------------------------ request handling
-function doGet() { return json_({ ok: true, app: 'MMC SongPoint server', version: 105 }); }
+function doGet() { return json_({ ok: true, app: 'MMC SongPoint server', version: 106 }); }
 
 function doPost(e) {
   var d;
@@ -567,6 +567,7 @@ function handle_(d) {
   if (a === 'activityStats') return activityStats_();
   if (a === 'activityClear') return activityClear_(d);
   if (a === 'scoresIndex') return scoresIndex_(d);
+  if (a === 'scoreXml') return scoreXml_(d);
   if (a === 'slideQueue') return slideQueue_();
   if (a === 'slideQueueSet') return slideQueueSet_(d);
   if (a === 'slideFix') return slideFix_(me, d);
@@ -1887,6 +1888,23 @@ function restoreFiles_(d) {
 // Library check: which hymns have a score (SongPoint › Hymnal Scores › <book> › "NNN Title.mxl"), and the copyright list
 // (Hymnal Scores › _tools › copyright.csv: Book, No., Status, Note) of hymns whose score wasn't made, or was made with a
 // part left out, because of copyright. Kept for 15 minutes.
+// one hymn's score, unzipped (the MusicXML inside the .mxl): for the app's own shape-note music (prototype)
+function scoreXml_(d) {
+  var want = String(d.book || ''), num = String(d.num || '').replace(/^0+/, ''); if (!want || !num) return { ok: false, error: 'No song given.' };
+  var BK = { sfp: 'sfp', songsoffaithandpraise: 'sfp', zp: 'zp', zionspraises: 'zp', zionpraises: 'zp', ch: 'ch', christianhymnal: 'ch' };
+  var it = home_().getFoldersByName('Hymnal Scores'); if (!it.hasNext()) return { ok: false, error: 'There\'s no Hymnal Scores folder in SongPoint.' };
+  var fi = it.next().getFolders(), re = new RegExp('^0*' + num + '\\b.*\\.mxl$', 'i');
+  while (fi.hasNext()) {
+    var b = fi.next(); if (BK[b.getName().toLowerCase().replace(/[^a-z]/g, '')] !== want) continue;
+    var hits = driveAll_("'" + b.getId() + "' in parents and trashed = false and name contains '" + num + "'", 'id,name,modifiedTime').filter(function (f) { return re.test(f.name); });
+    if (!hits.length) return { ok: false, error: 'No score for that song.' };
+    var f = DriveApp.getFileById(hits[0].id), parts = Utilities.unzip(f.getBlob().setContentType('application/zip'));
+    var x = parts.filter(function (p) { return !/^META-INF\//i.test(p.getName()) && /\.(musicxml|xml)$/i.test(p.getName()); })[0];
+    if (!x) return { ok: false, error: 'That score file has no music in it.' };
+    return { ok: true, name: hits[0].name, mod: hits[0].modifiedTime, xml: x.getDataAsString('UTF-8') };
+  }
+  return { ok: false, error: 'No scores folder for that book.' };
+}
 function scoresIndex_(d) {
   var c = CacheService.getScriptCache(), hit = !d.fresh && c.get('scoresIndex'); if (hit) return JSON.parse(hit);
   var it = home_().getFoldersByName('Hymnal Scores'); if (!it.hasNext()) return { ok: false, error: 'There\'s no Hymnal Scores folder in SongPoint.' };

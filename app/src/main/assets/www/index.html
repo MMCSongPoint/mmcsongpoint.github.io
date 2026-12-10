@@ -71,6 +71,11 @@
   #syncIcon { display: none; color: var(--muted); margin-left: 8px; animation: spin 1s linear infinite; flex: none; }
   body.syncing #syncIcon { display: inline-block; }
   #brandIcon { cursor: pointer; }
+  .scbar { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; padding: 8px 4px; } .scbar .pbtn { padding: 6px 12px; } .scbar .pbtn.on { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+  .scbar small { color: var(--muted); margin-left: auto; }
+  #scOut svg { width: 100%; height: auto; display: block; background: #fff; border-radius: 6px; margin-bottom: 8px; }
+  #scOut .scwall { aspect-ratio: 16 / 9; background: #fff; border-radius: 6px; margin-bottom: 10px; display: flex; align-items: center; justify-content: center; overflow: hidden; }
+  #scOut .scwall svg { width: auto; max-width: 100%; max-height: 100%; margin: 0; }
   .vcmodes { display: flex; gap: 6px; margin-bottom: 10px; overflow-x: auto; scrollbar-width: none; } .vcmodes button { flex: 1 0 auto; white-space: nowrap; padding-left: 14px; padding-right: 14px; }
   #vcPanel.vcplain .vcread, #vcPanel.vcplain #vcCanvas { display: none; }
   .vcmodes button.on { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
@@ -6373,6 +6378,7 @@ function openViewer(s, keepOpen = false, list = null, mode = null) {
   const groups = [...new Set(s.sheets.map(x => x.label))];
   s.chords.forEach((x, i) => groups.push(i ? `Chords ${i + 1}` : 'Chords'));
   if (prFile(s)) groups.push('Slides');
+  if (isSuper() && scoreSet && scoreKey(s) && scoreSet.has(scoreKey(s))) groups.push('Score β');   // prototype: the app's own shape-note music
   $('#vTabs').innerHTML = groups.length > 1 ? groups.map((g, i) => `<button class="pp${i ? '' : ' now'}" data-g="${esc(g)}">${esc(g === 'Sheet Music' ? 'Music' : g)}</button>`).join('') : '';
   const wantChords = (viewerMode === 'chords' || !s.sheets.length) && s.chords.length;
   showSheetGroup(viewerMode === 'slides' && prFile(s) ? 'Slides' : wantChords ? 'Chords' : groups[0]);
@@ -6388,6 +6394,7 @@ function showSheetGroup(label) {
   $('#viewer').classList.toggle('slidemode', isSlides);
   if (isSlides) return svShow(viewing);
   sv = null;
+  if (label === 'Score β') return scoreShow(viewing);
   if (isChords) return showChords(viewing.chords[(+(label.split(' ')[1]) || 1) - 1]);
   const pages = viewing.sheets.filter(x => x.label === label);
   const box = $('#vPages'); box.innerHTML = '';
@@ -8600,6 +8607,174 @@ $('#vcSide').addEventListener('click', e => {
   if (a === 'again1' && vc.game && vc.target != null) { vcGameTone(vc.game, vc.target, 0.05, 1); vc.game.mute = performance.now() / 1000 + 1.2; return; }
   if (a === 'stop') { vcQuit(); vcDraw(); vcSide(); }
 });
+
+// ---- Score β (prototype, the Super Admin only): the hymn's own score (SongPoint › Hymnal Scores) engraved here in the
+// app, in shape notes, sized to the screen: no pictures. Verovio (an open-source music engraver, about 2.4 MB) is
+// fetched the first time this is opened and kept for offline use after that.
+// Shape-note music drawn in the app (prototype): a hymn's MusicXML score (Soprano, Alto, Tenor, Bass as separate parts)
+// is put on two staves the way a hymnal prints it (S+A on the treble staff, T+B on the bass, the words once, under the
+// treble), engraved by Verovio, and each notehead swapped for its Aikin seven-shape (do re mi fa so la ti, by its
+// place in the key).
+(function (root) {
+  const LETTERS = 'CDEFGAB', KEYS = ['Cb', 'Gb', 'Db', 'Ab', 'Eb', 'Bb', 'F', 'C', 'G', 'D', 'A', 'E', 'B', 'F#', 'C#'];
+  const kids = (el, name) => Array.from(el.childNodes).filter(n => n.nodeType === 1 && (!name || n.nodeName === name));
+  const kid = (el, name) => kids(el, name)[0] || null;
+  const txt = (el, name) => { const k = name ? kid(el, name) : el; return k ? k.textContent.trim() : ''; };
+  // ---- two staves: S+A (voices 1, 2) and T+B (voices 1, 2)
+  function hymnal(doc, opt = {}) {
+    const score = doc.documentElement; if (score.nodeName !== 'score-partwise') return doc;
+    const parts = kids(score, 'part'), list = kid(score, 'part-list'), names = {};
+    kids(list, 'score-part').forEach(sp => { names[sp.getAttribute('id')] = txt(sp, 'part-name'); });
+    const role = id => { const n = (names[id] || '').toLowerCase(); return /sop|treble|melody|lead/.test(n) ? 'S' : /alto/.test(n) ? 'A' : /ten/.test(n) ? 'T' : /bass|bari/.test(n) ? 'B' : ''; };
+    const by = { S: [], A: [], T: [], B: [] }; parts.forEach(p => { const r = role(p.getAttribute('id')); if (r) by[r].push(p); });
+    if (!by.S.length || !(by.A.length || by.T.length || by.B.length)) return doc;   // not SATB: as it is
+    const hi = [...by.S, ...by.A], lo = [...by.T, ...by.B];
+    const mark = opt.mine;   // 'S' 'A' 'T' 'B': that part's notes in a colour
+    const measures = p => kids(p, 'measure');
+    const dur = m => { let t = 0, max = 0; for (const e of kids(m)) { if (e.nodeName === 'note' && !kid(e, 'chord') && !kid(e, 'grace')) t += +txt(e, 'duration') || 0; else if (e.nodeName === 'backup') t -= +txt(e, 'duration') || 0; else if (e.nodeName === 'forward') t += +txt(e, 'duration') || 0; max = Math.max(max, t); } return max; };
+    function merge(group, clef, isHi) {
+      const np = doc.createElement('part'), n = Math.max(...group.map(p => measures(p).length));
+      for (let i = 0; i < n; i++) {
+        const ms = group.map(p => measures(p)[i]).filter(Boolean); if (!ms.length) continue;
+        const nm = ms[0].cloneNode(false);
+        ms.forEach((m, gi) => {
+          const r = role(group[gi].parentNode ? group[gi].getAttribute('id') : '');
+          const voice = String(gi + 1), keepWords = isHi && gi === 0, len = dur(m);
+          if (gi > 0) { const b = doc.createElement('backup'), d = doc.createElement('duration'); d.textContent = String(dur(ms[gi - 1])); b.appendChild(d); nm.appendChild(b); }
+          for (const e0 of kids(m)) {
+            if (gi > 0 && /^(attributes|direction|print|barline|sound)$/.test(e0.nodeName)) continue;
+            if (e0.nodeName === 'direction' && (kid(e0, 'sound') || /metronome/.test(e0.textContent) || e0.getElementsByTagName('metronome').length)) continue;   // the tempo mark
+            const e = e0.cloneNode(true);
+            if (e.nodeName === 'attributes') {
+              const c = kid(e, 'clef'); if (c) { while (c.firstChild) c.removeChild(c.firstChild); const s = doc.createElement('sign'), l = doc.createElement('line'); s.textContent = clef[0]; l.textContent = clef[1]; c.appendChild(s); c.appendChild(l); }
+            }
+            if (e.nodeName === 'note') {
+              let v = kid(e, 'voice'); if (!v) { v = doc.createElement('voice'); e.appendChild(v); } v.textContent = voice;
+              let st = kid(e, 'stem'); if (!kid(e, 'rest')) { if (!st) { st = doc.createElement('stem'); const after = kid(e, 'type') || kid(e, 'voice'); e.insertBefore(st, after ? after.nextSibling : null); } st.textContent = gi === 0 ? 'up' : 'down'; }
+              if (!keepWords) kids(e, 'lyric').forEach(l => e.removeChild(l));
+              const who = role(group[gi].getAttribute('id'));
+              if (mark && who === mark && !kid(e, 'rest')) e.setAttribute('color', opt.color || '#b3124a');
+            }
+            nm.appendChild(e);
+          }
+          void len; void r;
+        });
+        np.appendChild(nm);
+      }
+      return np;
+    }
+    const P1 = merge(hi, ['G', '2'], true), P2 = merge(lo, ['F', '4'], false);
+    P1.setAttribute('id', 'PH'); P2.setAttribute('id', 'PL');
+    // the part list: two parts, braced, no names
+    while (list.firstChild) list.removeChild(list.firstChild);
+    const pg = doc.createElement('part-group'); pg.setAttribute('type', 'start'); pg.setAttribute('number', '1');
+    const sym = doc.createElement('group-symbol'); sym.textContent = 'brace'; pg.appendChild(sym);
+    const gb = doc.createElement('group-barline'); gb.textContent = 'yes'; pg.appendChild(gb); list.appendChild(pg);
+    for (const id of ['PH', 'PL']) { const sp = doc.createElement('score-part'); sp.setAttribute('id', id); const pn = doc.createElement('part-name'); pn.setAttribute('print-object', 'no'); pn.textContent = id; sp.appendChild(pn); list.appendChild(sp); }
+    const pe = doc.createElement('part-group'); pe.setAttribute('type', 'stop'); pe.setAttribute('number', '1'); list.appendChild(pe);
+    parts.forEach(p => score.removeChild(p)); score.appendChild(P1); score.appendChild(P2);
+    // the tenor's treble-8 clef has gone; the octave mark too
+    return doc;
+  }
+  function keyFifths(doc) { const f = doc.getElementsByTagName('fifths')[0]; return f ? +f.textContent || 0 : 0; }
+  // the key as Verovio has it (after transposing): from its MEI, e.g. key.sig="3f"
+  function meiFifths(mei) { const m = mei.match(/(?:key\.sig|sig)="(\d+)([fs])"/); return m ? (m[2] === 'f' ? -1 : 1) * +m[1] : 0; }
+  // ---- the shapes. Drawn in SMuFL units (a staff space = 250), centred on the notehead's middle line, 295 wide
+  const W = 295, SHAPES = {
+    do: 'M0 118 L295 118 L147.5 -128 Z',
+    re: 'M0 -112 L295 -112 C295 40 230 125 147.5 125 C65 125 0 40 0 -112 Z',
+    mi: 'M0 0 L147.5 -125 L295 0 L147.5 125 Z',
+    faUp: 'M0 118 L295 118 L295 -128 Z',
+    faDown: 'M0 118 L295 118 L0 -128 Z',
+    la: 'M0 -100 L295 -100 L295 100 L0 100 Z',
+    ti: 'M0 -38 C0 -100 65 -125 147.5 -125 C230 -125 295 -100 295 -38 L147.5 128 Z'
+  };
+  const DEG = ['do', 're', 'mi', 'fa', 'so', 'la', 'ti'];
+  function hollow(d) {   // the same shape, smaller, cut out: a half or whole note
+    const pts = d.replace(/[MLCZ]/g, ' ').trim().split(/\s+/).map(Number);
+    let cx = 0, cy = 0; for (let i = 0; i < pts.length; i += 2) { cx += pts[i]; cy += pts[i + 1]; } cx /= pts.length / 2; cy /= pts.length / 2;
+    let k = 0; const inner = d.replace(/-?\d+(\.\d+)?/g, m => { const v = +m, isX = k++ % 2 === 0; return ((isX ? cx : cy) + (v - (isX ? cx : cy)) * 0.5).toFixed(1); });
+    return d + ' ' + inner;
+  }
+  function defs() {
+    let s = '';
+    for (const [k, d] of Object.entries(SHAPES)) {
+      s += `<g id="ah-${k}-b"><path transform="scale(1.06,1)" d="${d}"/></g>`;
+      s += `<g id="ah-${k}-w"><path transform="scale(1.06,1)" fill-rule="evenodd" d="${hollow(d)}"/></g>`;
+    }
+    return s;
+  }
+  // svg: Verovio's SVG text; pitchOf(id) → { pname } ; fifths: the key (after any transposing)
+  function shapeSvg(svg, attrOf, fifths) {
+    const doLetter = LETTERS.indexOf(KEYS[fifths + 7][0]);
+    let out = svg.replace(/<defs>/, '<defs>' + defs());
+    // each note: <g id=".." class="note"> … <g class="notehead"><use xlink:href="#E0A4-…" … /></g> … <g class="stem">…<path d="M x y …"/>
+    return out.replace(/<g id="([^"]+)" class="note"[^>]*>[\s\S]*?<g class="notehead"[^>]*>\s*<use xlink:href="#(E0A[0-4])-[^"]*"([^>]*)\/>/g, (m, id, glyph, rest) => {
+      const a = attrOf(id); if (!a || !a.pname) return m;
+      const deg = DEG[((LETTERS.indexOf(a.pname.toUpperCase()) - doLetter) % 7 + 7) % 7];
+      if (deg === 'so') return m;   // so: the round note as it is
+      const open = glyph === 'E0A3' || glyph === 'E0A2';
+      let k = deg; if (deg === 'fa') k = a['stem.dir'] === 'down' ? 'faDown' : 'faUp';
+      return m.replace(/xlink:href="#E0A[0-4]-[^"]*"/, `xlink:href="#ah-${k}-${open ? 'w' : 'b'}"`);
+    });
+  }
+  root.ShapeMusic = { hymnal, keyFifths, meiFifths, shapeSvg, KEYS };
+})(window);
+
+let vrvP = null;
+function verovioLib() {
+  if (vrvP) return vrvP;
+  vrvP = new Promise((res, rej) => {
+    const ready = () => { const go = () => { try { res(new window.verovio.toolkit()); } catch (e) { rej(e); } }; if (window.verovio.module.calledRun) go(); else window.verovio.module.onRuntimeInitialized = go; };
+    if (window.verovio) return ready();
+    const tryAt = urls => { if (!urls.length) return rej(new Error('Couldn\'t load the music engraver'));
+      const sc = document.createElement('script'); sc.src = urls[0]; sc.onload = () => window.verovio ? ready() : tryAt(urls.slice(1)); sc.onerror = () => { sc.remove(); tryAt(urls.slice(1)); }; document.head.appendChild(sc); };
+    tryAt(['./vendor/verovio.js', 'https://mmcsongpoint.github.io/vendor/verovio.js']);
+  });
+  vrvP.catch(() => { vrvP = null; });
+  return vrvP;
+}
+const scoreXmls = new Map(), SC_IV = ['', 'm2', 'M2', 'm3', 'M3', 'P4', 'A4'];
+let sco = { key: '', part: store.get('scorePart', ''), shift: 0, wall: false };
+async function scoreShow(s) {
+  if (sco.key !== s.key) sco = { key: s.key, part: store.get('scorePart', ''), shift: 0, wall: sco.wall };
+  const box = $('#vPages'); $('#vBody').scrollTo(0, 0);
+  box.innerHTML = `<div class="scbar">${['S', 'A', 'T', 'B'].map(p => `<button class="pbtn ghost${sco.part === p ? ' on' : ''}" data-scp="${p}" title="Show my part in colour">${p}</button>`).join('')}
+    <button class="pbtn ghost" data-sck="-1" title="Lower">−</button><span id="scKey" style="min-width:64px;text-align:center"></span><button class="pbtn ghost" data-sck="1" title="Higher">＋</button>
+    <button class="pbtn ghost${sco.wall ? ' on' : ''}" data-scw="1" title="As slides for the projector (16:9)">Projector</button><small>Beta: drawn by the app</small></div><div id="scOut"><div class="vmsg">Getting the score…</div></div>`;
+  try {
+    let xml = scoreXmls.get(s.key);
+    if (!xml) { const [b, n] = scoreKey(s).split('|'); const r = await api('scoreXml', { book: b, num: n }); if (!r.ok) throw new Error(r.error || 'No score'); xml = r.xml; scoreXmls.set(s.key, xml); }
+    if (!window.verovio) $('#scOut').innerHTML = '<div class="vmsg">Getting the music engraver (once)…</div>';
+    const tk = await verovioLib();
+    if (vSheet !== 'Score β' || viewing !== s) return;
+    scoreDraw(tk, xml);
+  } catch (e) { const o = $('#scOut'); if (o) o.innerHTML = `<div class="vmsg">Couldn't show the score: ${esc(e.message || String(e))}</div>`; }
+}
+function scoreDraw(tk, xml) {
+  const out = $('#scOut'); if (!out) return;
+  const doc = ShapeMusic.hymnal(new DOMParser().parseFromString(xml, 'text/xml'), { mine: sco.part, color: '#b3124a' });
+  const W = Math.max(280, out.clientWidth || 360), base = { footer: 'none', header: 'none', breaks: 'auto', lyricSize: 4.2, spacingStaff: 6, pageMarginLeft: 20, pageMarginRight: 20, pageMarginTop: 20, pageMarginBottom: 20 };
+  const units = sco.wall ? 1000 : Math.min(2000, Math.max(760, W * 1.8));
+  const opts = sco.wall ? { ...base, pageWidth: 1920, pageHeight: 1080, scale: Math.round(1920 / units * 100), adjustPageHeight: true }
+    : { ...base, pageWidth: Math.round(W), pageHeight: 60000, scale: Math.round(W / units * 100), adjustPageHeight: true };
+  if (sco.shift) opts.transpose = (sco.shift < 0 ? '-' : '') + SC_IV[Math.abs(sco.shift)];
+  tk.setOptions(opts);
+  if (!tk.loadData(new XMLSerializer().serializeToString(doc))) { out.innerHTML = '<div class="vmsg">The engraver couldn\'t read this score.</div>'; return; }
+  const fifths = ShapeMusic.meiFifths(tk.getMEI()), pages = tk.getPageCount(), attr = id => tk.getElementAttr(id);
+  $('#scKey').textContent = (ShapeMusic.KEYS[fifths + 7] || '').replace('b', '♭').replace('#', '♯') + (sco.shift ? ` (${sco.shift > 0 ? '+' : ''}${sco.shift})` : '');
+  let html = '';
+  for (let i = 1; i <= pages; i++) { const svg = ShapeMusic.shapeSvg(tk.renderToSVG(i), attr, fifths); html += sco.wall ? `<div class="scwall">${svg}</div>` : svg; }
+  out.innerHTML = html;
+}
+$('#vPages').addEventListener('click', e => {
+  const b = e.target.closest('[data-scp],[data-sck],[data-scw]'); if (!b || vSheet !== 'Score β') return;
+  if (b.dataset.scp) { sco.part = sco.part === b.dataset.scp ? '' : b.dataset.scp; store.set('scorePart', sco.part); }
+  if (b.dataset.sck) sco.shift = Math.max(-6, Math.min(6, sco.shift + +b.dataset.sck));
+  if (b.dataset.scw) sco.wall = !sco.wall;
+  scoreShow(viewing);
+});
+let scRz = 0; window.addEventListener('resize', () => { clearTimeout(scRz); scRz = setTimeout(() => { if (vSheet === 'Score β' && $('#viewer').classList.contains('show') && !sco.wall) scoreShow(viewing); }, 300); });
 // Settings › Church Logo: an admin changes their own church's logo (the Super Admin can do any church in Churches)
 var logoBoxDraw = null;
 $('#logoBtn').onclick = () => {

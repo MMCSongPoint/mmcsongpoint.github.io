@@ -53,6 +53,9 @@ jobs:
           # jsQR reads a leader's QR code from the camera where the browser has no reader of its own
           mkdir -p /tmp/jsqr && (cd /tmp/jsqr && npm pack jsqr@1.4.0 --silent && tar xzf jsqr-*.tgz)
           cp /tmp/jsqr/package/dist/jsQR.js _site/vendor/jsQR.js
+          # Verovio engraves MusicXML scores (the shape-note music prototype; LGPL); loaded only when that view is opened
+          mkdir -p /tmp/vrv && (cd /tmp/vrv && npm pack verovio@6.4.1 --silent && tar xzf verovio-*.tgz)
+          cp /tmp/vrv/package/dist/verovio-toolkit-wasm.js _site/vendor/verovio.js
           # recorded instrument sounds for MIDI songs (FluidR3 GM, CC BY 3.0, from midi-js-soundfonts)
           git clone --depth 1 --filter=blob:none --sparse https://github.com/gleitz/midi-js-soundfonts.git /tmp/sf
           (cd /tmp/sf && git sparse-checkout set --no-cone /FluidR3_GM/acoustic_grand_piano-mp3.js /FluidR3_GM/church_organ-mp3.js /FluidR3_GM/choir_aahs-mp3.js /FluidR3_GM/string_ensemble_1-mp3.js /FluidR3_GM/acoustic_guitar_nylon-mp3.js /FluidR3_GM/flute-mp3.js /FluidR3_GM/accordion-mp3.js /FluidR3_GM/orchestral_harp-mp3.js /FluidR3_GM/harmonica-mp3.js /FluidR3_GM/celesta-mp3.js /FluidR3_GM/music_box-mp3.js /FluidR3_GM/acoustic_bass-mp3.js)
