@@ -73,9 +73,9 @@
   #brandIcon { cursor: pointer; }
   .scbar { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; padding: 8px 4px; } .scbar .pbtn { padding: 6px 12px; } .scbar .pbtn.on { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
   .scbar small { color: var(--muted); margin-left: auto; }
-  #scOut svg { width: 100%; height: auto; display: block; background: #fff; border-radius: 6px; margin-bottom: 8px; }
+  #scOut > svg { width: 100%; height: auto; display: block; background: #fff; border-radius: 6px; margin-bottom: 8px; }
   #scOut .scwall { aspect-ratio: 16 / 9; background: #fff; border-radius: 6px; margin-bottom: 10px; display: flex; align-items: center; justify-content: center; overflow: hidden; }
-  #scOut .scwall svg { width: auto; max-width: 100%; max-height: 100%; margin: 0; }
+  #scOut .scwall > svg { width: 100%; height: auto; max-height: 100%; margin: 0; display: block; }
   .vcmodes { display: flex; gap: 6px; margin-bottom: 10px; overflow-x: auto; scrollbar-width: none; } .vcmodes button { flex: 1 0 auto; white-space: nowrap; padding-left: 14px; padding-right: 14px; }
   #vcPanel.vcplain .vcread, #vcPanel.vcplain #vcCanvas { display: none; }
   .vcmodes button.on { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
