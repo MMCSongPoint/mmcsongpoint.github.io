@@ -8776,11 +8776,17 @@ $('#vcSide').addEventListener('click', e => {
     }).replace(STEMRE, stemFix);
   }
   // stems are placed for a round note; on do's triangle (corners at the bottom) and ti's cone (corners at the top) the
-  // stem's end is moved onto the shape's corner, so it meets the note
-  const STEMRE = /(<use xlink:href="#ah-(do|ti)-[bw]" transform="translate\(([\d.-]+),\s*([\d.-]+)\) scale\(([\d.]+)[^"]*"\s*\/>\s*<\/g>\s*<g id="[^"]+" class="stem">\s*<path d=")M([\d.-]+) ([\d.-]+) L([\d.-]+) ([\d.-]+)"/g;
-  function stemFix(m, head, shape, hx, hy, sc, x1, y1, x2, y2) {
+  // stem's end is moved onto the shape's corner, so it meets the note; on mi's diamond the stem goes onto the side point
+  // (right for a stem up, left for a stem down), at the note's middle height
+  const STEMRE = /(<use xlink:href="#ah-(do|ti|mi)-[bw]" transform="translate\(([\d.-]+),\s*([\d.-]+)\) scale\(([\d.]+)[^"]*"\s*\/>\s*<\/g>\s*<g id="[^"]+" class="stem">\s*<path d=")M([\d.-]+) ([\d.-]+) L([\d.-]+) ([\d.-]+)"([^>]*)/g;
+  function stemFix(m, head, shape, hx, hy, sc, x1, y1, x2, y2, rest) {
+    if (shape === 'mi') {
+      const sw = +((rest.match(/stroke-width="([\d.]+)"/) || [])[1] || 0), up = +y2 < +y1;
+      const x = Math.round(up ? +hx + 312.7 * +sc - sw / 2 : +hx + sw / 2);
+      return `${head}M${x} ${Math.round(+hy)} L${x} ${y2}"${rest}`;
+    }
     const at = +hy + (shape === 'do' ? 118 : -38) * +sc;   // the corner's height
-    return `${head}M${x1} ${Math.round(at)} L${x2} ${y2}"`;   // the end at the note (M) moved; the far end stays
+    return `${head}M${x1} ${Math.round(at)} L${x2} ${y2}"${rest}`;   // the end at the note (M) moved; the far end stays
   }
   root.ShapeMusic = { hymnal, keyFifths, meiFifths, shapeSvg, KEYS };
 })(window);
