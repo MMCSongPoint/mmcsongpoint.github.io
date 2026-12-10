@@ -8755,9 +8755,10 @@ function scoreDraw(tk, xml) {
   const out = $('#scOut'); if (!out) return;
   const doc = ShapeMusic.hymnal(new DOMParser().parseFromString(xml, 'text/xml'), { mine: sco.part, color: '#b3124a' });
   const W = Math.max(280, out.clientWidth || 360), base = { footer: 'none', header: 'none', breaks: 'auto', lyricSize: 4.2, spacingStaff: 6, pageMarginLeft: 20, pageMarginRight: 20, pageMarginTop: 20, pageMarginBottom: 20 };
-  const units = sco.wall ? 1000 : Math.min(2000, Math.max(760, W * 1.8));
-  const opts = sco.wall ? { ...base, pageWidth: 1920, pageHeight: 1080, scale: Math.round(1920 / units * 100), adjustPageHeight: true }
-    : { ...base, pageWidth: Math.round(W), pageHeight: 60000, scale: Math.round(W / units * 100), adjustPageHeight: true };
+  // pageWidth is the music's own width (about 250 a measure); scale only sets how big that's drawn
+  const units = sco.wall ? 1920 : Math.round(Math.min(2400, Math.max(900, W * 2.2)));
+  const opts = sco.wall ? { ...base, pageWidth: units, pageHeight: Math.round(units * 9 / 16), scale: 50, adjustPageHeight: true }
+    : { ...base, pageWidth: units, pageHeight: 60000, scale: Math.max(10, Math.round(W / units * 100)), adjustPageHeight: true };
   if (sco.shift) opts.transpose = (sco.shift < 0 ? '-' : '') + SC_IV[Math.abs(sco.shift)];
   tk.setOptions(opts);
   if (!tk.loadData(new XMLSerializer().serializeToString(doc))) { out.innerHTML = '<div class="vmsg">The engraver couldn\'t read this score.</div>'; return; }
