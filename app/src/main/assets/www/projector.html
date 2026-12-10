@@ -23,6 +23,7 @@
   /* the CCLI licence notice, bottom right, on each song's first slide */
   #ccli { position: fixed; right: 1.6vw; bottom: 1.3vw; z-index: 999999; color: #fff; font: 600 1.5vw/1.2 system-ui, sans-serif; background: rgba(0,0,0,.55); border-radius: .3em; padding: .15em .5em; white-space: nowrap; opacity: 0; transition: opacity .5s ease; pointer-events: none; }
   #ccli.on { opacity: 1; }
+  #ccli.end { font-style: italic; font-weight: 500; }   /* "End" on a song's last slide */
 </style>
 </head>
 <body class="ui" tabindex="-1">
@@ -155,7 +156,7 @@ ch.onmessage = e => {
   if (m.t !== 'live' && m.t !== 'close') hideLive();
   if (m.t !== 'video' && m.t !== 'slide' && m.t !== 'title') hideVideo();   // a slide or title covers a video instead
   const cc = document.getElementById('ccli');
-  if (m.t === 'slide' || m.t === 'title') { if (m.ccli) { cc.textContent = m.ccli; placeCcli(m.t === 'slide' ? m.img : ''); } cc.classList.toggle('on', !!m.ccli); }
+  if (m.t === 'slide' || m.t === 'title') { if (m.ccli) { cc.textContent = m.ccli; cc.classList.toggle('end', m.ccli === 'End'); placeCcli(m.t === 'slide' ? m.img : ''); } cc.classList.toggle('on', !!m.ccli); }
   else if (m.t !== 'close') cc.classList.remove('on');
   if (m.t === 'video') showVideo(m);
   else if (m.t === 'live') showLive(m);

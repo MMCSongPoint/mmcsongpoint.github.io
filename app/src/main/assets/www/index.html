@@ -567,6 +567,7 @@
   .ccliin:focus { border-color: var(--accent-text); }
   .prccli { position: absolute; right: 10px; bottom: 8px; z-index: 3; color: #fff; background: rgba(0,0,0,.55); border-radius: 4px; padding: .15em .5em; font-size: 12px; font-weight: 600; pointer-events: none; white-space: nowrap; }
   .prccli:empty { display: none; }
+  .prccli.end { font-style: italic; font-weight: 500; }
   .prstage img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }   /* fits the space left: a tall slide never pushes the buttons off the bottom */
   .prstage img:not([src]), .prstage img[src=''] { display: none; }
   .prmsg { color: #a8989f; text-align: center; padding: 20px; font-size: 15px; } .prmsg.sm { font-size: 13px; padding: 10px; }
@@ -5501,8 +5502,15 @@ function prSend() {
   else if (pr.deck) prChannel.postMessage({ t: 'title', text: s.title, ccli });
   else prChannel.postMessage({ t: 'blank' });
 }
-// the CCLI licence notice: on a song's first slide only (not on speaker slides, pictures or videos)
-function prCcli() { const s = pr && pr.songs[pr.si]; return s && !s.deck && !s.media && !pr.blank && pr.slide === 0 ? ccliText() : ''; }
+// the CCLI licence notice: on a song's first slide only (not on speaker slides, pictures or videos); and in the same
+// spot on a song's last slide, "End" in italics, so everyone can see the song is finishing
+const PR_END = 'End';
+function prCcli() {
+  const s = pr && pr.songs[pr.si]; if (!s || s.deck || s.media || pr.blank) return '';
+  if (pr.slide === 0) return ccliText();
+  const n = pr.deck && pr.deck.imgs ? pr.deck.imgs.length : 0;
+  return n > 1 && pr.slide === n - 1 ? PR_END : '';
+}
 // the notice in the preview sits where the projector puts it: inside the slide, a little up from its bottom-right corner
 function placePrCcli() {
   const el = $('#prCcli'), img = $('#prCur'); if (!el.textContent || !img.naturalWidth) return;
@@ -5513,7 +5521,7 @@ $('#prCur').addEventListener('load', placePrCcli); addEventListener('resize', pl
 function prRender() {
   if (typeof welcomeBtn === 'function' && pr) welcomeBtn();
   if (!pr) return;
-  $('#prCcli').textContent = prCcli(); placePrCcli();
+  $('#prCcli').textContent = prCcli(); $('#prCcli').classList.toggle('end', prCcli() === PR_END); placePrCcli();
   const s = pr.songs[pr.si], deck = pr.deck, n = deck ? deck.imgs.length : 0;
   $('#prTitle').textContent = (s.number ? s.number + '. ' : '') + s.title;
   $('#prSub').textContent = ` · song ${pr.si + 1} of ${pr.songs.length}`;
