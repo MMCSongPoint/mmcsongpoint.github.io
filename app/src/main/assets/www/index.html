@@ -6450,7 +6450,19 @@ function openReviewSlides() {
   closeDrawer(); loadSlidesApproved(); loadSlideSecs();
   const books = [...new Set(songs.filter(s => slidesUnchecked(s)).map(s => s.collection))];
   $('#rvsBook').innerHTML = `<option value="">All books</option>` + books.map(b => `<option${b === rvs.book ? ' selected' : ''}>${esc(b)}</option>`).join('');
-  rvs.queue = rvsQueue(); rvs.i = 0; openPanel('rvsPanel'); rvsShow(); rvsLoadFixes();
+  rvsForget(); rvs.queue = rvsQueue(); rvs.i = 0; openPanel('rvsPanel'); rvsShow(); rvsLoadFixes(); rvsRefresh();
+}
+// Coming back to Review Slides: the slides and chord sheets are fetched again, so fixes made since show (the songs' file
+// list is refreshed from Drive first, unless that was done in the last minute)
+function rvsForget() { for (const s of songs) { if (!slidesUnchecked(s)) continue; try { const f = prFile(s); if (f) deckCache.delete(deckKey(s)); } catch {} } chordText.clear(); }
+async function rvsRefresh() {
+  if (syncing || !navigator.onLine || Date.now() - (library.synced || 0) < 60000) return;
+  const cur = rvs.queue[rvs.i];
+  try { await sync(); } catch { return; }
+  if (!$('#rvsPanel').classList.contains('show')) return;
+  rvsForget(); loadSlidesApproved();
+  rvs.queue = rvsQueue(); const j = cur ? rvs.queue.findIndex(x => x.s.key === cur.s.key) : -1; rvs.i = j >= 0 ? j : 0;
+  rvsShow();
 }
 async function rvsShow() {
   const box = $('#rvsBody'), x = rvs.queue[rvs.i], my = ++rvs.seq;
