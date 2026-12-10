@@ -8815,11 +8815,10 @@ async function scoreShow(s) {
   const box = $('#vPages'); $('#vBody').scrollTo(0, 0);
   box.innerHTML = `<div class="scbar">${['S', 'A', 'T', 'B'].map(p => `<button class="pbtn ghost${sco.part === p ? ' on' : ''}" data-scp="${p}" title="Show my part in colour">${p}</button>`).join('')}
     <button class="pbtn ghost" data-sck="-1" title="Lower">−</button><span id="scKey" style="min-width:64px;text-align:center"></span><button class="pbtn ghost" data-sck="1" title="Higher">＋</button>
-    <button class="pbtn ghost${sco.wall ? ' on' : ''}" data-scw="1" title="As slides for the projector (16:9)">Projector</button><small>Beta: drawn by the app</small></div><div id="scOut"><div class="vmsg">Getting the score…</div></div>`;
+    <button class="pbtn ghost${sco.wall ? ' on' : ''}" data-scw="1" title="As slides for the projector (16:9)">Projector</button><small>Beta: drawn by the app</small></div><div id="scOut"><div class="vmsg">Loading…</div></div>`;
   try {
     let xml = scoreXmls.get(s.key);
     if (!xml) { const [b, n] = scoreKey(s).split('|'); const r = await api('scoreXml', { book: b, num: n }); if (!r.ok) throw new Error(r.error || 'No score'); xml = r.xml; scoreXmls.set(s.key, xml); }
-    if (!window.verovio) $('#scOut').innerHTML = '<div class="vmsg">Getting the music engraver (once)…</div>';
     const tk = await verovioLib();
     if (vSheet !== 'Score β' || viewing !== s) return;
     scoreDraw(tk, xml);
