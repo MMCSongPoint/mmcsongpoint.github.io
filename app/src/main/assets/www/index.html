@@ -8802,6 +8802,18 @@ $('#vcSide').addEventListener('click', e => {
           // the soprano's words; any other part's only where it sings words of its own (alto, tenor or bass), on a line of its own
           const own = g => !!lw[g] && lw[g] !== sw && !(g > 0 && lw[g] === lw[0]) && (isHi || lw[g] !== aw);   // a line shown once (the lower staff's not again if the alto's is the same)
           const keepWords = isHi && gi === 0 ? true : own(gi), second = gi > 0 && (isHi || own(0));
+          // this part's words that the soprano sings on the same beat, at the start or end of its line in this measure: left
+          // off (the soprano's show them); the ones between stay, so its own phrase reads whole ("have gone")
+          const drop = new Set();
+          if (!(isHi && gi === 0)) {
+            let q = 0; const L = [];
+            for (const x of kids(m)) {
+              if (x.nodeName === 'backup') q -= +txt(x, 'duration') || 0; else if (x.nodeName === 'forward') q += +txt(x, 'duration') || 0;
+              else if (x.nodeName === 'note' && !kid(x, 'chord') && !kid(x, 'grace')) { const l = pickLy(kids(x, 'lyric'))[0]; if (l) L.push({ x, dup: sAt.get(q) === txt(l, 'text').trim().toLowerCase() }); q += +txt(x, 'duration') || 0; }
+            }
+            const f = L.findIndex(y => !y.dup), la = L.map(y => y.dup).lastIndexOf(false);
+            L.forEach((y, j) => { if (y.dup && (f < 0 || j < f || j > la)) drop.add(y.x); });
+          }
           if (gi > 0) { const b = doc.createElement('backup'), d = doc.createElement('duration'); d.textContent = String(dur(ms[gi - 1])); b.appendChild(d); nm.appendChild(b); }
           for (const e0 of kids(m)) {
             if (gi > 0 && /^(attributes|direction|print|barline|sound)$/.test(e0.nodeName)) continue;
@@ -8840,7 +8852,7 @@ $('#vcSide').addEventListener('click', e => {
                 ls.forEach(l => { if (!keep.includes(l)) e.removeChild(l); else { l.setAttribute('number', '1'); l.setAttribute('name', '1'); } });
               }
               if (keepWords && second) kids(e, 'lyric').forEach(l => { l.setAttribute('number', '2'); l.setAttribute('name', '2'); });   // under the other voice's words
-              if (keepWords && !(isHi && gi === 0)) kids(e, 'lyric').forEach(l => { if (sAt.get(at) === txt(l, 'text').trim().toLowerCase()) e.removeChild(l); });   // sung with the soprano: once
+              if (keepWords && drop.has(e0)) kids(e, 'lyric').forEach(l => e.removeChild(l));   // sung with the soprano: once
               if (keepWords && !isHi) kids(e, 'lyric').forEach(l => l.setAttribute('placement', 'above'));   // the lower staff's words between the staves
               const who = role(group[gi].getAttribute('id'));
               if (mark && who === mark && !kid(e, 'rest')) e.setAttribute('color', opt.tieColor && [...e.getElementsByTagName('tie')].some(t => t.getAttribute('type') === 'stop') ? opt.tieColor : opt.color || '#b3124a');
