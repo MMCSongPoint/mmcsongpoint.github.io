@@ -8790,6 +8790,10 @@ $('#vcSide').addEventListener('click', e => {
       for (let i = 0; i < n; i++) {
         const ms = group.map(p => measures(p)[i]).filter(Boolean); if (!ms.length) continue;
         const sw = wordsOf(measures(by.S[0])[i]), aw = by.A.length ? wordsOf(measures(by.A[0])[i]) : '', lw = ms.map(wordsOf);
+        // the soprano's syllables by where they start, so another part's same syllable on the same beat isn't shown twice
+        const sAt = new Map(); { let q = 0; for (const e of kids(measures(by.S[0])[i] || doc.createElement('x'))) {
+          if (e.nodeName === 'backup') q -= +txt(e, 'duration') || 0; else if (e.nodeName === 'forward') q += +txt(e, 'duration') || 0;
+          else if (e.nodeName === 'note' && !kid(e, 'chord') && !kid(e, 'grace')) { const l = pickLy(kids(e, 'lyric'))[0]; if (l) sAt.set(q, txt(l, 'text').trim().toLowerCase()); q += +txt(e, 'duration') || 0; } } }
         const nm = ms[0].cloneNode(false), rests = new Map(), ferm = new Set(), tup = new Set();   // the first voice's rests, and its fermatas, by where they start
         ms.forEach((m, gi) => {
           let pos = 0;
@@ -8836,6 +8840,7 @@ $('#vcSide').addEventListener('click', e => {
                 ls.forEach(l => { if (!keep.includes(l)) e.removeChild(l); else { l.setAttribute('number', '1'); l.setAttribute('name', '1'); } });
               }
               if (keepWords && second) kids(e, 'lyric').forEach(l => { l.setAttribute('number', '2'); l.setAttribute('name', '2'); });   // under the other voice's words
+              if (keepWords && !(isHi && gi === 0)) kids(e, 'lyric').forEach(l => { if (sAt.get(at) === txt(l, 'text').trim().toLowerCase()) e.removeChild(l); });   // sung with the soprano: once
               if (keepWords && !isHi) kids(e, 'lyric').forEach(l => l.setAttribute('placement', 'above'));   // the lower staff's words between the staves
               const who = role(group[gi].getAttribute('id'));
               if (mark && who === mark && !kid(e, 'rest')) e.setAttribute('color', opt.tieColor && [...e.getElementsByTagName('tie')].some(t => t.getAttribute('type') === 'stop') ? opt.tieColor : opt.color || '#b3124a');
