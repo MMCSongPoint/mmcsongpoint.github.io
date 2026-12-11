@@ -8887,7 +8887,7 @@ function scoreRender(tk, xml, verse, nV, out) {
   if (sco.wall) {   // as the slides on the wall show it: even lines, two a slide (no short line left on its own)
     const svg = engSvgs(tk, xml, verse, sco.shift, 0, engParts(xml).nums.length - 1, sco.part);
     $('#scKey').textContent = (ShapeMusic.KEYS[engFifths + 7] || '').replace('b', '♭').replace('#', '♯') + (sco.shift ? ` (${sco.shift > 0 ? '+' : ''}${sco.shift})` : '');
-    return svg ? label + engCut(svg, engFontData).map(u => `<div class="scwall"><img src="${u}" alt=""></div>`).join('') : '';
+    return svg ? label + engCut(svg, engFontData, { head: verse === 1 && viewing ? engHead(viewing) : null, label: nV > 1 ? 'Verse ' + verse : '' }).map(u => `<div class="scwall"><img src="${u}" alt=""></div>`).join('') : '';
   }
   const doc = ShapeMusic.hymnal(new DOMParser().parseFromString(xml, 'text/xml'), { mine: sco.part, color: '#000001', tieColor: '#000002', verse });   // marked, coloured below
   const W = Math.max(280, out.clientWidth || 360), base = { footer: 'none', header: 'none', breaks: 'auto', lyricSize: 4.2, spacingStaff: 6, pageMarginLeft: 20, pageMarginRight: 20, pageMarginTop: 20, pageMarginBottom: 20 };
@@ -8938,7 +8938,7 @@ function prEngDeck(s, shift = prEngShift(s)) {
   const ck = s.key + '|' + shift; if (engDecks.has(ck)) return engDecks.get(ck);
   const p = (async () => {
     const xml = await scoreXmlFor(s), tk = await verovioLib(), font = await prEngFont();
-    const d = await engSlides(tk, xml, shift, font); if (!d.imgs.length) throw new Error('The engraver couldn\'t read this score');
+    const d = await engSlides(tk, xml, shift, font, engHead(s)); if (!d.imgs.length) throw new Error('The engraver couldn\'t read this score');
     return d;
   })();
   engDecks.set(ck, p); p.catch(() => engDecks.delete(ck)); return p;
@@ -8963,6 +8963,7 @@ function engBreaks(n) {
 let engFifths = 0;
 function engSvgs(tk, xml, verse, shift, from, to, mine = '') {
   const doc = ShapeMusic.hymnal(new DOMParser().parseFromString(xml, 'text/xml'), { verse, mine, color: '#d32f2f' });
+  for (const d of [...doc.getElementsByTagName('direction')]) if (/^\s*(refrain|chorus)\s*\.?:?\s*$/i.test(d.textContent)) d.parentNode.removeChild(d);   // the slide says "Chorus" itself
   const parts = [...doc.getElementsByTagName('part')], measuresOf = pt => [...pt.children].filter(e => e.nodeName === 'measure');
   const n = to - from + 1, starts = new Set(engBreaks(n).map(i => from + i));
   for (const pt of parts) measuresOf(pt).forEach((m, i) => {
@@ -8981,7 +8982,7 @@ function engSvgs(tk, xml, verse, shift, from, to, mine = '') {
   return out;
 }
 // the drawn music, cut into slides of two lines each: 16:9, white, the music as large as fits
-function engCut(svgText, font) {
+function engCut(svgText, font, opt = {}) {   // opt.head { title, book, num }: on the first slide; opt.label ('Verse 1', 'Chorus'): on the first slide too
   const host = document.createElement('div'); host.style.cssText = 'position:fixed;left:-99999px;top:0;visibility:hidden';
   host.innerHTML = svgText; document.body.appendChild(host);
   const out = [];
@@ -8996,26 +8997,33 @@ function engCut(svgText, font) {
         .replace('class="definition-scale"', `class="definition-scale" width="${w}" height="${h}"`);   // its own size, not the cut's
       for (let i = 0; i < sys.length; i += 2) {
         const a = sys[i], b = sys[Math.min(i + 1, sys.length - 1)], pad = 24, y0 = Math.max(0, a.y0 - pad), y1 = Math.min(h, b.y1 + pad), ch = y1 - y0;
-        const W = 1920, H = 1080, k = Math.min((W - 80) / w, (H - 60) / ch), dw = w * k, dh = ch * k;
-        const one = inner.replace(/^<svg/, `<svg overflow="hidden" x="${((W - dw) / 2).toFixed(1)}" y="${((H - dh) / 2).toFixed(1)}" width="${dw.toFixed(1)}" height="${dh.toFixed(1)}" viewBox="0 ${y0.toFixed(1)} ${w} ${ch.toFixed(1)}"`);
+        const first = out.length === 0, head = first && opt.head, label = first && opt.label;
+        const W = 1920, H = 1080, top = 30 + (head ? 90 : 0) + (label ? 64 : 0), k = Math.min((W - 80) / w, (H - top - 30) / ch), dw = w * k, dh = ch * k;
+        const one = inner.replace(/^<svg/, `<svg overflow="hidden" x="${((W - dw) / 2).toFixed(1)}" y="${(top + (H - top - 30 - dh) / 2).toFixed(1)}" width="${dw.toFixed(1)}" height="${dh.toFixed(1)}" viewBox="0 ${y0.toFixed(1)} ${w} ${ch.toFixed(1)}"`);
+        let words = '';
+        if (head) words += `<text x="60" y="88" font-size="58" font-weight="700" fill="#000">${esc(head.title || '')}</text>`
+          + `<text x="${W - 60}" y="88" font-size="40" fill="#444" text-anchor="end">${esc([head.book, head.num].filter(Boolean).join(' '))}</text>`;
+        if (label) words += `<text x="60" y="${head ? 168 : 82}" font-size="46" font-weight="700" fill="#000">${esc(label)}</text>`;
         const css = `${font ? `@font-face{font-family:'Score Text';src:url(${font}) format('woff2')}` : ''}text,tspan{font-family:'Score Text','Times New Roman',Times,serif!important}`;
-        const page = `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}"><style>${css}</style><rect width="${W}" height="${H}" fill="#fff"/>${one}</svg>`;
+        const page = `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}"><style>${css}</style><rect width="${W}" height="${H}" fill="#fff"/>${words}${one}</svg>`;
         out.push('data:image/svg+xml;charset=utf-8,' + encodeURIComponent(page));
       }
     }
   } finally { host.remove(); }
   return out;
 }
-async function engSlides(tk, xml, shift, font) {
+async function engSlides(tk, xml, shift, font, head = null) {
   const { nV, nums, chorus } = engParts(xml), imgs = [], sections = [], texts = [], last = nums.length - 1;
   const add = (label, list) => { for (const u of list) { imgs.push(u); sections.push(label); texts.push(''); } };
-  const chorusSlides = chorus > 0 ? engCut(engSvgs(tk, xml, 1, shift, chorus, last), font) : [];
+  const chorusSlides = chorus > 0 ? engCut(engSvgs(tk, xml, 1, shift, chorus, last), font, { label: 'Chorus' }) : [];
   for (let v = 1; v <= nV; v++) {
-    add(nV > 1 || chorus > 0 ? 'Verse ' + v : '', engCut(engSvgs(tk, xml, v, shift, 0, chorus > 0 ? chorus - 1 : last), font));
+    const label = nV > 1 || chorus > 0 ? 'Verse ' + v : '';
+    add(label, engCut(engSvgs(tk, xml, v, shift, 0, chorus > 0 ? chorus - 1 : last), font, { label, head: v === 1 ? head : null }));
     if (chorusSlides.length) add('Chorus', chorusSlides);
   }
   return { imgs, texts, sections, eng: true };
 }
+const engHead = s => ({ title: s.title, book: s.collection || '', num: s.number ? String(s.number).replace(/^0+/, '') : '' });
 // a presentation getting ready: every song's score fetched, and the ones in a new key drawn, in the background
 async function prEngPrefetch(list) {
   if (!isBeta()) return;
