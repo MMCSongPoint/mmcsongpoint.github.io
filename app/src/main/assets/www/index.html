@@ -9200,7 +9200,7 @@ function engSvgs(tk, xml, verse, shift, from, to, mine = '', vnum = 0, cut = nul
   const data = new XMLSerializer().serializeToString(doc), all = from === 0 && to === measuresOf(parts[0]).length - 1;
   // a busy line that doesn't fit gets split by the engraver (leaving a short line): then it's drawn again wider
   for (let pw = Math.max(1700, Math.round(1700 * widest / 4)), tries = 0; ; pw = Math.round(pw * 1.2), tries++) {
-    tk.setOptions({ footer: 'none', header: 'none', breaks: 'encoded', lyricSize: 4.6, spacingStaff: 6, spacingSystem: 10, pageMarginLeft: 30, pageMarginRight: 30, pageMarginTop: 30, pageMarginBottom: 30,
+    tk.setOptions({ footer: 'none', header: 'none', breaks: 'encoded', lyricSize: 5.6, spacingStaff: 6, spacingSystem: 10, pageMarginLeft: 30, pageMarginRight: 30, pageMarginTop: 30, pageMarginBottom: 30,
       minLastJustification: 0, pageWidth: pw, pageHeight: 60000, scale: 40, adjustPageHeight: true, transpose: shift ? (shift < 0 ? '-' : '') + SC_IV[Math.abs(shift)] : '' });
     if (!tk.loadData(data)) return '';
     if (!all) { try { tk.select({ measureRange: `${from + 1}-${to + 1}` }); tk.redoLayout(); } catch {} }   // by position (a pickup measure is numbered 0)
@@ -9223,6 +9223,8 @@ function engCut(svgText) {
       const w = parseFloat(svg.getAttribute('width')), h = parseFloat(svg.getAttribute('height'));
       svg.style.width = w + 'px'; svg.style.height = h + 'px';
       scOnTop([...svg.querySelectorAll('g.note[color="#d32f2f"]')]);
+      // the words are drawn in a sans (wider than the serif the engraver spaces them for): a little smaller, to fit its room
+      svg.querySelectorAll('g.syl tspan[font-size]').forEach(t => t.setAttribute('font-size', Math.round(parseFloat(t.getAttribute('font-size')) * 0.86) + 'px'));
       const top = svg.getBoundingClientRect().top;
       const sys = [...svg.querySelectorAll('g.system')].map(g => { const r = g.getBoundingClientRect(); return { y0: r.top - top, y1: r.bottom - top }; }).filter(r => r.y1 > r.y0);
       const inner = svg.outerHTML.replace(/<svg([^>]*?)\swidth="[\d.]+px"\s+height="[\d.]+px"/, '<svg$1').replace(/^<svg([^>]*?)\sstyle="[^"]*"/, '<svg$1')
