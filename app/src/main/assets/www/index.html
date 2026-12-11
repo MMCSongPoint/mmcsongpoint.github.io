@@ -8781,15 +8781,23 @@ $('#vcSide').addEventListener('click', e => {
     const mark = opt.mine;   // 'S' 'A' 'T' 'B': that part's notes in a colour
     const measures = p => kids(p, 'measure');
     const dur = m => { let t = 0, max = 0; for (const e of kids(m)) { if (e.nodeName === 'note' && !kid(e, 'chord') && !kid(e, 'grace')) t += +txt(e, 'duration') || 0; else if (e.nodeName === 'backup') t -= +txt(e, 'duration') || 0; else if (e.nodeName === 'forward') t += +txt(e, 'duration') || 0; max = Math.max(max, t); } return max; };
+    // the words a part sings in a measure (this verse's): the lower staff keeps a part's own words where they aren't the
+    // soprano's (the bass's echo in a refrain, "wonderful, wonderful"), under that staff
+    const pickLy = ls => { if (!opt.verse) return ls; const num = l => +(l.getAttribute('number') || 1), mine = ls.filter(l => num(l) === opt.verse); return mine.length ? mine : ls.length && Math.max(...ls.map(num)) < opt.verse ? ls.filter(l => num(l) === Math.min(...ls.map(num))) : []; };
+    const wordsOf = m => m ? kids(m, 'note').flatMap(n => pickLy(kids(n, 'lyric')).map(l => txt(l, 'text'))).join(' ').replace(/\s+/g, ' ').trim().toLowerCase() : '';
     function merge(group, clef, isHi) {
       const np = doc.createElement('part'), n = Math.max(...group.map(p => measures(p).length));
       for (let i = 0; i < n; i++) {
         const ms = group.map(p => measures(p)[i]).filter(Boolean); if (!ms.length) continue;
+        const sw = wordsOf(measures(by.S[0])[i]), lw = ms.map(wordsOf);
         const nm = ms[0].cloneNode(false), rests = new Map(), ferm = new Set();   // the first voice's rests, and its fermatas, by where they start
         ms.forEach((m, gi) => {
           let pos = 0;
           const r = role(group[gi].parentNode ? group[gi].getAttribute('id') : '');
-          const voice = String(gi + 1), keepWords = isHi && gi === 0, len = dur(m);
+          const voice = String(gi + 1), len = dur(m);
+          // the soprano's words; any other part's only where it sings words of its own (alto, tenor or bass), on a line of its own
+          const own = g => !!lw[g] && lw[g] !== sw && !(g > 0 && lw[g] === lw[0]);
+          const keepWords = isHi && gi === 0 ? true : own(gi), second = gi > 0 && (isHi || own(0));
           if (gi > 0) { const b = doc.createElement('backup'), d = doc.createElement('duration'); d.textContent = String(dur(ms[gi - 1])); b.appendChild(d); nm.appendChild(b); }
           for (const e0 of kids(m)) {
             if (gi > 0 && /^(attributes|direction|print|barline|sound)$/.test(e0.nodeName)) continue;
@@ -8822,6 +8830,7 @@ $('#vcSide').addEventListener('click', e => {
                 const keep = mine.length ? mine : ls.length && Math.max(...ls.map(num)) < opt.verse ? ls.filter(l => num(l) === Math.min(...ls.map(num))) : [];
                 ls.forEach(l => { if (!keep.includes(l)) e.removeChild(l); else { l.setAttribute('number', '1'); l.setAttribute('name', '1'); } });
               }
+              if (keepWords && second) kids(e, 'lyric').forEach(l => { l.setAttribute('number', '2'); l.setAttribute('name', '2'); });   // under the other voice's words
               const who = role(group[gi].getAttribute('id'));
               if (mark && who === mark && !kid(e, 'rest')) e.setAttribute('color', opt.tieColor && [...e.getElementsByTagName('tie')].some(t => t.getAttribute('type') === 'stop') ? opt.tieColor : opt.color || '#b3124a');
             }
