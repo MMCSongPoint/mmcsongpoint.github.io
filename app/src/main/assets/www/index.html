@@ -9015,7 +9015,7 @@ function engCut(svgText) {
 // the slides: 16:9, white; the music the same size on every slide of the song (as large as the fullest slide allows);
 // head { title, book, num } across the top of the first
 function engPages(pieces, font, head = null) {
-  const W = 1920, H = 1080, topOf = i => 30 + (i === 0 && head ? 90 : 0);
+  const W = 1920, H = 1080, topOf = i => 30 + (i === 0 && head ? 90 : 0) + (pieces[i].tag ? 64 : 0);
   const k = Math.min(...pieces.map((p, i) => Math.min((W - 80) / p.w, (H - topOf(i) - 30) / p.ch)));
   const css = `${font ? `@font-face{font-family:'Score Text';src:url(${font}) format('woff2')}` : ''}text,tspan{font-family:'Score Text','Times New Roman',Times,serif!important}`;
   return pieces.map((p, i) => {
@@ -9024,6 +9024,7 @@ function engPages(pieces, font, head = null) {
     let words = '';
     if (i === 0 && head) words += `<text x="60" y="88" font-size="58" font-weight="700" fill="#000">${esc(head.title || '')}</text>`
       + (head.book ? `<text x="${W - 60}" y="88" font-size="40" fill="#444" text-anchor="end">${esc([head.book, head.num].filter(Boolean).join(' '))}</text>` : '');
+    if (p.tag) words += `<text x="60" y="${i === 0 && head ? 168 : 82}" font-size="46" font-weight="700" fill="#000">${esc(p.tag)}</text>`;   // "Chorus" on the chorus's first slide
     const page = `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}"><style>${css}</style><rect width="${W}" height="${H}" fill="#fff"/>${words}${one}</svg>`;
     return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(page);
   });
@@ -9034,7 +9035,7 @@ async function engSlides(tk, xml, shift, font, head = null, mine = '') {
   for (let v = 1; v <= nV; v++) {
     const label = nV > 1 || chorus > 0 ? 'Verse ' + v : '';
     for (const p of engCut(engSvgs(tk, xml, v, shift, 0, chorus > 0 ? chorus - 1 : last, mine, nV > 1 ? v : 0))) list.push({ p, label });
-    for (const p of chorusPieces) list.push({ p, label: 'Chorus' });
+    chorusPieces.forEach((p, i) => list.push({ p: i ? p : Object.assign({}, p, { tag: 'Chorus' }), label: 'Chorus' }));
   }
   const imgs = engPages(list.map(x => x.p), font, head);
   return { imgs, texts: imgs.map(() => ''), sections: list.map(x => x.label), eng: true };
