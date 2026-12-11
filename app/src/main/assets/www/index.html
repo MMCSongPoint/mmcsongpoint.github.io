@@ -6428,7 +6428,10 @@ function openViewer(s, keepOpen = false, list = null, mode = null) {
   s.chords.forEach((x, i) => groups.push(i ? `Chords ${i + 1}` : 'Chords'));
   if (prFile(s)) groups.push('Slides');
   if (isBeta() && !scoreSet && !loadScores.busy) { loadScores.busy = true; loadScores().finally(() => { loadScores.busy = false; }); }   // a beta tester's first song: get the score list
-  if (isBeta() && scoreSet && scoreKey(s) && scoreSet.has(scoreKey(s))) groups.push('Score β');   // prototype: the app's own shape-note music
+  if (isBeta() && scoreSet && scoreKey(s) && scoreSet.has(scoreKey(s))) {   // prototype: the app's own shape-note music
+    groups.push('Score β');
+    setTimeout(() => { if (viewing === s) { scoreXmlFor(s).catch(() => {}); verovioLib().catch(() => {}); } }, 400);   // got ready before it's tapped
+  }
   $('#vTabs').innerHTML = groups.length > 1 ? groups.map((g, i) => `<button class="pp${i ? '' : ' now'}" data-g="${esc(g)}">${esc(g === 'Sheet Music' ? 'Music' : g)}</button>`).join('') : '';
   const wantChords = (viewerMode === 'chords' || !s.sheets.length) && s.chords.length;
   showSheetGroup(viewerMode === 'slides' && prFile(s) ? 'Slides' : wantChords ? 'Chords' : groups[0]);
@@ -8832,9 +8835,7 @@ async function scoreShow(s) {
     <button class="pbtn ghost" data-sck="-1" title="Lower">−</button><span id="scKey" style="min-width:64px;text-align:center"></span><button class="pbtn ghost" data-sck="1" title="Higher">＋</button>
     <button class="pbtn ghost${sco.wall ? ' on' : ''}" data-scw="1" title="As slides for the projector (16:9)">Projector</button><small>Beta: drawn by the app</small></div><div id="scOut"><div class="vmsg">Loading…</div></div>`;
   try {
-    let xml = scoreXmls.get(s.key);
-    if (!xml) { const [b, n] = scoreKey(s).split('|'); const r = await api('scoreXml', { book: b, num: n }); if (!r.ok) throw new Error(r.error || 'No score'); xml = r.xml; scoreXmls.set(s.key, xml); }
-    const tk = await verovioLib(); if (sco.wall) await prEngFont();
+    const [xml, tk] = await Promise.all([scoreXmlFor(s), verovioLib()]); if (sco.wall) await prEngFont();
     if (vSheet !== 'Score β' || viewing !== s) return;
     scoreDraw(tk, xml);
   } catch (e) { const o = $('#scOut'); if (o) o.innerHTML = `<div class="vmsg">Couldn't show the score: ${esc(e.message || String(e))}</div>`; }
@@ -8853,10 +8854,17 @@ function scoreDraw(tk, xml) {
     });
     return;
   }
-  let html = '';
-  for (const v of verses) html += scoreRender(tk, xml, v, nV, out);
-  out.innerHTML = html || '<div class="vmsg">The engraver couldn\'t read this score.</div>';
-  scTrackStart(nV);
+  // verse 1 shows straight away; the other verses are drawn after it, one at a time
+  const first = scoreRender(tk, xml, 1, nV, out);
+  out.innerHTML = first || '<div class="vmsg">The engraver couldn\'t read this score.</div>';
+  if (!first) return;
+  const me = scoreDraw.n = (scoreDraw.n || 0) + 1;
+  const next = v => {
+    if (scoreDraw.n !== me || !out.isConnected) return;
+    if (v > nV) return scTrackStart(nV);
+    out.insertAdjacentHTML('beforeend', scoreRender(tk, xml, v, nV, out)); setTimeout(() => next(v + 1), 0);
+  };
+  setTimeout(() => next(2), 0);
 }
 // my part (S A T B): red; while the MIDI plays, only the note being played is red, and the page keeps it in view.
 // The score's notes of that part are matched to the MIDI's one for one (tied notes are one note in the MIDI); a verse
@@ -8937,10 +8945,29 @@ async function prEngFont() {   // the words' font, put inside each slide (a slid
   if (!engFont) engFont = fetch('fonts/tinos-400.woff2').then(r => r.blob()).then(b => new Promise(res => { const fr = new FileReader(); fr.onload = () => res(engFontData = fr.result); fr.readAsDataURL(b); })).catch(() => '');
   return engFont;
 }
-async function scoreXmlFor(s) {
-  let xml = scoreXmls.get(s.key); if (xml) return xml;
-  const [b, n] = scoreKey(s).split('|'); const r = await api('scoreXml', { book: b, num: n });
-  if (!r.ok) throw new Error(r.error || 'No score'); scoreXmls.set(s.key, r.xml); return r.xml;
+// a hymn's score: kept on the device once fetched (opens at once, offline too), checked for changes after a week
+const scoreGets = new Map();
+function scoreXmlFor(s) {
+  const xml = scoreXmls.get(s.key); if (xml) return Promise.resolve(xml);
+  const k = scoreKey(s); if (scoreGets.has(k)) return scoreGets.get(k);
+  const url = 'https://songpoint.invalid/score/' + encodeURIComponent(k);
+  const p = (async () => {
+    let cache = null;
+    try {
+      cache = await caches.open('songpoint-scores'); const r = await cache.match(url);
+      if (r) { const x = await r.text(); scoreXmls.set(s.key, x); if (Date.now() - +(r.headers.get('x-at') || 0) > 7 * 864e5) scoreFetch(s, k, cache, url).catch(() => {}); return x; }
+    } catch {}
+    return scoreFetch(s, k, cache, url);
+  })();
+  scoreGets.set(k, p); p.finally(() => scoreGets.delete(k)).catch(() => {});
+  return p;
+}
+async function scoreFetch(s, k, cache, url) {
+  const [b, n] = k.split('|'); const r = await api('scoreXml', { book: b, num: n });
+  if (!r.ok) throw new Error(r.error || 'No score');
+  scoreXmls.set(s.key, r.xml);
+  try { if (cache) await cache.put(url, new Response(r.xml, { headers: { 'Content-Type': 'text/xml', 'x-at': String(Date.now()) } })); } catch {}
+  return r.xml;
 }
 function prEngDeck(s, shift = prEngShift(s)) {
   const ck = s.key + '|' + shift; if (engDecks.has(ck)) return engDecks.get(ck);

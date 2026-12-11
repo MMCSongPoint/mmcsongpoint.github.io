@@ -412,7 +412,7 @@ function activityStats_() {
 }
 
 // ------------------------------------------------------------------ request handling
-function doGet() { return json_({ ok: true, app: 'MMC SongPoint server', version: 110 }); }
+function doGet() { return json_({ ok: true, app: 'MMC SongPoint server', version: 111 }); }
 
 function doPost(e) {
   var d;
@@ -1894,6 +1894,14 @@ function restoreFiles_(d) {
 // one hymn's score, unzipped (the MusicXML inside the .mxl): for the app's own shape-note music (prototype)
 function scoreXml_(d) {
   var want = String(d.book || ''), num = String(d.num || '').replace(/^0+/, ''); if (!want || !num) return { ok: false, error: 'No song given.' };
+  // kept 6 hours (compressed: a score is too big for the cache as it is), so opening it again skips Drive
+  var cache = CacheService.getScriptCache(), ck = 'sx2:' + want + ':' + num, hit = cache.get(ck);
+  if (hit) try { return JSON.parse(Utilities.ungzip(Utilities.newBlob(Utilities.base64Decode(hit), 'application/x-gzip')).getDataAsString('UTF-8')); } catch (e) {}
+  var out = scoreXmlRead_(want, num);
+  if (out.ok) try { var z = Utilities.base64Encode(Utilities.gzip(Utilities.newBlob(JSON.stringify(out), 'application/json')).getBytes()); if (z.length < 100000) cache.put(ck, z, 21600); } catch (e) {}
+  return out;
+}
+function scoreXmlRead_(want, num) {
   var BK = { sfp: 'sfp', songsoffaithandpraise: 'sfp', zp: 'zp', zionspraises: 'zp', zionpraises: 'zp', ch: 'ch', christianhymnal: 'ch' };
   var it = home_().getFoldersByName('Hymnal Scores'); if (!it.hasNext()) return { ok: false, error: 'There\'s no Hymnal Scores folder in SongPoint.' };
   var fi = it.next().getFolders(), re = new RegExp('^0*' + num + '\\b.*\\.mxl$', 'i');
