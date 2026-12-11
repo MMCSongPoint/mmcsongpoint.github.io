@@ -1534,6 +1534,7 @@
         <label>Projector Screen<select id="projScreen"></select></label>
         <label class="prlid"><input type="checkbox" id="lidAwake"> Keep presenting with the lid closed</label>
       </div>
+      <div class="prdesk" id="engDarkRow" hidden><label class="prlid" title="The music the app draws (Present Drawn, or a song in a new key): black on white, or white on black"><input type="checkbox" id="engDark"> Drawn music: white on black</label></div>
       <input type="file" id="prFile" multiple accept=".pptx,.ppt,.pdf,application/pdf,application/vnd.ms-powerpoint,application/vnd.openxmlformats-officedocument.presentationml.presentation,image/*,.heic,.heif,video/*,audio/*,.mp4,.m4v,.mov,.webm,.mkv,.mp3,.m4a,.wav,.aac,.ogg,.flac" hidden></div>
     <div class="prmain">
       <div class="prstage"><img id="prCur" alt=""><div class="prccli" id="prCcli"></div><video id="prVid" playsinline preload="auto"></video><div class="prmsg" id="prMsg"></div></div>
@@ -5422,6 +5423,7 @@ function prDeck(s) {
   return p;
 }
 async function prLaunch() {
+  $('#engDarkRow').hidden = !isBeta(); $('#engDark').checked = !!store.get('engDark', false);
   prayerLoad();   // today's prayer requests, if a secretary has typed some already
   pptPing().then(() => prRender && pr && prRender());
   $('#presenter').classList.add('show'); deskPresenter();
@@ -6887,6 +6889,10 @@ async function deskPresenter() {
   $('#lidAwake').closest('label').hidden = !DESK.lid;
   if (DESK.lid) { try { $('#lidAwake').checked = await DESK.lid(); } catch {} }
 }
+$('#engDark').onchange = e => {   // drawn music: white on black, or black on white (drawn again, this song first)
+  store.set('engDark', e.target.checked); engDecks.clear();
+  if (pr) { prShowSong(pr.si, pr.slide); prEngPrefetch(pr.songs); }
+};
 $('#lidAwake').onchange = e => { if (DESK && DESK.lid) DESK.lid(e.target.checked); toast(e.target.checked ? 'During a slideshow, closing the laptop lid won\'t put it to sleep' : 'Closing the lid works as usual again', 3500); };
 $('#projScreen').onchange = e => { if (DESK) DESK.setProjector(e.target.value); toast(e.target.value ? 'The slideshow opens on that screen' : 'The slideshow opens on the other screen', 2500); };
 function openSheet() { deskSheet(); updateSheet(); $('#sheet').classList.add('show'); $('#sheetBg').classList.add('show'); }
@@ -9056,7 +9062,7 @@ async function scoreFetch(s, k, cache, url) {
   return r.xml;
 }
 function prEngDeck(s, shift = prEngShift(s)) {
-  const ck = s.key + '|' + shift; if (engDecks.has(ck)) return engDecks.get(ck);
+  const ck = s.key + '|' + shift + (store.get('engDark', false) ? '|dark' : ''); if (engDecks.has(ck)) return engDecks.get(ck);
   const p = (async () => {
     const xml = await scoreXmlFor(s), tk = await verovioLib(), font = await prEngFont();
     const d = await engSlides(tk, xml, shift, font, engHead(s)); if (!d.imgs.length) throw new Error('The engraver couldn\'t read this score');
@@ -9133,17 +9139,18 @@ function engCut(svgText) {
 // the slides: 16:9, white; the music the same size on every slide of the song (as large as the fullest slide allows);
 // head { title, book, num } across the top of the first
 function engPages(pieces, font, head = null) {
-  const W = 1920, H = 1080, topOf = i => 30 + (i === 0 && head ? 90 : 0) + (pieces[i].tag ? 64 : 0);
+  const W = 1920, H = 1080, topOf = i => 30 + (i === 0 && head ? 90 : 0) + (pieces[i].tag ? 64 : 0), dark = !!store.get('engDark', false);
+  const ink = dark ? '#fff' : '#000', ink2 = dark ? '#bbb' : '#444';
   const k = Math.min(...pieces.map((p, i) => Math.min((W - 80) / p.w, (H - topOf(i) - 30) / p.ch)));
   const css = `${font ? `@font-face{font-family:'Score Text';src:url(${font}) format('woff2')}` : ''}text,tspan{font-family:'Score Text','Times New Roman',Times,serif!important}`;
   return pieces.map((p, i) => {
     const top = topOf(i), dw = p.w * k, dh = p.ch * k;
-    const one = p.inner.replace(/^<svg/, `<svg overflow="hidden" x="${((W - dw) / 2).toFixed(1)}" y="${(top + (H - top - 30 - dh) / 2).toFixed(1)}" width="${dw.toFixed(1)}" height="${dh.toFixed(1)}" viewBox="0 ${p.y0.toFixed(1)} ${p.w} ${p.ch.toFixed(1)}"`);
+    const one = p.inner.replace(/^<svg/, `<svg overflow="hidden"${dark ? ' style="filter:invert(1)"' : ''} x="${((W - dw) / 2).toFixed(1)}" y="${(top + (H - top - 30 - dh) / 2).toFixed(1)}" width="${dw.toFixed(1)}" height="${dh.toFixed(1)}" viewBox="0 ${p.y0.toFixed(1)} ${p.w} ${p.ch.toFixed(1)}"`);
     let words = '';
-    if (i === 0 && head) words += `<text x="60" y="88" font-size="58" font-weight="700" fill="#000">${esc(head.title || '')}</text>`
-      + (head.book ? `<text x="${W - 60}" y="88" font-size="40" fill="#444" text-anchor="end">${esc([head.book, head.num].filter(Boolean).join(' '))}</text>` : '');
-    if (p.tag) words += `<text x="60" y="${i === 0 && head ? 168 : 82}" font-size="46" font-weight="700" fill="#000">${esc(p.tag)}</text>`;   // "Chorus" on the chorus's first slide
-    const page = `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}"><style>${css}</style><rect width="${W}" height="${H}" fill="#fff"/>${words}${one}</svg>`;
+    if (i === 0 && head) words += `<text x="60" y="88" font-size="58" font-weight="700" fill="${ink}">${esc(head.title || '')}</text>`
+      + (head.book ? `<text x="${W - 60}" y="88" font-size="40" fill="${ink2}" text-anchor="end">${esc([head.book, head.num].filter(Boolean).join(' '))}</text>` : '');
+    if (p.tag) words += `<text x="60" y="${i === 0 && head ? 168 : 82}" font-size="46" font-weight="700" fill="${ink}">${esc(p.tag)}</text>`;   // "Chorus" on the chorus's first slide
+    const page = `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}"><style>${css}</style><rect width="${W}" height="${H}" fill="${dark ? '#000' : '#fff'}"/>${words}${one}</svg>`;
     return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(page);
   });
 }
