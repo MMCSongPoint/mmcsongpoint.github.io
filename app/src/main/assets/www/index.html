@@ -9105,8 +9105,7 @@ function engSvgs(tk, xml, verse, shift, from, to, mine = '', vnum = 0) {
     minLastJustification: 0, pageWidth: 1700, pageHeight: 60000, scale: 40, adjustPageHeight: true, transpose: shift ? (shift < 0 ? '-' : '') + SC_IV[Math.abs(shift)] : '' });
   if (!tk.loadData(new XMLSerializer().serializeToString(doc))) return '';
   const all = from === 0 && to === measuresOf(parts[0]).length - 1;
-  const nums = measuresOf(parts[0]).map(m => m.getAttribute('number'));
-  if (!all) { try { tk.select({ measureRange: `${nums[from]}-${nums[to]}` }); tk.redoLayout(); } catch {} }
+  if (!all) { try { tk.select({ measureRange: `${from + 1}-${to + 1}` }); tk.redoLayout(); } catch {} }   // by position (a pickup measure is numbered 0)
   const fifths = engFifths = ShapeMusic.meiFifths(tk.getMEI()), attr = id => tk.getElementAttr(id);
   let out = ''; for (let i = 1; i <= tk.getPageCount(); i++) out += ShapeMusic.shapeSvg(tk.renderToSVG(i), attr, fifths);
   if (!all) { try { tk.select({}); } catch {} }
