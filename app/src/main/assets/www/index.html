@@ -75,7 +75,9 @@
   .scbar small { color: var(--muted); margin-left: auto; }
   #scOut > svg { width: 100%; height: auto; display: block; background: #fff; border-radius: 6px; margin-bottom: 8px; }
   #scOut .scwall { aspect-ratio: 16 / 9; background: #fff; border-radius: 6px; margin-bottom: 10px; display: flex; align-items: center; justify-content: center; overflow: hidden; }
-  #scOut .scwall > svg, #scOut .scwall > img { width: 100%; height: 100%; margin: 0; display: block; background: transparent; }
+  #scOut .scwall > svg { width: 100%; height: 100%; margin: 0; display: block; background: transparent; }
+  #scOut .scwall { position: relative; }
+  #scOut .scwall > img { position: absolute; inset: 0; width: 100% !important; height: 100% !important; max-width: none; margin: 0; background: transparent; }
   #scOut { overflow: hidden; }
   /* the words in Tinos: the same letter widths as Times, which Verovio spaces them by (phones have no Times) */
   @font-face { font-family: 'Score Text'; src: url(fonts/tinos-400.woff2) format('woff2'); font-weight: 400; }
