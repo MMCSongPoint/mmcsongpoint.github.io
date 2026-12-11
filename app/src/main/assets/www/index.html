@@ -9231,7 +9231,9 @@ function engCut(svgText) {
         .replace(/^<svg([^>]*?)\soverflow="visible"/, '<svg$1')   // cut to its two lines (the engraver lets it spill over)
         .replace('class="definition-scale"', `class="definition-scale" width="${w}" height="${h}"`);   // its own size, not the cut's
       for (let i = 0; i < sys.length; i += 2) {
-        const a = sys[i], b = sys[Math.min(i + 1, sys.length - 1)], pad = 24, y0 = Math.max(0, a.y0 - pad), y1 = Math.min(h, b.y1 + pad);
+        // the two lines and a little room, but nothing of the lines before or after (no stray stem ends at the edges)
+        const a = sys[i], b = sys[Math.min(i + 1, sys.length - 1)], pv = sys[i - 1], nx = sys[i + 2], pad = 24;
+        const y0 = Math.max(0, a.y0 - pad, pv ? pv.y1 + 1 : 0), y1 = Math.min(h, b.y1 + pad, nx ? nx.y0 - 1 : h);
         out.push({ inner, w, y0, ch: y1 - y0 });
       }
     }
