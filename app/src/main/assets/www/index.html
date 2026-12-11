@@ -77,6 +77,9 @@
   #scOut .scwall { aspect-ratio: 16 / 9; background: #fff; border-radius: 6px; margin-bottom: 10px; display: flex; align-items: center; justify-content: center; overflow: hidden; }
   #scOut .scwall > svg { width: 100%; height: 100%; margin: 0; display: block; background: transparent; }
   #scOut .scwall { position: relative; }
+  #scOut g.note.pt { color: #d32f2f; fill: #d32f2f; }
+  #scOut.playing g.note.pt { color: #000; fill: #000; }
+  #scOut.playing g.note.pt.cur { color: #e00000; fill: #e00000; }
   #scOut .scwall > img { position: absolute; inset: 0; width: 100% !important; height: 100% !important; max-width: none; margin: 0; background: transparent; }
   #scOut { overflow: hidden; }
   /* the words in Tinos: the same letter widths as Times, which Verovio spaces them by (phones have no Times) */
@@ -8718,7 +8721,7 @@ $('#vcSide').addEventListener('click', e => {
                 ls.forEach(l => { if (!keep.includes(l)) e.removeChild(l); else { l.setAttribute('number', '1'); l.setAttribute('name', '1'); } });
               }
               const who = role(group[gi].getAttribute('id'));
-              if (mark && who === mark && !kid(e, 'rest')) e.setAttribute('color', opt.color || '#b3124a');
+              if (mark && who === mark && !kid(e, 'rest')) e.setAttribute('color', opt.tieColor && [...e.getElementsByTagName('tie')].some(t => t.getAttribute('type') === 'stop') ? opt.tieColor : opt.color || '#b3124a');
             }
             nm.appendChild(e);
           }
@@ -8844,6 +8847,40 @@ function scoreDraw(tk, xml) {
   let html = '';
   for (const v of verses) html += scoreRender(tk, xml, v, nV, out);
   out.innerHTML = html || '<div class="vmsg">The engraver couldn\'t read this score.</div>';
+  scTrackStart(nV);
+}
+// my part (S A T B): red; while the MIDI plays, only the note being played is red, and the page keeps it in view.
+// The score's notes of that part are matched to the MIDI's one for one (tied notes are one note in the MIDI); a verse
+// played again goes on to the next verse's music below.
+let scTrack = null;
+function scTrackStart(nV) {
+  clearInterval(scTrack && scTrack.timer); scTrack = null;
+  const out = $('#scOut'); if (!out || !sco.part) return;
+  const all = [...out.querySelectorAll('g.note[color="#000001"], g.note[color="#000002"]')]; all.forEach(g => g.classList.add('pt'));
+  const notes = all.filter(g => g.getAttribute('color') === '#000001'); if (!notes.length) return;
+  scTrack = { notes, nV, cur: null, midi: null, mk: null };
+  scTrack.timer = setInterval(scTrackTick, 80);
+}
+function scTrackNotes(song) {   // the MIDI's notes of my part, in order (the first voice of that part, if it has two)
+  const same = song.notes.filter(x => x.ch !== 9 && SLUR_ROLE(x.vo || '') === sco.part); if (!same.length) return [];
+  const first = same[0].vo; return same.filter(x => x.vo === first).sort((a, b) => a.t - b.t);
+}
+function scTrackTick() {
+  const t = scTrack, out = $('#scOut');
+  if (!t || !out || !out.contains(t.notes[0])) { clearInterval(t && t.timer); scTrack = null; return; }
+  const p = audio && audio.isMidi && audio.midi, playing = !!(p && p.song && !p.paused && now && now.song === viewing);
+  out.classList.toggle('playing', playing);
+  if (!playing) { if (t.cur) { t.cur.classList.remove('cur'); t.cur = null; } return; }
+  if (t.mk !== p.song) { t.mk = p.song; t.midi = scTrackNotes(p.song); }
+  const M = t.midi.length, A = t.notes.length, per = A / t.nV; if (!M) return;
+  if (!(M === A || (Number.isInteger(per) && M % per === 0))) return;   // doesn't line up note for note: no following
+  const pos = p.currentTime + 0.03; let lo = 0, hi = M - 1, k = -1;
+  while (lo <= hi) { const m = (lo + hi) >> 1; if (t.midi[m].t <= pos) { k = m; lo = m + 1; } else hi = m - 1; }
+  const el = k >= 0 ? t.notes[k % A] : null; if (el === t.cur) return;
+  if (t.cur) t.cur.classList.remove('cur'); t.cur = el; if (!el) return;
+  el.classList.add('cur');
+  const body = $('#vBody'), r = el.getBoundingClientRect(), b = body.getBoundingClientRect();
+  if (r.top < b.top + 60 || r.bottom > b.bottom - 90) body.scrollBy({ top: r.top - b.top - b.height * 0.35, behavior: 'smooth' });
 }
 function scoreRender(tk, xml, verse, nV, out) {
   const label = nV > 1 ? `<small style="display:block;color:var(--muted);margin:10px 2px 6px;font-weight:600">Verse ${verse}</small>` : '';
@@ -8852,7 +8889,7 @@ function scoreRender(tk, xml, verse, nV, out) {
     $('#scKey').textContent = (ShapeMusic.KEYS[engFifths + 7] || '').replace('b', '♭').replace('#', '♯') + (sco.shift ? ` (${sco.shift > 0 ? '+' : ''}${sco.shift})` : '');
     return svg ? label + engCut(svg, engFontData).map(u => `<div class="scwall"><img src="${u}" alt=""></div>`).join('') : '';
   }
-  const doc = ShapeMusic.hymnal(new DOMParser().parseFromString(xml, 'text/xml'), { mine: sco.part, color: '#b3124a', verse });
+  const doc = ShapeMusic.hymnal(new DOMParser().parseFromString(xml, 'text/xml'), { mine: sco.part, color: '#000001', tieColor: '#000002', verse });   // marked, coloured below
   const W = Math.max(280, out.clientWidth || 360), base = { footer: 'none', header: 'none', breaks: 'auto', lyricSize: 4.2, spacingStaff: 6, pageMarginLeft: 20, pageMarginRight: 20, pageMarginTop: 20, pageMarginBottom: 20 };
   // pageWidth is the music's own width (about 250 a measure); scale only sets how big that's drawn
   const units = sco.wall ? 1920 : Math.round(Math.min(2400, Math.max(900, W * 2.2)));
@@ -8925,7 +8962,7 @@ function engBreaks(n) {
 }
 let engFifths = 0;
 function engSvgs(tk, xml, verse, shift, from, to, mine = '') {
-  const doc = ShapeMusic.hymnal(new DOMParser().parseFromString(xml, 'text/xml'), { verse, mine, color: '#b3124a' });
+  const doc = ShapeMusic.hymnal(new DOMParser().parseFromString(xml, 'text/xml'), { verse, mine, color: '#d32f2f' });
   const parts = [...doc.getElementsByTagName('part')], measuresOf = pt => [...pt.children].filter(e => e.nodeName === 'measure');
   const n = to - from + 1, starts = new Set(engBreaks(n).map(i => from + i));
   for (const pt of parts) measuresOf(pt).forEach((m, i) => {
