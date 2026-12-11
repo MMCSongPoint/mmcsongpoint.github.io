@@ -9060,8 +9060,9 @@ let engFont = null, engFontData = '';
 const prEngShift = s => { const kb = scoreBase(s); if (kb == null) return 0; let d = ((songKeyState(s).p - kb) % 12 + 12) % 12; if (d > 6) d -= 12; return d; };
 const hasScoreFor = s => !!(s && scoreSet && scoreKey(s) && scoreSet.has(scoreKey(s)));
 const prEngWanted = s => !!(isBeta() && s && !s.deck && !s.media && hasScoreFor(s) && ((pr && pr.drawn) || prEngShift(s)));
-async function prEngFont() {   // the words' font, put inside each slide (a slide is a picture: it can't use the page's fonts)
-  if (!engFont) engFont = fetch('fonts/tinos-400.woff2').then(r => r.blob()).then(b => new Promise(res => { const fr = new FileReader(); fr.onload = () => res(engFontData = fr.result); fr.readAsDataURL(b); })).catch(() => '');
+async function prEngFont() {   // the slides' fonts, put inside each slide (a slide is a picture: it can't use the page's fonts)
+  const get = f => fetch('fonts/' + f).then(r => r.blob()).then(b => new Promise(res => { const fr = new FileReader(); fr.onload = () => res(fr.result); fr.readAsDataURL(b); })).catch(() => '');
+  if (!engFont) engFont = Promise.all(['tinos-700.woff2', 'arimo-400.woff2', 'tinos-400.woff2'].map(get)).then(([bold, sans, serif]) => (engFontData = { bold, sans, serif }));
   return engFont;
 }
 // a hymn's score: kept on the device once fetched (opens at once, offline too), checked for changes after a week
@@ -9241,7 +9242,10 @@ function engPages(pieces, font, head = null) {
   const W = 1920, H = 1080, topOf = i => 30 + (i === 0 && head ? 90 : 0) + (pieces[i].tag ? 64 : 0), dark = !!store.get('engDark', false);
   const ink = dark ? '#fff' : '#000', ink2 = dark ? '#bbb' : '#444';
   const k = Math.min(...pieces.map((p, i) => Math.min((W - 80) / p.w, (H - topOf(i) - 30) / p.ch)));
-  const css = `${font ? `@font-face{font-family:'Score Text';src:url(${font}) format('woff2')}` : ''}text,tspan{font-family:'Score Text','Times New Roman',Times,serif!important}`;
+  // the words: a plain sans (like Arial), the title bold serif; the music's own numbers and marks serif
+  const f = font && typeof font === 'object' ? font : { serif: font || '' }, face = (n, u, w) => u ? `@font-face{font-family:'${n}';src:url(${u}) format('woff2');font-weight:${w}}` : '';
+  const css = face('Slide Serif', f.serif, 400) + face('Slide Serif', f.bold, 700) + face('Slide Sans', f.sans, 400)
+    + `text,tspan{font-family:'Slide Serif','Times New Roman',Times,serif!important}.verse text,.verse tspan,g.syl text,g.syl tspan{font-family:'Slide Sans',Arial,Helvetica,sans-serif!important}`;
   return pieces.map((p, i) => {
     const top = topOf(i), dw = p.w * k, dh = p.ch * k;
     const one = p.inner.replace(/^<svg/, `<svg overflow="hidden"${dark ? ' style="filter:invert(1)"' : ''} x="${((W - dw) / 2).toFixed(1)}" y="${(top + (H - top - 30 - dh) / 2).toFixed(1)}" width="${dw.toFixed(1)}" height="${dh.toFixed(1)}" viewBox="0 ${p.y0.toFixed(1)} ${p.w} ${p.ch.toFixed(1)}"`);
