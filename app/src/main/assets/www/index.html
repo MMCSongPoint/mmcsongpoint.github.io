@@ -691,6 +691,19 @@
   .zoom { position: absolute; right: 12px; bottom: calc(14px + env(safe-area-inset-bottom)); display: flex; gap: 8px; }
   .zoom button { width: 44px; height: 44px; border-radius: 50%; border: 1px solid var(--line); background: var(--panel); color: var(--text); font-size: 22px; box-shadow: 0 2px 10px rgba(0,0,0,.2); }
   /* password screen */
+  /* the secretary's screen: only the prayer requests (everything else hidden behind it) */
+  #secView { position: fixed; inset: 0; z-index: 58; background: var(--bg); color: var(--text); display: flex; flex-direction: column; overflow: auto; }
+  #secView[hidden] { display: none; }
+  #secView .sechead { display: flex; align-items: center; gap: 12px; padding: calc(14px + env(safe-area-inset-top)) 16px 12px; border-bottom: 1px solid var(--line); }
+  #secView .sechead b { display: block; font-size: 20px; } #secView .sechead small { color: var(--muted); }
+  #secView .seclogo { width: 40px; height: 40px; border-radius: 10px; background: center/contain no-repeat; flex: none; }
+  #secView .secbody { width: min(560px, 100%); margin: 0 auto; padding: 16px; box-sizing: border-box; display: grid; gap: 10px; }
+  #secView textarea { width: 100%; box-sizing: border-box; padding: 12px; border-radius: 12px; border: 1px solid var(--line); background: var(--raised); color: var(--text); font: inherit; font-size: 17px; }
+  #secView #secSend { font-size: 17px; padding: 12px; }
+  #secView #secNote { color: var(--muted); }
+  #secView #secList { display: grid; gap: 8px; }
+  #secView .secitem { display: flex; gap: 10px; align-items: flex-start; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--raised); }
+  #secView .secitem span { flex: 1; white-space: pre-wrap; } #secView .secitem small { display: block; color: var(--muted); margin-top: 2px; }
   .lock { position: fixed; inset: 0; z-index: 100; background: var(--bg); display: none; place-items: center; padding: 24px; }
   .lock.show { display: grid; }
   .lock form { width: min(360px, 100%); text-align: center; }
@@ -1110,6 +1123,16 @@
 </div>
 
 <div class="toast" id="toast"></div>
+<div id="secView" hidden>
+  <div class="sechead"><span id="secLogo" class="seclogo"></span><div style="flex:1;min-width:0"><b>Prayer Requests</b><small id="secWho"></small></div><button class="pbtn ghost" id="secOut">Sign Out</button></div>
+  <div class="secbody">
+    <textarea id="secTa" rows="3" placeholder="Type a prayer request"></textarea>
+    <button class="pbtn" id="secSend">Send</button>
+    <small id="secNote"></small>
+    <div id="secList"></div>
+    <button class="pbtn ghost" id="secClear">Clear All</button>
+  </div>
+</div>
 <div class="chordpop" id="chordPop" role="dialog" aria-label="How to play this chord"></div>
 
 <div class="player" id="player">
@@ -4570,9 +4593,7 @@ function remoteCmd(c) {
     if (ppt) { if (!!(pr.ppt && pr.ppt.black) !== on) $('#prBlank').onclick(); return; }
     pr.blank = on; pr.endBlank = false; prRender();
   };
-  if (c.t === 'prayer') return prayerAdd(c.text);
-  if (c.t === 'prayerDel') return prayerDel(+c.i);
-  if (c.t === 'prayerClear') return prayerClear();
+  if (c.t === 'prayerSet') return prayerSet(c.list || [], !!c.show);   // the church's list changed (a secretary typed one)
   if (c.t === 'next') prStep(1);
   else if (c.t === 'prev') prStep(-1);
   else if (c.t === 'blank') setBlank(true);
@@ -5401,6 +5422,7 @@ function prDeck(s) {
   return p;
 }
 async function prLaunch() {
+  prayerLoad();   // today's prayer requests, if a secretary has typed some already
   pptPing().then(() => prRender && pr && prRender());
   $('#presenter').classList.add('show'); deskPresenter();
   if (N && N.keepScreenOn) N.keepScreenOn(true);
@@ -6114,9 +6136,23 @@ const todayKey = () => new Date().toISOString().slice(0, 10);
 var prayers = (() => { const v = store.get('prPrayer', null); return v && v.day === todayKey() && Array.isArray(v.list) ? v.list : []; })();
 var prBoxRefresh = null;
 const prayerSave = () => { store.set('prPrayer', { day: todayKey(), list: prayers }); if (prBoxRefresh) prBoxRefresh(); };
-function prayerAdd(t) { t = String(t || '').trim().slice(0, 300); if (!t || !pr) return; prayers.push(t); prayerSave(); prayerRefresh(true); }
-function prayerDel(i) { if (!(i >= 0 && i < prayers.length)) return; prayers.splice(i, 1); prayerSave(); prayerRefresh(false); }
-function prayerClear() { prayers = []; prayerSave(); prayerRefresh(false); }
+// Prayer requests are the church's list for today, kept on the server: people with the prayer role (secretaries) add
+// them, from this box, the phone remote or the secretary's screen; the presenting computer gets each change at once.
+const canPray = () => !!(auth.user && auth.user.prayer && !isVisitor());
+function prayerSet(list, show) {
+  const same = JSON.stringify(list) === JSON.stringify(prayers);
+  prayers = list.slice(); prayerSave(); if (typeof secDraw === 'function') secDraw();
+  if (!pr || (same && !show) || (same && show && pr.songs[pr.si] && pr.songs[pr.si].prayer)) return;
+  if (show || pr.songs.some(x => x.prayer)) prayerRefresh(!!show);
+}
+async function prayerEdit(op, text, i) {
+  if (!canPray()) { toast('Only a secretary can add prayer requests'); return null; }
+  try {
+    const r = await api('prayerEdit', { op, text, i }); if (!r.ok) { toast(r.error || 'Couldn\'t save that'); return null; }
+    prayerSet(r.list.map(q => q.t), op === 'add' && !!pr); return r;
+  } catch { toast('Connect to the internet to send prayer requests'); return null; }
+}
+function prayerLoad() { return api('prayerList').then(r => { if (r && r.ok) prayerSet(r.list.map(q => q.t), false); return r; }).catch(() => null); }
 function prayerCanvas(list) {
   const W = 1920, H = 1080, X = 170, c = document.createElement('canvas'); c.width = W; c.height = H;
   const g = c.getContext('2d'); g.fillStyle = '#000'; g.fillRect(0, 0, W, H); g.textAlign = 'left'; g.textBaseline = 'top';
@@ -6151,26 +6187,25 @@ function prayerRefresh(show) {
     perfSync();
   });
 }
-// the box for typing them: on the presenting computer (phone = false) or on the phone remote (sent to the computer)
-function prayerBox(phone) {
-  const box = document.createElement('div'); box.className = 'framebox';
-  box.innerHTML = `<div class="framecard" style="width:min(520px,calc(100vw - 24px))"><b>Prayer Requests</b><small>Type one, then Send: it shows on the wall right away. Then type the next.</small>
+// the box for typing them: on the presenting computer or the phone remote (the same list either way)
+function prayerBox() {
+  const box = document.createElement('div'), may = canPray(); box.className = 'framebox';
+  box.innerHTML = `<div class="framecard" style="width:min(520px,calc(100vw - 24px))"><b>Prayer Requests</b><small>${may ? 'Type one, then Send: it shows on the wall right away. Then type the next.' : 'Only a secretary can add prayer requests. An admin can give someone that in Manage Users.'}</small>
     <div class="prlist" style="width:100%;max-height:34vh;overflow:auto;display:grid;gap:6px"></div>
-    <textarea rows="3" placeholder="Type a prayer request" style="width:100%;box-sizing:border-box;padding:10px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--text);font:inherit;font-size:16px"></textarea>
-    <div style="display:flex;gap:8px;width:100%"><button class="pbtn ghost" data-p="clear" style="flex:1">Clear All</button><button class="pbtn ghost" data-p="close" style="flex:1">Done</button><button class="pbtn" data-p="send" style="flex:1.4">Send</button></div></div>`;
+    ${may ? '<textarea rows="3" placeholder="Type a prayer request" style="width:100%;box-sizing:border-box;padding:10px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--text);font:inherit;font-size:16px"></textarea>' : ''}
+    <div style="display:flex;gap:8px;width:100%">${may ? '<button class="pbtn ghost" data-p="clear" style="flex:1">Clear All</button>' : ''}<button class="pbtn ghost" data-p="close" style="flex:1">Done</button>${may ? '<button class="pbtn" data-p="send" style="flex:1.4">Send</button>' : ''}</div></div>`;
   document.body.appendChild(box);
   const ta = box.querySelector('textarea'), listEl = box.querySelector('.prlist');
-  const list = () => phone ? ((rm && rm.st && rm.st.prayer) || []) : prayers;
-  const draw = () => { const l = list(); listEl.innerHTML = l.length ? l.map((t, i) => `<div style="display:flex;gap:8px;align-items:flex-start;padding:8px 10px;border:1px solid var(--line);border-radius:10px;text-align:left"><span style="flex:1;white-space:pre-wrap">${esc(t)}</span><button class="pbtn ghost" data-del="${i}" aria-label="Remove" style="padding:2px 10px">✕</button></div>`).join('') : '<small style="color:var(--muted)">None yet.</small>'; listEl.scrollTop = 1e6; };
-  prBoxRefresh = draw; draw(); setTimeout(() => ta.focus(), 50);
-  const send = () => { const t = ta.value.trim(); if (!t) return ta.focus(); ta.value = ''; ta.focus(); if (phone) rmSend({ t: 'prayer', text: t.slice(0, 300) }); else prayerAdd(t); };
-  ta.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && !phone) { e.preventDefault(); send(); } });
+  const draw = () => { listEl.innerHTML = prayers.length ? prayers.map((t, i) => `<div style="display:flex;gap:8px;align-items:flex-start;padding:8px 10px;border:1px solid var(--line);border-radius:10px;text-align:left"><span style="flex:1;white-space:pre-wrap">${esc(t)}</span>${may ? `<button class="pbtn ghost" data-del="${i}" aria-label="Remove" style="padding:2px 10px">✕</button>` : ''}</div>`).join('') : '<small style="color:var(--muted)">None yet today.</small>'; };
+  prBoxRefresh = draw; draw(); prayerLoad(); if (ta) setTimeout(() => ta.focus(), 50);
+  const send = () => { const t = ta.value.trim(); if (!t) return ta.focus(); ta.value = ''; ta.focus(); prayerEdit('add', t.slice(0, 300)); };
+  if (ta) ta.addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); send(); } });
   box.onclick = e => {
-    const d = e.target.closest('[data-del]'); if (d) { const i = +d.dataset.del; return phone ? rmSend({ t: 'prayerDel', i }) : prayerDel(i); }
+    const d = e.target.closest('[data-del]'); if (d) return prayerEdit('del', '', +d.dataset.del);
     const b = e.target.closest('[data-p]'); if (!b && e.target !== box) return;
     const w = b ? b.dataset.p : 'close';
     if (w === 'send') return send();
-    if (w === 'clear') { if (!list().length || !confirm('Clear all the prayer requests?')) return; return phone ? rmSend({ t: 'prayerClear' }) : prayerClear(); }
+    if (w === 'clear') { if (!prayers.length || !confirm('Clear all the prayer requests?')) return; return prayerEdit('clear'); }
     box.remove(); prBoxRefresh = null;
   };
 }
@@ -6214,7 +6249,7 @@ async function prAddPick(fresh) {
       ...(pr && !fresh ? [{ label: pr.songs.some(x => x.welcome) ? 'Edit Welcome Slide' : 'Welcome Slide', value: 'welcome' }, { label: 'Prayer Requests', value: 'prayer' }] : []),
       { label: 'Cancel', value: 'cancel' }]);
   if (c === 'welcome') return $('#prWelcomeBtn').onclick();
-  if (c === 'prayer') { if (!pr.songs.some(x => x.prayer)) prayerRefresh(false); return prayerBox(false); }
+  if (c === 'prayer') { if (!pr.songs.some(x => x.prayer)) prayerRefresh(false); return prayerBox(); }
   if (c === 'file') { prFresh = fresh; $('#prFile').value = ''; $('#prFile').click(); }
   else if (c === 'link') {
     const url = prompt('Paste the Google Slides (or Google Drive) link:', ''); if (!url) return;
@@ -7969,7 +8004,40 @@ function renderWelcome() {
   $('#ssBtn').style.display = isAdmin() ? '' : 'none';
   renderSharedBtn(); renderSqBtn();
   $('#shareSec').style.display = isAdmin() ? '' : 'none';   // the share links: admins only
+  secApply();
 }
+// ---- the secretary's screen: a person whose role is Secretary sees only this; they type the prayer requests, which show
+// on the wall at once when the slideshow is running (or are ready for it when it starts)
+let secTimer = 0, secItems = [];
+function secApply() {
+  const on = !!(auth.user && auth.user.prayer === 'secretary' && !isVisitor());
+  $('#secView').hidden = !on; document.body.classList.toggle('secview', on);
+  clearInterval(secTimer); secTimer = 0; if (!on) return;
+  $('#secWho').textContent = [auth.user.name, church && church.name].filter(Boolean).join(' · ');
+  const lg = store.get('churchLogo', null); $('#secLogo').style.backgroundImage = lg && lg.data ? `url("${lg.data}")` : ''; $('#secLogo').style.display = lg && lg.data ? '' : 'none';
+  secLoad(); secTimer = setInterval(() => { if (!document.hidden) secLoad(); }, 20000);
+}
+function secLoad() { return api('prayerList').then(r => { if (r && r.ok) { secItems = r.list; prayerSet(r.list.map(q => q.t), false); } }).catch(() => {}); }
+function secDraw() {
+  if ($('#secView').hidden) return;
+  const l = secItems.length === prayers.length ? secItems : prayers.map(t => ({ t }));
+  $('#secList').innerHTML = l.length ? l.map((q, i) => `<div class="secitem"><span>${esc(q.t)}${q.by ? `<small>${esc(q.by)}${q.at ? ' · ' + new Date(q.at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) : ''}</small>` : ''}</span><button class="pbtn ghost" data-sdel="${i}" aria-label="Remove" style="padding:2px 12px">✕</button></div>`).join('') : '<small style="color:var(--muted)">No prayer requests yet today.</small>';
+  $('#secClear').style.display = l.length ? '' : 'none';
+}
+async function secSend() {
+  const ta = $('#secTa'), t = ta.value.trim(); if (!t) return ta.focus();
+  $('#secSend').disabled = true;
+  const r = await prayerEdit('add', t.slice(0, 300));
+  $('#secSend').disabled = false;
+  if (!r) return;
+  ta.value = ''; ta.focus(); secItems = r.list; secDraw();
+  $('#secNote').textContent = r.shown ? 'Sent: it\'s on the wall now.' : 'Saved. No slideshow is running right now; it will be ready when one starts.';
+}
+$('#secSend').onclick = secSend;
+$('#secTa').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && !('ontouchstart' in window)) { e.preventDefault(); secSend(); } });
+$('#secList').onclick = async e => { const b = e.target.closest('[data-sdel]'); if (!b) return; const r = await prayerEdit('del', '', +b.dataset.sdel); if (r) { secItems = r.list; secDraw(); } };
+$('#secClear').onclick = async () => { if (!confirm('Clear all of today\'s prayer requests?')) return; const r = await prayerEdit('clear'); if (r) { secItems = r.list; secDraw(); $('#secNote').textContent = ''; } };
+$('#secOut').onclick = () => { if (confirm('Sign out?')) signOut(); };
 function signOut(expired = false) {
   try { mark('sign out' + (expired ? ' (server said sign in again)' : '')); } catch {}
   const visitor = !!(auth.user && auth.user.visitor);
@@ -7995,11 +8063,20 @@ let churchList = [];
 async function loadChurches() { try { const r = await api('listChurches'); if (r.ok) churchList = r.churches; } catch {} return churchList; }
 const churchName = id => (churchList.find(c => c.id === id) || {}).name || id;
 async function loadUsers() {
-  $('#usersList').innerHTML = '<div class="vmsg">Loading…</div>';
+  // after a change the list is redrawn where it was (no "Loading…", no jump back to the top)
+  const ul = $('#usersList'), again = !!ul.querySelector('.ucard');
+  let sc = ul.parentElement; while (sc && sc !== document.body && !(sc.scrollHeight > sc.clientHeight && /auto|scroll/.test(getComputedStyle(sc).overflowY))) sc = sc.parentElement;
+  const keep = sc && sc !== document.body ? sc.scrollTop : 0;
+  if (!again) ul.innerHTML = '<div class="vmsg">Loading…</div>';
+  try { await loadUsersDraw(); } finally { if (again && sc && sc !== document.body) sc.scrollTop = keep; }
+}
+async function loadUsersDraw() {
   try {
     if (isSuper()) {   // the Super Admin sees everyone, by church, and picks the church for new people
       await loadChurches();
+      const was = $('#nuChurch').value;   // keeps the church picked for the next new person
       $('#nuChurch').innerHTML = churchList.map(c => `<option value="${esc(c.id)}"${c.id === (auth.user.church || HOME_CHURCH) ? ' selected' : ''}>${esc(c.name)}</option>`).join('');
+      if (was && churchList.some(c => c.id === was)) $('#nuChurch').value = was;
     }
     $('#nuChurchRow').style.display = isSuper() ? '' : 'none';
     const [r] = await Promise.all([api('listUsers'), loadImportLists()]);
@@ -8007,9 +8084,10 @@ async function loadUsers() {
     const order = c => { const i = churchList.findIndex(x => x.id === c); return i < 0 ? 99 : i; };
     $('#usersList').innerHTML = r.users.sort((a, b) => (isSuper() ? order(a.church) - order(b.church) : 0) || a.name.localeCompare(b.name)).map(u => `
       <div class="card ucard" data-u="${esc(u.username)}">
-        <div><div class="t">${esc(u.name)}${u.super ? '<span class="tag ok">Super Admin</span>' : ''}${u.admin ? '<span class="tag ok">Admin</span>' : ''}${u.guest ? '<span class="tag">Guest</span>' : ''}${u.disabled ? '<span class="tag">Turned off</span>' : ''}${u.mustChange ? '<span class="tag wait">Temp password</span>' : ''}</div>
+        <div><div class="t">${esc(u.name)}${u.super ? '<span class="tag ok">Super Admin</span>' : ''}${u.admin ? '<span class="tag ok">Admin</span>' : ''}${u.guest ? '<span class="tag">Guest</span>' : ''}${u.prayer === 'secretary' ? '<span class="tag ok">Secretary</span>' : u.prayer ? '<span class="tag">Prayer requests</span>' : ''}${u.disabled ? '<span class="tag">Turned off</span>' : ''}${u.mustChange ? '<span class="tag wait">Temp password</span>' : ''}</div>
         <div class="m">${esc(u.username)} · ${u.lastLogin ? 'last signed in ' + esc(shortDate(u.lastLogin.slice(0, 10))) : 'never signed in'}</div></div>
         <div>${isSuper() ? `<select class="uchurch" data-a="church" aria-label="Church" style="font:inherit;font-size:13px;padding:4px 6px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--text)">${churchList.map(c => `<option value="${esc(c.id)}"${c.id === u.church ? ' selected' : ''}>${esc(c.name)}</option>`).join('')}</select>` : ''}
+          ${u.guest ? '' : `<label class="m ulistl">Prayer requests <select class="uprayer" aria-label="Prayer requests" title="Who may add the prayer requests shown on the wall. A secretary sees only the prayer requests screen." style="font:inherit;font-size:13px;padding:4px 6px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--text)">${[['', 'No'], ['add', 'Can add'], ['secretary', 'Secretary (only this screen)']].map(([v, l]) => `<option value="${v}"${(u.prayer || '') === v ? ' selected' : ''}>${l}</option>`).join('')}</select></label>`}
           ${u.guest ? '' : `<label class="m ulistl">List <select class="ulist" aria-label="Import list" style="font:inherit;font-size:13px;padding:4px 6px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--text)">${userListOpts(u)}</select></label>`}</div>
         ${u.username === auth.user.username ? '<div class="acts2"><button class="pbtn ghost" data-a="rename">Change Username</button><span class="m">This is you</span></div>' : `<div class="acts2">
           <button class="pbtn ghost" data-a="rename">Change Username</button>
@@ -9170,6 +9248,13 @@ $('#usersList').addEventListener('change', async e => {
     catch { toast('Connect to the internet to change that'); loadUsers(); }
     return;
   }
+  const ps = e.target.closest('select.uprayer');
+  if (ps) {
+    const username = ps.closest('[data-u]').dataset.u;
+    try { const r = await api('setPrayerRole', { username, role: ps.value }); toast(r.ok ? (ps.value === 'secretary' ? 'Secretary: they\'ll see only the prayer requests screen' : ps.value ? 'They can add prayer requests now' : 'They can\'t add prayer requests now') : r.error || 'Couldn\'t change that', 3500); loadUsers(); }
+    catch { toast('Connect to the internet to change that'); loadUsers(); }
+    return;
+  }
   const sel = e.target.closest('select.uchurch'); if (!sel) return;
   const username = sel.closest('[data-u]').dataset.u;
   try { const r = await api('setUserChurch', { username, church: sel.value }); toast(r.ok ? `Moved to ${churchName(sel.value)}` : r.error || 'Couldn\'t change that'); if (!r.ok) loadUsers(); }
@@ -10084,7 +10169,7 @@ $('#rmBody').addEventListener('click', e => {
   else if (b.id === 'rmPrev') rmSend({ t: 'prev' });
   else if (b.id === 'rmChords') rmSend({ t: rm.st.chordsOnly ? 'chordsOff' : 'chordsOn' });
   else if (b.id === 'rmBlank') rmSend({ t: rm.st.blank ? 'unblank' : 'blank' });
-  else if (b.id === 'rmPrayer') prayerBox(true);
+  else if (b.id === 'rmPrayer') prayerBox();
   else if (b.id === 'rmAdd') { $('#rmAddQ').value = ''; rmAddList(); $('#rmAddBox').classList.add('show'); setTimeout(() => $('#rmAddQ').focus(), 50); }
   else if (b.dataset.si != null) rmSend({ t: 'goto', si: +b.dataset.si });
 });

@@ -168,7 +168,8 @@ function users_() {
       created: r[6], lastLogin: r[7], validAfter: Number(r[8]) || 0, disabled: r[9] === true || r[9] === 'TRUE',
       guest: r[10] === true || r[10] === 'TRUE', church: rowChurch_(r[11]), list: String(r[12] || ''), super: SUPER.indexOf(String(r[0])) >= 0, beta: SUPER.indexOf(String(r[0])) >= 0 || BETA.indexOf(String(r[0])) >= 0,
       books: String(r[13] || '').split('|').map(function (b) { return b.trim(); }).filter(Boolean),   // books seen besides their church's
-      photo: String(r[14] || '') };   // their profile picture: a small square JPEG, as a data URL
+      photo: String(r[14] || ''),   // their profile picture: a small square JPEG, as a data URL
+      prayer: /^(add|secretary)$/.test(String(r[15] || '')) ? String(r[15]) : '' };   // prayer requests: 'add' (may add them) or 'secretary' (that screen only)
   }).filter(function (u) { return u.username; });
 }
 function findUser_(username) {
@@ -177,14 +178,14 @@ function findUser_(username) {
 }
 function saveUser_(u) {
   var row = [u.username, u.name, u.admin, u.salt, u.hash, u.mustChange, u.created || new Date(), u.lastLogin || '',
-    u.validAfter || 0, u.disabled, !!u.guest, u.church || HOME_CHURCH, u.list || '', (u.books || []).join('|'), u.photo || ''];
-  var sh = usersTab_(); ensureHead_(sh, 12, 'Church'); ensureHead_(sh, 13, 'Import list'); ensureHead_(sh, 14, 'Extra books'); ensureHead_(sh, 15, 'Photo');
+    u.validAfter || 0, u.disabled, !!u.guest, u.church || HOME_CHURCH, u.list || '', (u.books || []).join('|'), u.photo || '', u.prayer || ''];
+  var sh = usersTab_(); ensureHead_(sh, 12, 'Church'); ensureHead_(sh, 13, 'Import list'); ensureHead_(sh, 14, 'Extra books'); ensureHead_(sh, 15, 'Photo'); ensureHead_(sh, 16, 'Prayer requests');
   if (u.row) sh.getRange(u.row, 1, 1, row.length).setValues([row]);
   else sh.appendRow(row);
 }
 function publicUser_(u) {
   return { username: u.username, name: u.name, admin: u.admin, guest: !!u.guest, visitor: !!u.visitor, mustChange: u.mustChange, disabled: u.disabled,
-    lastLogin: u.lastLogin ? new Date(u.lastLogin).toISOString() : '', church: u.church || HOME_CHURCH, super: !!u.super, beta: !!u.beta, list: u.list || '', books: u.books || [], photo: u.photo || '' };
+    lastLogin: u.lastLogin ? new Date(u.lastLogin).toISOString() : '', church: u.church || HOME_CHURCH, super: !!u.super, beta: !!u.beta, list: u.list || '', books: u.books || [], photo: u.photo || '', prayer: u.prayer || '' };
 }
 function checkToken_(token) {
   var parts = String(token || '').split('.');
@@ -412,7 +413,7 @@ function activityStats_() {
 }
 
 // ------------------------------------------------------------------ request handling
-function doGet() { return json_({ ok: true, app: 'MMC SongPoint server', version: 111 }); }
+function doGet() { return json_({ ok: true, app: 'MMC SongPoint server', version: 112 }); }
 
 function doPost(e) {
   var d;
@@ -523,6 +524,8 @@ function handle_(d) {
   if (a === 'mySongDelete') return mySongDelete_(me, d);
   if (a === 'pushRegister') return pushRegister_(me, d);
   if (a === 'logCrash') { tab_('App Crashes', ['When', 'User', 'Device', 'Crash']).appendRow([new Date(), me.username, String(d.device || '').slice(0, 80), String(d.text || '').slice(0, 3000)]); return { ok: true }; }
+  if (a === 'prayerList') return prayerList_(me);
+  if (a === 'prayerEdit') return prayerEdit_(me, d);
   if (!me.admin && !me.super) return { ok: false, error: 'Only admins can do that.' };
   // usage records, the library check and MIDI review: the Super Admin only
   if (SUPER_ONLY.indexOf(a) >= 0 && !me.super && !(me.beta && BETA_ACTIONS.indexOf(a) >= 0)) return { ok: false, error: 'Only the Super Admin can do that.' };
@@ -532,6 +535,7 @@ function handle_(d) {
   if (a === 'createUser') return createUser_(me, d);
   if (a === 'resetPassword') return resetPassword_(me, d);
   if (a === 'setAdmin') return setAdmin_(me, d);
+  if (a === 'setPrayerRole') return setPrayerRole_(me, d);
   if (a === 'setDisabled') return setDisabled_(me, d);
   if (a === 'renameUser') return renameUser_(me, d);
   if (a === 'getIgnored') return { ok: true, ignored: ignored_() };
@@ -648,6 +652,15 @@ function setAdmin_(me, d) {
     return { ok: false, error: 'There has to be at least one admin.' };
   if (u.guest && d.admin) return { ok: false, error: 'The guest account can\'t be an admin.' };
   u.admin = !!d.admin; saveUser_(u);
+  return { ok: true };
+}
+
+// who may add prayer requests: '' (no one but these), 'add' (as well as everything else), 'secretary' (only the prayer screen)
+function setPrayerRole_(me, d) {
+  var u = findUser_(d.username);
+  if (!u || !sameChurch_(me, u)) return { ok: false, error: 'No such user.' };
+  if (u.guest) return { ok: false, error: 'The guest account can\'t add prayer requests.' };
+  u.prayer = /^(add|secretary)$/.test(String(d.role || '')) ? String(d.role) : ''; saveUser_(u);
   return { ok: true };
 }
 
@@ -1484,13 +1497,42 @@ function perfRemote_(me, d) {
   if (!s) return { ok: false, ended: true, error: 'That session has ended.' };
   var cmd = d.cmd || {};
   if (cmd.t === 'add' && cmd.song) return perfSend_({ code: code, to: s.hostPeer, msg: { type: 'remote', cmd: { t: 'add', song: String(cmd.song), where: cmd.where === 'end' ? 'end' : 'next', order: Array.isArray(cmd.order) ? cmd.order.slice(0, 40).map(function (o) { return { i: Number(o && o.i) || 0, label: String(o && o.label || '').slice(0, 60) }; }) : null }, by: me.name || me.username } });
-  // prayer requests typed on a phone: shown on the wall by the presenting computer
+  // prayer requests typed on a phone: kept for the church today, and shown on the wall by the presenting computer
   if (['prayer', 'prayerDel', 'prayerClear'].indexOf(cmd.t) >= 0)
-    return perfSend_({ code: code, to: s.hostPeer, msg: { type: 'remote', cmd: { t: cmd.t, text: String(cmd.text || '').slice(0, 300), i: Number(cmd.i) || 0, n: String(cmd.n || '') }, by: me.name || me.username } });
+    return prayerEdit_(me, { op: cmd.t === 'prayer' ? 'add' : cmd.t === 'prayerDel' ? 'del' : 'clear', text: cmd.text, i: cmd.i });
   // remote control of a presentation from a phone: next / prev / blank / unblank / goto
   if (['next', 'prev', 'blank', 'unblank', 'goto', 'chordsOn', 'chordsOff'].indexOf(cmd.t) >= 0)
     return perfSend_({ code: code, to: s.hostPeer, msg: { type: 'remote', cmd: { t: cmd.t, si: Number(cmd.si) || 0, n: String(cmd.n || '') }, by: me.name || me.username } });
   return { ok: false, error: 'Unknown request.' };
+}
+// ------------------------------------------------------------------ prayer requests
+// The church's list for today. Anyone signed in in the church sees it; people given the prayer role (and secretaries)
+// add, remove and clear. Each change goes straight to any computer presenting in that church, which shows it on the wall.
+function prayerDay_() { return Utilities.formatDate(new Date(), Session.getScriptTimeZone(), 'yyyy-MM-dd'); }
+function prayerKey_(me) { return 'prayers:' + (me.church || HOME_CHURCH) + ':'; }
+function prayerList_(me) {
+  var v = PropertiesService.getScriptProperties().getProperty(prayerKey_(me) + prayerDay_());
+  return { ok: true, list: v ? JSON.parse(v) : [] };
+}
+function prayerEdit_(me, d) {
+  if (!me.prayer) return { ok: false, error: 'Only a secretary can add prayer requests. An admin can give you that in Manage Users.' };
+  var props = PropertiesService.getScriptProperties(), pre = prayerKey_(me), key = pre + prayerDay_(), lock = LockService.getScriptLock(); lock.waitLock(10000);
+  var list;
+  try {
+    var v = props.getProperty(key); list = v ? JSON.parse(v) : [];
+    if (d.op === 'add') { var t = String(d.text || '').trim().slice(0, 300); if (!t) return { ok: false, error: 'Type a prayer request.' }; if (list.length >= 60) return { ok: false, error: 'That\'s as many as fit.' }; list.push({ t: t, by: me.name || me.username, at: Date.now() }); }
+    else if (d.op === 'del') { var i = Number(d.i); if (i >= 0 && i < list.length) list.splice(i, 1); }
+    else if (d.op === 'clear') list = [];
+    else return { ok: false, error: 'Unknown request.' };
+    props.setProperty(key, JSON.stringify(list));
+    props.getKeys().forEach(function (k) { if (k.indexOf(pre) === 0 && k !== key) props.deleteProperty(k); });   // earlier days
+  } finally { lock.releaseLock(); }
+  var shown = 0;
+  perfChurch_(me).sessions.forEach(function (x) {
+    if (!x.presenter) return; var ps = perfSession_(x.code); if (!ps || !ps.hostPeer) return;
+    try { perfSend_({ code: x.code, to: ps.hostPeer, msg: { type: 'remote', cmd: { t: 'prayerSet', list: list.map(function (q) { return q.t; }), show: d.op === 'add' }, by: me.name || me.username } }); shown++; } catch (e) {}
+  });
+  return { ok: true, list: list, shown: shown };
 }
 function perfEnd_(d) { var code = String(d.code || ''); pc_().removeAll(['ps:' + code, 'pst:' + code]); return { ok: true }; }
 
