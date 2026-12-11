@@ -8908,15 +8908,30 @@ function engParts(xml) {
   const chorus = nV > 1 && last >= 0 && last < ms.length - 1 && info.slice(last + 1).some(x => x.any) ? last + 1 : -1;
   return { nV, nums, chorus };
 }
-function engSvgs(tk, xml, verse, shift, range) {
+// lines of about four measures, the same number on each, and an even number of lines (two a slide) where it can
+function engBreaks(n) {
+  if (n <= 5) return [0];
+  let L = Math.max(2, Math.round(n / 4));
+  if (L % 2) L = n / (L + 1) >= 3 ? L + 1 : L - 1;
+  return [...Array(L)].map((_, i) => Math.round(i * n / L));
+}
+function engSvgs(tk, xml, verse, shift, from, to) {
   const doc = ShapeMusic.hymnal(new DOMParser().parseFromString(xml, 'text/xml'), { verse });
-  tk.setOptions({ footer: 'none', header: 'none', breaks: 'auto', lyricSize: 4.6, spacingStaff: 6, spacingSystem: 10, pageMarginLeft: 30, pageMarginRight: 30, pageMarginTop: 30, pageMarginBottom: 30,
-    pageWidth: 2000, pageHeight: 60000, scale: 40, adjustPageHeight: true, transpose: shift ? (shift < 0 ? '-' : '') + SC_IV[Math.abs(shift)] : '' });
+  const parts = [...doc.getElementsByTagName('part')], measuresOf = pt => [...pt.children].filter(e => e.nodeName === 'measure');
+  const n = to - from + 1, starts = new Set(engBreaks(n).map(i => from + i));
+  for (const pt of parts) measuresOf(pt).forEach((m, i) => {
+    for (const old of [...m.children].filter(e => e.nodeName === 'print')) old.removeAttribute('new-system'), old.removeAttribute('new-page');
+    if (starts.has(i) && i > from) { const pr = doc.createElement('print'); pr.setAttribute('new-system', 'yes'); m.insertBefore(pr, m.firstChild); }
+  });
+  tk.setOptions({ footer: 'none', header: 'none', breaks: 'encoded', lyricSize: 4.6, spacingStaff: 6, spacingSystem: 10, pageMarginLeft: 30, pageMarginRight: 30, pageMarginTop: 30, pageMarginBottom: 30,
+    minLastJustification: 0, pageWidth: 1700, pageHeight: 60000, scale: 40, adjustPageHeight: true, transpose: shift ? (shift < 0 ? '-' : '') + SC_IV[Math.abs(shift)] : '' });
   if (!tk.loadData(new XMLSerializer().serializeToString(doc))) return '';
-  if (range) { try { tk.select({ measureRange: range }); tk.redoLayout(); } catch {} }
+  const all = from === 0 && to === measuresOf(parts[0]).length - 1;
+  const nums = measuresOf(parts[0]).map(m => m.getAttribute('number'));
+  if (!all) { try { tk.select({ measureRange: `${nums[from]}-${nums[to]}` }); tk.redoLayout(); } catch {} }
   const fifths = ShapeMusic.meiFifths(tk.getMEI()), attr = id => tk.getElementAttr(id);
   let out = ''; for (let i = 1; i <= tk.getPageCount(); i++) out += ShapeMusic.shapeSvg(tk.renderToSVG(i), attr, fifths);
-  if (range) { try { tk.select({}); } catch {} }
+  if (!all) { try { tk.select({}); } catch {} }
   return out;
 }
 // the drawn music, cut into slides of two lines each: 16:9, white, the music as large as fits
@@ -8930,11 +8945,13 @@ function engCut(svgText, font) {
       svg.style.width = w + 'px'; svg.style.height = h + 'px';
       const top = svg.getBoundingClientRect().top;
       const sys = [...svg.querySelectorAll('g.system')].map(g => { const r = g.getBoundingClientRect(); return { y0: r.top - top, y1: r.bottom - top }; }).filter(r => r.y1 > r.y0);
-      const inner = svg.outerHTML.replace(/<svg([^>]*?)\swidth="[\d.]+px"\s+height="[\d.]+px"/, '<svg$1').replace(/^<svg([^>]*?)\sstyle="[^"]*"/, '<svg$1');
+      const inner = svg.outerHTML.replace(/<svg([^>]*?)\swidth="[\d.]+px"\s+height="[\d.]+px"/, '<svg$1').replace(/^<svg([^>]*?)\sstyle="[^"]*"/, '<svg$1')
+        .replace(/^<svg([^>]*?)\soverflow="visible"/, '<svg$1')   // cut to its two lines (the engraver lets it spill over)
+        .replace('class="definition-scale"', `class="definition-scale" width="${w}" height="${h}"`);   // its own size, not the cut's
       for (let i = 0; i < sys.length; i += 2) {
         const a = sys[i], b = sys[Math.min(i + 1, sys.length - 1)], pad = 24, y0 = Math.max(0, a.y0 - pad), y1 = Math.min(h, b.y1 + pad), ch = y1 - y0;
         const W = 1920, H = 1080, k = Math.min((W - 80) / w, (H - 60) / ch), dw = w * k, dh = ch * k;
-        const one = inner.replace(/^<svg/, `<svg x="${((W - dw) / 2).toFixed(1)}" y="${((H - dh) / 2).toFixed(1)}" width="${dw.toFixed(1)}" height="${dh.toFixed(1)}" viewBox="0 ${y0.toFixed(1)} ${w} ${ch.toFixed(1)}"`);
+        const one = inner.replace(/^<svg/, `<svg overflow="hidden" x="${((W - dw) / 2).toFixed(1)}" y="${((H - dh) / 2).toFixed(1)}" width="${dw.toFixed(1)}" height="${dh.toFixed(1)}" viewBox="0 ${y0.toFixed(1)} ${w} ${ch.toFixed(1)}"`);
         const css = `${font ? `@font-face{font-family:'Score Text';src:url(${font}) format('woff2')}` : ''}text,tspan{font-family:'Score Text','Times New Roman',Times,serif!important}`;
         const page = `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}"><style>${css}</style><rect width="${W}" height="${H}" fill="#fff"/>${one}</svg>`;
         out.push('data:image/svg+xml;charset=utf-8,' + encodeURIComponent(page));
@@ -8944,12 +8961,11 @@ function engCut(svgText, font) {
   return out;
 }
 async function engSlides(tk, xml, shift, font) {
-  const { nV, nums, chorus } = engParts(xml), imgs = [], sections = [], texts = [];
+  const { nV, nums, chorus } = engParts(xml), imgs = [], sections = [], texts = [], last = nums.length - 1;
   const add = (label, list) => { for (const u of list) { imgs.push(u); sections.push(label); texts.push(''); } };
-  const verseRange = chorus > 0 ? `${nums[0]}-${nums[chorus - 1]}` : '', chorusRange = chorus > 0 ? `${nums[chorus]}-${nums[nums.length - 1]}` : '';
-  const chorusSlides = chorus > 0 ? engCut(engSvgs(tk, xml, 1, shift, chorusRange), font) : [];
+  const chorusSlides = chorus > 0 ? engCut(engSvgs(tk, xml, 1, shift, chorus, last), font) : [];
   for (let v = 1; v <= nV; v++) {
-    add(nV > 1 || chorus > 0 ? 'Verse ' + v : '', engCut(engSvgs(tk, xml, v, shift, verseRange), font));
+    add(nV > 1 || chorus > 0 ? 'Verse ' + v : '', engCut(engSvgs(tk, xml, v, shift, 0, chorus > 0 ? chorus - 1 : last), font));
     if (chorusSlides.length) add('Chorus', chorusSlides);
   }
   return { imgs, texts, sections, eng: true };
