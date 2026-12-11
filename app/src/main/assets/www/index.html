@@ -1534,7 +1534,7 @@
         <label>Projector Screen<select id="projScreen"></select></label>
         <label class="prlid"><input type="checkbox" id="lidAwake"> Keep presenting with the lid closed</label>
       </div>
-      <div class="prdesk" id="engDarkRow" hidden><label class="prlid" title="The music the app draws (Present Drawn, or a song in a new key): black on white, or white on black"><input type="checkbox" id="engDark"> Drawn music: white on black</label></div>
+      <div class="prdesk" id="engDarkRow" hidden><label class="prlid" title="Songs' slides (their PowerPoint slides and the music the app draws) white on black. Pictures, videos and speakers' slides stay as they are."><input type="checkbox" id="engDark"> Song slides: white on black</label></div>
       <input type="file" id="prFile" multiple accept=".pptx,.ppt,.pdf,application/pdf,application/vnd.ms-powerpoint,application/vnd.openxmlformats-officedocument.presentationml.presentation,image/*,.heic,.heif,video/*,audio/*,.mp4,.m4v,.mov,.webm,.mkv,.mp3,.m4a,.wav,.aac,.ogg,.flac" hidden></div>
     <div class="prmain">
       <div class="prstage"><img id="prCur" alt=""><div class="prccli" id="prCcli"></div><video id="prVid" playsinline preload="auto"></video><div class="prmsg" id="prMsg"></div></div>
@@ -5575,6 +5575,9 @@ function prSetCO(on) {
   prShowSong(pr.si, 0);
 }
 $('#prChords').onclick = () => { if (pr) prSetCO(!prCO(pr.songs[pr.si])); };
+// white on black: a song's own slides (black music on white) shown inverted; the app's drawn music is drawn that way
+// itself, and pictures, videos, the welcome and prayer slides and speakers' decks are left as they are
+const prInv = s => !!(pr && s && store.get('engDark', false) && !s.deck && !s.media && !(pr.deck && pr.deck.eng));
 function prSend() {
   if (!prChannel || !pr) return;
   const s = pr.songs[pr.si], img = pr.deck && pr.deck.imgs[pr.slide];
@@ -5587,7 +5590,7 @@ function prSend() {
   if (prIsPpt(s) && !pr.pptError) return prChannel.postMessage({ t: 'blank' });
   const ccli = prCcli();
   if (pr.blank) prChannel.postMessage({ t: 'blank' });
-  else if (img) prChannel.postMessage({ t: 'slide', img, ccli });
+  else if (img) prChannel.postMessage({ t: 'slide', img, ccli, inv: prInv(s) });
   else if (pr.deck) prChannel.postMessage({ t: 'title', text: s.title, ccli });
   else prChannel.postMessage({ t: 'blank' });
 }
@@ -5621,6 +5624,7 @@ function prRender() {
   $('#prOrder').textContent = prOrderMode === 'chords' ? (deck && deck.how === 'arranged' ? 'Order: Arranged' : 'Order: Chords') : 'Order: PowerPoint';
   const cur = deck && deck.imgs[pr.slide];
   $('#prCur').src = cur || ''; $('#prCur').style.display = cur ? '' : 'none';
+  { const inv = prInv(s) ? 'invert(1)' : ''; $('#prCur').style.filter = inv; $('#prThumbs').style.filter = inv; }
   $('#prMsg').textContent = cur ? '' : !deck ? 'Getting the slides ready…' : deck.error ? deck.error : `No slides for “${s.title}”. The projector shows the song title.`;
   $('#prMsg').style.display = cur ? 'none' : '';
   document.querySelector('.prstage').classList.toggle('blank', pr.blank);

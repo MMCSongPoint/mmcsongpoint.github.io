@@ -52,13 +52,13 @@ function swapTo(el) {
     setTimeout(() => { if (+el.style.zIndex === mine && el.classList.contains('on') && +o.style.zIndex < mine) cut(o); }, FADE + 60);
 }
 const img = { classList: { remove: () => { want = ''; layers.forEach(l => l.classList.remove('on')); } } };   // "hide the slide"
-async function showSlide(src) {
-  const cur = layers[front];
-  if (want === src && cur.classList.contains('on')) return;
+async function showSlide(src, inv) {   // inv: shown white on black (a song's black-on-white slide, inverted)
+  const cur = layers[front], f = inv ? 'invert(1)' : '';
+  if (want === src && cur.classList.contains('on') && cur.style.filter === f) return;
   want = src;
-  if (cur.getAttribute('src') === src) { swapTo(cur); return; }
+  if (cur.getAttribute('src') === src) { cur.style.filter = f; swapTo(cur); return; }
   const next = layers[1 - front];
-  next.src = src;
+  next.src = src; next.style.filter = f;
   try { await next.decode(); } catch (e) {}
   if (want !== src) return;   // another slide came meanwhile
   front = 1 - front; swapTo(next);
@@ -160,7 +160,7 @@ ch.onmessage = e => {
   else if (m.t !== 'close') cc.classList.remove('on');
   if (m.t === 'video') showVideo(m);
   else if (m.t === 'live') showLive(m);
-  else if (m.t === 'slide') showSlide(m.img);
+  else if (m.t === 'slide') showSlide(m.img, !!m.inv);
   else if (m.t === 'title') {
     if (title.classList.contains('on') && +title.style.zIndex === zTop) title.textContent = m.text || '';
     else { title.textContent = m.text || ''; swapTo(title); }
