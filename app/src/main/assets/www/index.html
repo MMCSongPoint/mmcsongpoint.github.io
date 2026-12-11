@@ -5565,7 +5565,7 @@ function prStep(d) {
 // the chord sheet even with "View Slides" on. For a song with chords whose slides aren't made or approved yet.
 const prCanCO = s => !!(s && !s.deck && !s.media && s.chords && s.chords.length);
 // For now it's automatic (the buttons are hidden): a song with chords whose slides aren't approved is chords only.
-const prCO = s => !!(pr && prCanCO(s) && !slidesOk(prFile(s)));
+const prCO = s => !!(pr && prCanCO(s) && !slidesOk(prFile(s)) && !prEngWanted(s));   // drawn music is shown instead, when there is some
 function prSetCO(on) {
   if (!pr) return; const s = pr.songs[pr.si]; if (!prCanCO(s)) return toast('Only songs with a chord sheet can be shown as chords only');
   pr.cOnly = pr.cOnly || new Set();
