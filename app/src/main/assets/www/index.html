@@ -1212,7 +1212,7 @@
       <b>Songs</b><button class="pbtn ghost editonly" id="addSongsBtn">+ Add Songs</button>
     </div>
     <div class="list" id="noteSongs"></div>
-    <div class="lacts"><button class="pbtn ghost" id="noteChords"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></svg><span>View Chord Sheet</span></button><button class="pbtn ghost" id="notePlay"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 4.5v15l12-7.5z"/></svg><span>Play MP3s</span></button><button class="pbtn ghost" id="notePresent"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="1.5"/><path d="M12 16v4M8 20h8"/></svg><span>Present</span></button><button class="pbtn ghost" id="noteHost"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="2"/><path d="M8.5 15.5a5 5 0 0 1 0-7M15.5 8.5a5 5 0 0 1 0 7M5.6 18.4a9 9 0 0 1 0-12.8M18.4 5.6a9 9 0 0 1 0 12.8"/></svg><span>Start Hosting</span></button><button class="pbtn ghost" id="noteSlides">Build PowerPoint</button></div>
+    <div class="lacts"><button class="pbtn ghost" id="noteChords"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></svg><span>View Chord Sheet</span></button><button class="pbtn ghost" id="notePlay"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 4.5v15l12-7.5z"/></svg><span>Play MP3s</span></button><button class="pbtn ghost" id="notePresent"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="1.5"/><path d="M12 16v4M8 20h8"/></svg><span>Present</span></button><button class="pbtn ghost" id="noteHost"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="2"/><path d="M8.5 15.5a5 5 0 0 1 0-7M15.5 8.5a5 5 0 0 1 0 7M5.6 18.4a9 9 0 0 1 0-12.8M18.4 5.6a9 9 0 0 1 0 12.8"/></svg><span>Start Hosting</span></button><button class="pbtn ghost" id="notePresentEng" style="display:none" title="Beta: the hymns with a score shown as music drawn by the app (in each song's key), not the PowerPoint slides"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="12" rx="1.5"/><path d="M12 16v4M8 20h8M7 8h10M7 11h10"/></svg><span>Present Drawn β</span></button><button class="pbtn ghost" id="noteSlides">Build PowerPoint</button></div>
     <p style="color:var(--muted);font-size:13px;margin-top:-4px" id="slidesInfo"></p>
     <div class="nview viewonly"><div class="vtext" id="viewText"></div></div>
     <div class="lstrip viewonly listacts"><button id="noteShare"></button><button id="notePeople"></button><button id="noteOffline"></button><button id="noteCopy"></button></div>
@@ -5418,16 +5418,20 @@ async function presentFresh() {
   closeDrawer && closeDrawer();
   prFresh = true; await prAddPick(true); welcomeBtn();
 }
-async function presentList(list, larrs = null, noteId = null) {
+async function presentList(list, larrs = null, noteId = null, drawn = false) {
   if (window.Native && window.Native.isAndroid) return toast('Presenter mode runs in the web app on a computer');
   if (!navigator.onLine) return toast('Connect to the internet to present');
   const songsIn = list.filter(Boolean);
   if (!songsIn.length) return;
-  pr = { songs: songsIn, si: 0, slide: 0, blank: false, deck: null, larrs, noteId };   // noteId: key changes save to that list
+  pr = { songs: songsIn, si: 0, slide: 0, blank: false, deck: null, larrs, noteId, drawn };   // drawn: every hymn with a score as drawn music   // noteId: key changes save to that list
   if (store.get('prWelcome', false)) { pr.fresh = true; welcomeAdd(); delete pr.fresh; }
   await prLaunch(); welcomeBtn();
   // get every song's slides ready in the background, in order
-  (async () => { for (const s of songsIn) { if (!pr) return; try { await prDeck(s); } catch {} } prRender(); prEngPrefetch(songsIn); })();
+  (async () => {
+    if (drawn) await prEngPrefetch(songsIn);
+    for (const s of songsIn) { if (!pr) return; if (drawn && prEngWanted(s)) continue; try { await prDeck(s); } catch {} }
+    prRender(); if (!drawn) prEngPrefetch(songsIn);
+  })();
 }
 // The slides play in the same order as the musicians' chords: the song's arrangement if it has one, otherwise the
 // chord chart's own order. Each part's slides are taken once from the PowerPoint ("Verse 1" = its 2 slides) and
@@ -5497,9 +5501,10 @@ async function prShowSong(si, slide) {
   const s = pr.songs[pr.si], want = pr.si;
   prRender();
   try {
-    let deck = await prDeck(s);
+    const drawnFirst = pr.drawn && prEngWanted(s);   // Present Drawn: no PowerPoint needed (it's the stand-in if drawing fails)
+    let deck = drawnFirst ? null : await prDeck(s);
     if (!pr || pr.si !== want) return;
-    if (deck && prEngWanted(s)) { try { deck = await prEngDeck(s); } catch {} if (!pr || pr.si !== want) return; }   // in a new key: drawn by the app
+    if (prEngWanted(s)) { try { deck = await prEngDeck(s); } catch { if (drawnFirst) try { deck = await prDeck(s); } catch {} } if (!pr || pr.si !== want) return; }   // drawn by the app
     pr.deck = deck ? await prOrdered(s, deck) : { imgs: [], texts: [] };
     if (!pr || pr.si !== want) return;
     if (pr.slide < 0) pr.slide = Math.max(0, pr.deck.imgs.length - 1);   // came back from the next song: its last slide
@@ -6293,6 +6298,7 @@ $('#noteHost').onclick = async () => {
   if (!perf) await perfHostStart();
 };
 $('#notePresent').onclick = () => presentList(editing.songs.map(r => songIndex.get(r.key)), listArrMap(editing), editing.id);
+$('#notePresentEng').onclick = () => presentList(editing.songs.map(r => songIndex.get(r.key)), listArrMap(editing), editing.id, true);
 
 // ---- musicians: follow the slides in the chord chart (match the slide's words to a line of the chart)
 let followSlides = store.get('followSlides', true);
@@ -7333,6 +7339,7 @@ function renderNoteSongs() {
   $('#noteChords').style.display = n.songs.some(r => (songIndex.get(r.key) || {}).chords?.length) ? '' : 'none';
   $('#noteHost').style.display = n.songs.some(r => { const x = songIndex.get(r.key); return x && hasMusic(x); }) ? '' : 'none';
   $('#notePresent').style.display = !(window.Native && window.Native.isAndroid) && n.songs.some(r => (songIndex.get(r.key) || {}).slides?.length) ? '' : 'none';
+  $('#notePresentEng').style.display = isBeta() && !(window.Native && window.Native.isAndroid) && n.songs.some(r => hasScoreFor(songIndex.get(r.key))) ? '' : 'none';
   $('#noteDelete').style.display = n.isNew || isGuest() || !isMine(n) ? 'none' : '';   // only the maker deletes it
   $('#noteEdit').style.display = canEditList(n) ? '' : 'none';
   $('#noteShare').style.display = !n.isNew && !isGuest() && isMine(n) ? '' : 'none';   // only the person who made the list shares or unshares it
@@ -8940,7 +8947,8 @@ $('#vPages').addEventListener('click', e => {
 const engDecks = new Map();
 let engFont = null, engFontData = '';
 const prEngShift = s => { const kb = scoreBase(s); if (kb == null) return 0; let d = ((songKeyState(s).p - kb) % 12 + 12) % 12; if (d > 6) d -= 12; return d; };
-const prEngWanted = s => !!(isBeta() && s && !s.deck && !s.media && scoreKey(s) && prEngShift(s));
+const hasScoreFor = s => !!(s && scoreSet && scoreKey(s) && scoreSet.has(scoreKey(s)));
+const prEngWanted = s => !!(isBeta() && s && !s.deck && !s.media && hasScoreFor(s) && ((pr && pr.drawn) || prEngShift(s)));
 async function prEngFont() {   // the words' font, put inside each slide (a slide is a picture: it can't use the page's fonts)
   if (!engFont) engFont = fetch('fonts/tinos-400.woff2').then(r => r.blob()).then(b => new Promise(res => { const fr = new FileReader(); fr.onload = () => res(engFontData = fr.result); fr.readAsDataURL(b); })).catch(() => '');
   return engFont;
@@ -9079,7 +9087,7 @@ async function prEngPrefetch(list) {
   if (!isBeta()) return;
   for (const s of list) {
     if (!pr) return;
-    if (!s || s.deck || s.media || !scoreKey(s)) continue;
+    if (!s || s.deck || s.media || !hasScoreFor(s)) continue;
     try { if (prEngWanted(s)) await prEngDeck(s); else { await scoreXmlFor(s); await verovioLib(); } } catch {}
   }
 }
