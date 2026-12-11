@@ -4513,7 +4513,7 @@ function perfHostKey(m) {
   const s = songIndex.get(m.song); if (!s) return;
   if (m.keyP == null) keyOverrides.delete(s.key); else keyOverrides.set(s.key, +m.keyP);
   render(); renderViewerKey(); if (viewing === s) drawChords(); if (now && now.song === s) applyShift();
-  if (pr) prRender(); else perfSync();
+  if (pr) { prRender(); scoreKeySync(s); } else perfSync();
   toast(`Key changed to ${songKeyState(s).label || 'the written key'}`, 1800);
 }
 async function perfHostMsg(me, m) {
@@ -4630,7 +4630,7 @@ function perfState() {
       deckId: s.deck && !s.media && !s.upP ? prFile(s).id : '', deckSplit: s.split > 1 ? s.split : 0, fresh: pr.fresh ? 1 : 0, rev: pr.rev || 0,
       pic: !pr.blank && s.media === 'pics' && pr.deck && pr.deck.smalls ? pr.deck.smalls[pr.slide] || '' : '', deckTitle: s.deck ? s.title : '', liveDeck: prIsLive(s) || s.media || s.upP ? 1 : 0, media: s.media || '',
       view: pr.larrs && pr.larrs[s.key] ? 'list' : 'arranged', larr: pr.larrs && pr.larrs[s.key] ? pr.larrs[s.key] : null, slideNo: pr.slide, slideIdx: pr.deck && pr.deck.order ? pr.deck.order[pr.slide] : pr.slide, blank: pr.blank ? 1 : 0, slideText: pr.blank ? '' : ((pr.deck && pr.deck.texts[pr.slide]) || ''),
-      slideSection: pr.blank ? '' : ((pr.deck && pr.deck.sections && pr.deck.sections[pr.slide]) || '') });
+      slideSection: pr.blank ? '' : ((pr.deck && pr.deck.sections && pr.deck.sections[pr.slide]) || ''), eng: pr.deck && pr.deck.eng ? 1 : 0 });
   }
   if (!viewing) { st.closed = 1; return st; }
   const la = chordFile && viewing.chords.includes(chordFile) ? viewArr(chordFile) : listArrFor(viewing);
@@ -5422,7 +5422,7 @@ async function presentList(list, larrs = null, noteId = null) {
   if (store.get('prWelcome', false)) { pr.fresh = true; welcomeAdd(); delete pr.fresh; }
   await prLaunch(); welcomeBtn();
   // get every song's slides ready in the background, in order
-  (async () => { for (const s of songsIn) { if (!pr) return; try { await prDeck(s); } catch {} } prRender(); })();
+  (async () => { for (const s of songsIn) { if (!pr) return; try { await prDeck(s); } catch {} } prRender(); prEngPrefetch(songsIn); })();
 }
 // The slides play in the same order as the musicians' chords: the song's arrangement if it has one, otherwise the
 // chord chart's own order. Each part's slides are taken once from the PowerPoint ("Verse 1" = its 2 slides) and
@@ -5492,8 +5492,9 @@ async function prShowSong(si, slide) {
   const s = pr.songs[pr.si], want = pr.si;
   prRender();
   try {
-    const deck = await prDeck(s);
+    let deck = await prDeck(s);
     if (!pr || pr.si !== want) return;
+    if (deck && prEngWanted(s)) { try { deck = await prEngDeck(s); } catch {} if (!pr || pr.si !== want) return; }   // in a new key: drawn by the app
     pr.deck = deck ? await prOrdered(s, deck) : { imgs: [], texts: [] };
     if (!pr || pr.si !== want) return;
     if (pr.slide < 0) pr.slide = Math.max(0, pr.deck.imgs.length - 1);   // came back from the next song: its last slide
@@ -6303,6 +6304,7 @@ function perfSlideView(st) {
   if (st.blank) return msg('Screen is blank');
   if (st.liveDeck) return msg(st.media ? `${st.media === 'video' ? 'A video' : st.media === 'audio' ? 'Music' : 'Pictures'} on the main screen: ${st.deckTitle || ''}` : `${st.deckTitle || 'The speaker\'s slides'} are on the main screen`);
   if (!s || !prFile(s)) return msg(s ? `No slides for “${s.title}”` : '');
+  if (st.eng) return msg(`The music${st.slideSection ? ' (' + st.slideSection + ')' : ''} is on the main screen, in the new key`);
   if (!deckCache.has(deckKey(s))) msg('Getting the slides…');
   prDeck(s).then(d => {
     if (pipKey !== key) return;
@@ -8813,7 +8815,10 @@ let sco = { key: '', part: store.get('scorePart', ''), shift: 0, wall: false, ve
 // the score's key is the song's key setting (the key button, the chord sheet's −/＋): the starting note follows it, and
 // a change on any of them shows here; a song with no written key keeps its own shift
 const scoreBase = s => s.musicKey && keyIndex(s.musicKey) >= 0 ? pitchOf(keyIndex(s.musicKey)) : null;
-function scoreKeySync(s) { if (vSheet === 'Score β' && viewing === s && $('#viewer').classList.contains('show')) scoreShow(s); }
+function scoreKeySync(s) {
+  if (vSheet === 'Score β' && viewing === s && $('#viewer').classList.contains('show')) scoreShow(s);
+  if (pr && pr.songs[pr.si] === s && isBeta() && scoreKey(s)) prShowSong(pr.si, pr.slide);   // the wall: drawn in the new key, or back to the PowerPoint
+}
 async function scoreShow(s) {
   if (sco.key !== s.key) sco = { key: s.key, part: store.get('scorePart', ''), shift: 0, wall: sco.wall, verse: 1 };
   const kb = scoreBase(s); if (kb != null) { let d = ((songKeyState(s).p - kb) % 12 + 12) % 12; if (d > 6) d -= 12; sco.shift = d; }
@@ -8867,6 +8872,97 @@ $('#vPages').addEventListener('click', e => {
   if (b.dataset.scw) sco.wall = !sco.wall;
   scoreShow(viewing);
 });
+// ---- Music slides drawn in a new key (beta testers): when a song with a score is presented in a key other than the one
+// it's written in, the wall shows its music drawn by the app in that key instead of the PowerPoint pictures. Two lines of
+// music a slide; each verse and the chorus (refrain) on their own slides, in sung order (V1 C V2 C …). Songs in their
+// written key, or with no score, keep their PowerPoint slides.
+const engDecks = new Map();
+let engFont = null;
+const prEngShift = s => { const kb = scoreBase(s); if (kb == null) return 0; let d = ((songKeyState(s).p - kb) % 12 + 12) % 12; if (d > 6) d -= 12; return d; };
+const prEngWanted = s => !!(isBeta() && s && !s.deck && !s.media && scoreKey(s) && prEngShift(s));
+async function prEngFont() {   // the words' font, put inside each slide (a slide is a picture: it can't use the page's fonts)
+  if (!engFont) engFont = fetch('fonts/tinos-400.woff2').then(r => r.blob()).then(b => new Promise(res => { const fr = new FileReader(); fr.onload = () => res(fr.result); fr.readAsDataURL(b); })).catch(() => '');
+  return engFont;
+}
+async function scoreXmlFor(s) {
+  let xml = scoreXmls.get(s.key); if (xml) return xml;
+  const [b, n] = scoreKey(s).split('|'); const r = await api('scoreXml', { book: b, num: n });
+  if (!r.ok) throw new Error(r.error || 'No score'); scoreXmls.set(s.key, r.xml); return r.xml;
+}
+function prEngDeck(s, shift = prEngShift(s)) {
+  const ck = s.key + '|' + shift; if (engDecks.has(ck)) return engDecks.get(ck);
+  const p = (async () => {
+    const xml = await scoreXmlFor(s), tk = await verovioLib(), font = await prEngFont();
+    const d = await engSlides(tk, xml, shift, font); if (!d.imgs.length) throw new Error('The engraver couldn\'t read this score');
+    return d;
+  })();
+  engDecks.set(ck, p); p.catch(() => engDecks.delete(ck)); return p;
+}
+// where the chorus starts: after the last measure with words for verse 2 or later, the measures with words (verse 1's only)
+function engParts(xml) {
+  const doc = new DOMParser().parseFromString(xml, 'text/xml'), parts = [...doc.getElementsByTagName('part')];
+  const nV = Math.max(1, ...[...xml.matchAll(/<lyric[^>]*\bnumber="(\d+)"/g)].map(m => +m[1]));
+  const ms = parts.length ? [...parts[0].children].filter(e => e.nodeName === 'measure') : [], nums = ms.map(m => m.getAttribute('number'));
+  const info = ms.map((_, i) => { let multi = false, any = false; for (const pt of parts) { const m = [...pt.children].filter(e => e.nodeName === 'measure')[i]; if (!m) continue; for (const l of m.getElementsByTagName('lyric')) { any = true; if (+(l.getAttribute('number') || 1) > 1) multi = true; } } return { multi, any }; });
+  let last = -1; info.forEach((x, i) => { if (x.multi) last = i; });
+  const chorus = nV > 1 && last >= 0 && last < ms.length - 1 && info.slice(last + 1).some(x => x.any) ? last + 1 : -1;
+  return { nV, nums, chorus };
+}
+function engSvgs(tk, xml, verse, shift, range) {
+  const doc = ShapeMusic.hymnal(new DOMParser().parseFromString(xml, 'text/xml'), { verse });
+  tk.setOptions({ footer: 'none', header: 'none', breaks: 'auto', lyricSize: 4.6, spacingStaff: 6, spacingSystem: 10, pageMarginLeft: 30, pageMarginRight: 30, pageMarginTop: 30, pageMarginBottom: 30,
+    pageWidth: 2000, pageHeight: 60000, scale: 40, adjustPageHeight: true, transpose: shift ? (shift < 0 ? '-' : '') + SC_IV[Math.abs(shift)] : '' });
+  if (!tk.loadData(new XMLSerializer().serializeToString(doc))) return '';
+  if (range) { try { tk.select({ measureRange: range }); tk.redoLayout(); } catch {} }
+  const fifths = ShapeMusic.meiFifths(tk.getMEI()), attr = id => tk.getElementAttr(id);
+  let out = ''; for (let i = 1; i <= tk.getPageCount(); i++) out += ShapeMusic.shapeSvg(tk.renderToSVG(i), attr, fifths);
+  if (range) { try { tk.select({}); } catch {} }
+  return out;
+}
+// the drawn music, cut into slides of two lines each: 16:9, white, the music as large as fits
+function engCut(svgText, font) {
+  const host = document.createElement('div'); host.style.cssText = 'position:fixed;left:-99999px;top:0;visibility:hidden';
+  host.innerHTML = svgText; document.body.appendChild(host);
+  const out = [];
+  try {
+    for (const svg of host.querySelectorAll(':scope > svg')) {
+      const w = parseFloat(svg.getAttribute('width')), h = parseFloat(svg.getAttribute('height'));
+      svg.style.width = w + 'px'; svg.style.height = h + 'px';
+      const top = svg.getBoundingClientRect().top;
+      const sys = [...svg.querySelectorAll('g.system')].map(g => { const r = g.getBoundingClientRect(); return { y0: r.top - top, y1: r.bottom - top }; }).filter(r => r.y1 > r.y0);
+      const inner = svg.outerHTML.replace(/<svg([^>]*?)\swidth="[\d.]+px"\s+height="[\d.]+px"/, '<svg$1').replace(/^<svg([^>]*?)\sstyle="[^"]*"/, '<svg$1');
+      for (let i = 0; i < sys.length; i += 2) {
+        const a = sys[i], b = sys[Math.min(i + 1, sys.length - 1)], pad = 24, y0 = Math.max(0, a.y0 - pad), y1 = Math.min(h, b.y1 + pad), ch = y1 - y0;
+        const W = 1920, H = 1080, k = Math.min((W - 80) / w, (H - 60) / ch), dw = w * k, dh = ch * k;
+        const one = inner.replace(/^<svg/, `<svg x="${((W - dw) / 2).toFixed(1)}" y="${((H - dh) / 2).toFixed(1)}" width="${dw.toFixed(1)}" height="${dh.toFixed(1)}" viewBox="0 ${y0.toFixed(1)} ${w} ${ch.toFixed(1)}"`);
+        const css = `${font ? `@font-face{font-family:'Score Text';src:url(${font}) format('woff2')}` : ''}text,tspan{font-family:'Score Text','Times New Roman',Times,serif!important}`;
+        const page = `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}"><style>${css}</style><rect width="${W}" height="${H}" fill="#fff"/>${one}</svg>`;
+        out.push('data:image/svg+xml;charset=utf-8,' + encodeURIComponent(page));
+      }
+    }
+  } finally { host.remove(); }
+  return out;
+}
+async function engSlides(tk, xml, shift, font) {
+  const { nV, nums, chorus } = engParts(xml), imgs = [], sections = [], texts = [];
+  const add = (label, list) => { for (const u of list) { imgs.push(u); sections.push(label); texts.push(''); } };
+  const verseRange = chorus > 0 ? `${nums[0]}-${nums[chorus - 1]}` : '', chorusRange = chorus > 0 ? `${nums[chorus]}-${nums[nums.length - 1]}` : '';
+  const chorusSlides = chorus > 0 ? engCut(engSvgs(tk, xml, 1, shift, chorusRange), font) : [];
+  for (let v = 1; v <= nV; v++) {
+    add(nV > 1 || chorus > 0 ? 'Verse ' + v : '', engCut(engSvgs(tk, xml, v, shift, verseRange), font));
+    if (chorusSlides.length) add('Chorus', chorusSlides);
+  }
+  return { imgs, texts, sections, eng: true };
+}
+// a presentation getting ready: every song's score fetched, and the ones in a new key drawn, in the background
+async function prEngPrefetch(list) {
+  if (!isBeta()) return;
+  for (const s of list) {
+    if (!pr) return;
+    if (!s || s.deck || s.media || !scoreKey(s)) continue;
+    try { if (prEngWanted(s)) await prEngDeck(s); else { await scoreXmlFor(s); await verovioLib(); } } catch {}
+  }
+}
 let scRz = 0; window.addEventListener('resize', () => { clearTimeout(scRz); scRz = setTimeout(() => { if (vSheet === 'Score β' && $('#viewer').classList.contains('show') && !sco.wall) scoreShow(viewing); }, 300); });
 // Settings › Church Logo: an admin changes their own church's logo (the Super Admin can do any church in Churches)
 var logoBoxDraw = null;
@@ -9833,8 +9929,10 @@ function rmRender() {
   $('#rmNow').classList.toggle('blank', !!st.blank);
   $('#rmNow').querySelectorAll('.rmbadge').forEach(x => x.remove());
   if (st.blank) $('#rmNow').insertAdjacentHTML('beforeend', '<span class="rmbadge">SCREEN BLACK</span>');
-  rmImg(st.deckId ? rmDeckKey(st) : st.song, st.liveDeck ? -1 : (st.slideIdx ?? st.slideNo ?? 0), $('#rmNowImg'), true);
-  if (st.nextIdx >= 0) { $('#rmNextTxt').textContent = 'Next Slide'; rmImg(st.deckId ? rmDeckKey(st) : st.song, st.nextIdx, $('#rmNextImg')); }
+  rmImg(st.deckId ? rmDeckKey(st) : st.song, st.liveDeck || st.eng ? -1 : (st.slideIdx ?? st.slideNo ?? 0), $('#rmNowImg'), true);
+  if (st.eng) $('#rmNowImg').innerHTML = `<span class="rmload">Music in the new key${st.slideSection ? ' · ' + esc(st.slideSection) : ''}</span>`;
+  if (st.eng && st.nextIdx >= 0) { $('#rmNextTxt').textContent = 'Next Slide'; rmImg('', -1, $('#rmNextImg')); }
+  else if (st.nextIdx >= 0) { $('#rmNextTxt').textContent = 'Next Slide'; rmImg(st.deckId ? rmDeckKey(st) : st.song, st.nextIdx, $('#rmNextImg')); }
   else { const nk = (st.list || [])[si + 1]; $('#rmNextTxt').textContent = nk ? `Next: ${titles[si + 1] || (rmItem(nk) || {}).title || ''}` : 'Next: black screen (end)'; rmImg(nk, nk ? 0 : -1, $('#rmNextImg')); }
   $('#rmChords').style.display = 'none'; $('#rmChords').classList.toggle('on', !!st.chordsOnly);
   $('#rmChords').textContent = st.chordsOnly ? 'Chords Only ✓ (wall is black)' : 'Chords Only';
