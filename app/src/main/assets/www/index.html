@@ -9095,7 +9095,53 @@ function engParts(xml) {
   const info = ms.map((_, i) => { let multi = false, any = false; for (const pt of parts) { const m = [...pt.children].filter(e => e.nodeName === 'measure')[i]; if (!m) continue; for (const l of m.getElementsByTagName('lyric')) { any = true; if (+(l.getAttribute('number') || 1) > 1) multi = true; } } return { multi, any }; });
   let last = -1; info.forEach((x, i) => { if (x.multi) last = i; });
   const chorus = nV > 1 && last >= 0 && last < ms.length - 1 && info.slice(last + 1).some(x => x.any) ? last + 1 : -1;
-  return { nV, nums, chorus };
+  // the chorus's pickup: in the verse's last measure, notes after the verse's last words that carry the chorus's first
+  // words ("Do you"); where they start, in quarter notes from the start of that measure
+  let pickAt = -1;
+  if (chorus > 0) {
+    const notes = engOnsets(parts[0], chorus - 1);
+    let lastMulti = -1; notes.forEach((x, j) => { if ([...x.n.getElementsByTagName('lyric')].some(l => +(l.getAttribute('number') || 1) > 1)) lastMulti = j; });
+    const first = notes.findIndex((x, j) => j > lastMulti && x.n.getElementsByTagName('lyric').length);
+    if (lastMulti >= 0 && first > 0) pickAt = notes[first].at;
+  }
+  return { nV, nums, chorus, pickAt };
+}
+// a part's notes in a measure, with where each starts (quarter notes from the measure's start)
+function engOnsets(part, k) {
+  const ms = [...part.children].filter(e => e.nodeName === 'measure'); let div = 1;
+  for (let i = 0; i <= k && i < ms.length; i++) { const d = ms[i].getElementsByTagName('divisions')[0]; if (d) div = +d.textContent || 1; }
+  const out = []; let pos = 0, prev = 0;
+  for (const e of ms[k] ? [...ms[k].children] : []) {
+    const du = +((e.getElementsByTagName('duration')[0] || {}).textContent || 0);
+    if (e.nodeName === 'backup') pos -= du; else if (e.nodeName === 'forward') pos += du;
+    else if (e.nodeName === 'note') {
+      if (e.getElementsByTagName('grace').length) { out.push({ n: e, at: pos / div }); continue; }
+      if (e.getElementsByTagName('chord').length) { out.push({ n: e, at: prev / div }); continue; }
+      prev = pos; out.push({ n: e, at: pos / div }); pos += du;
+    }
+  }
+  return out;
+}
+// the measure the chorus's pickup shares with the end of the verse: for the verse, the pickup's notes become silent gaps
+// (not drawn); for the chorus, that measure keeps only the pickup, as a short opening measure
+function engPickCut(doc, k, at, keep) {
+  for (const part of [...doc.getElementsByTagName('part')]) {
+    const m = [...part.children].filter(e => e.nodeName === 'measure')[k]; if (!m) continue;
+    for (const { n, at: a } of engOnsets(part, k)) {
+      const after = a >= at - 1e-6;
+      if (keep === 'chorus' && !after) { n.parentNode.removeChild(n); continue; }
+      if (keep === 'verse' && after) {
+        for (const x of [...n.children]) if (/^(pitch|unpitched|lyric|notations|beam|stem|tie|accidental|notehead)$/.test(x.nodeName)) n.removeChild(x);
+        if (n.getElementsByTagName('chord').length) { n.parentNode.removeChild(n); continue; }
+        if (!n.getElementsByTagName('rest').length) n.insertBefore(doc.createElement('rest'), n.firstChild);
+        n.setAttribute('print-object', 'no');
+      }
+    }
+    if (keep === 'chorus') {   // what's left is only the pickup: no backups or forwards from before it
+      for (const x of [...m.children]) if (/^(backup|forward)$/.test(x.nodeName)) m.removeChild(x);
+      m.setAttribute('implicit', 'yes');
+    }
+  }
 }
 // lines of about four measures, the same number on each, and an even number of lines (two a slide) where it can
 function engBreaks(n) {
@@ -9105,8 +9151,9 @@ function engBreaks(n) {
   return [...Array(L)].map((_, i) => Math.round(i * n / L));
 }
 let engFifths = 0;
-function engSvgs(tk, xml, verse, shift, from, to, mine = '', vnum = 0) {
-  const doc = ShapeMusic.hymnal(new DOMParser().parseFromString(xml, 'text/xml'), { verse, mine, color: '#d32f2f' });
+function engSvgs(tk, xml, verse, shift, from, to, mine = '', vnum = 0, cut = null) {
+  const raw = new DOMParser().parseFromString(xml, 'text/xml'); if (cut) engPickCut(raw, cut.k, cut.at, cut.keep);
+  const doc = ShapeMusic.hymnal(raw, { verse, mine, color: '#d32f2f' });
   if (vnum) {   // the verse's number, in front of its first word ("1. Shall")
     const p1 = doc.getElementsByTagName('part')[0], ms = p1 ? [...p1.children].filter(e => e.nodeName === 'measure').slice(from, to + 1) : [];
     find: for (const m of ms) for (const l of m.getElementsByTagName('lyric')) { const t = l.getElementsByTagName('text')[0]; if (t && t.textContent.trim()) { t.textContent = vnum + '. ' + t.textContent; break find; } }
@@ -9179,11 +9226,12 @@ function engPages(pieces, font, head = null) {
   });
 }
 async function engSlides(tk, xml, shift, font, head = null, mine = '') {
-  const { nV, nums, chorus } = engParts(xml), last = nums.length - 1, list = [];
-  const chorusPieces = chorus > 0 ? engCut(engSvgs(tk, xml, 1, shift, chorus, last, mine)) : [];
+  const { nV, nums, chorus, pickAt } = engParts(xml), last = nums.length - 1, list = [];
+  const pk = chorus > 0 && pickAt > 0;   // the chorus starts with a pickup inside the verse's last measure
+  const chorusPieces = chorus > 0 ? engCut(engSvgs(tk, xml, 1, shift, pk ? chorus - 1 : chorus, last, mine, 0, pk ? { k: chorus - 1, at: pickAt, keep: 'chorus' } : null)) : [];
   for (let v = 1; v <= nV; v++) {
     const label = nV > 1 || chorus > 0 ? 'Verse ' + v : '';
-    for (const p of engCut(engSvgs(tk, xml, v, shift, 0, chorus > 0 ? chorus - 1 : last, mine, nV > 1 ? v : 0))) list.push({ p, label });
+    for (const p of engCut(engSvgs(tk, xml, v, shift, 0, chorus > 0 ? chorus - 1 : last, mine, nV > 1 ? v : 0, pk ? { k: chorus - 1, at: pickAt, keep: 'verse' } : null))) list.push({ p, label });
     chorusPieces.forEach((p, i) => list.push({ p: i ? p : Object.assign({}, p, { tag: 'Chorus' }), label: 'Chorus' }));
   }
   const imgs = engPages(list.map(x => x.p), font, head);
