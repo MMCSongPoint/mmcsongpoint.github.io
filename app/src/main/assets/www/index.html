@@ -8831,6 +8831,7 @@ $('#vcSide').addEventListener('click', e => {
                 ls.forEach(l => { if (!keep.includes(l)) e.removeChild(l); else { l.setAttribute('number', '1'); l.setAttribute('name', '1'); } });
               }
               if (keepWords && second) kids(e, 'lyric').forEach(l => { l.setAttribute('number', '2'); l.setAttribute('name', '2'); });   // under the other voice's words
+              if (keepWords && !isHi) kids(e, 'lyric').forEach(l => l.setAttribute('placement', 'above'));   // the lower staff's words between the staves
               const who = role(group[gi].getAttribute('id'));
               if (mark && who === mark && !kid(e, 'rest')) e.setAttribute('color', opt.tieColor && [...e.getElementsByTagName('tie')].some(t => t.getAttribute('type') === 'stop') ? opt.tieColor : opt.color || '#b3124a');
             }
@@ -8895,7 +8896,11 @@ $('#vcSide').addEventListener('click', e => {
       const open = glyph === 'E0A3' || glyph === 'E0A2';
       let k = deg; if (deg === 'fa') k = a['stem.dir'] === 'down' ? 'faDown' : 'faUp';
       return m.replace(/xlink:href="#E0A[0-4]-[^"]*"/, `xlink:href="#ah-${k}-${open ? 'w' : 'b'}"`);
-    }).replace(STEMRE, stemFix);
+    }).replace(/<use xlink:href="#ah-(fa(?:Up|Down))-([bw])" transform="translate\(([\d.-]+),\s*([\d.-]+)\)/g, (() => {
+      // two voices on one fa (tenor and bass together, stems both ways): the same triangle for both, not two crossed ones
+      const seen = new Map();
+      return (m, k, f, x, y) => { const at = x + ',' + y; if (!seen.has(at)) { seen.set(at, k); return m; } return m.replace('#ah-' + k + '-', '#ah-' + seen.get(at) + '-'); };
+    })()).replace(STEMRE, stemFix);
   }
   // stems are placed for a round note; on do's triangle (corners at the bottom) and ti's cone (corners at the top) the
   // stem's end is moved onto the shape's corner, so it meets the note; on mi's diamond the stem goes onto the side point
