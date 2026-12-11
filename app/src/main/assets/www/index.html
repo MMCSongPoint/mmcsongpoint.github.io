@@ -8785,7 +8785,7 @@ $('#vcSide').addEventListener('click', e => {
       const np = doc.createElement('part'), n = Math.max(...group.map(p => measures(p).length));
       for (let i = 0; i < n; i++) {
         const ms = group.map(p => measures(p)[i]).filter(Boolean); if (!ms.length) continue;
-        const nm = ms[0].cloneNode(false), rests = new Map();   // the first voice's rests, by where they start
+        const nm = ms[0].cloneNode(false), rests = new Map(), ferm = new Set();   // the first voice's rests, and its fermatas, by where they start
         ms.forEach((m, gi) => {
           let pos = 0;
           const r = role(group[gi].parentNode ? group[gi].getAttribute('id') : '');
@@ -8802,6 +8802,10 @@ $('#vcSide').addEventListener('click', e => {
             if (e.nodeName === 'forward') pos += +txt(e, 'duration') || 0;
             if (e.nodeName === 'note') {
               const d = kid(e, 'chord') || kid(e, 'grace') ? 0 : +txt(e, 'duration') || 0, at = pos; pos += d;
+              // a fermata held by both voices: one, above the staff (the second voice's would sit below it as a second)
+              const fs = [...e.getElementsByTagName('fermata')];
+              if (fs.length && gi === 0) ferm.add(at);
+              else if (fs.length && ferm.has(at)) fs.forEach(f => { const nt = f.parentNode; nt.removeChild(f); if (nt.nodeName === 'notations' && !nt.children.length) nt.parentNode.removeChild(nt); });
               // both voices resting together: one rest, in the middle of the staff (the second voice's becomes a gap)
               if (kid(e, 'rest') && gi === 0) rests.set(at, { e, d });
               if (kid(e, 'rest') && gi > 0 && rests.has(at) && rests.get(at).d === d) {
