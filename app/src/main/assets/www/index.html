@@ -8790,7 +8790,7 @@ $('#vcSide').addEventListener('click', e => {
       for (let i = 0; i < n; i++) {
         const ms = group.map(p => measures(p)[i]).filter(Boolean); if (!ms.length) continue;
         const sw = wordsOf(measures(by.S[0])[i]), aw = by.A.length ? wordsOf(measures(by.A[0])[i]) : '', lw = ms.map(wordsOf);
-        const nm = ms[0].cloneNode(false), rests = new Map(), ferm = new Set();   // the first voice's rests, and its fermatas, by where they start
+        const nm = ms[0].cloneNode(false), rests = new Map(), ferm = new Set(), tup = new Set();   // the first voice's rests, and its fermatas, by where they start
         ms.forEach((m, gi) => {
           let pos = 0;
           const r = role(group[gi].parentNode ? group[gi].getAttribute('id') : '');
@@ -8814,6 +8814,10 @@ $('#vcSide').addEventListener('click', e => {
               const fs = [...e.getElementsByTagName('fermata')];
               if (fs.length && gi === 0) ferm.add(at);
               else if (fs.length && ferm.has(at)) fs.forEach(f => { const nt = f.parentNode; nt.removeChild(f); if (nt.nodeName === 'notations' && !nt.children.length) nt.parentNode.removeChild(nt); });
+              // a triplet both voices have: its "3" and bracket once, from the first voice
+              const ts = [...e.getElementsByTagName('tuplet')].filter(t => t.getAttribute('type') === 'start');
+              if (ts.length && gi === 0) tup.add(at);
+              else if (ts.length && tup.has(at)) ts.forEach(t => { t.setAttribute('show-number', 'none'); t.setAttribute('bracket', 'no'); });
               // both voices resting together: one rest, in the middle of the staff (the second voice's becomes a gap)
               if (kid(e, 'rest') && gi === 0) rests.set(at, { e, d });
               if (kid(e, 'rest') && gi > 0 && rests.has(at) && rests.get(at).d === d) {
