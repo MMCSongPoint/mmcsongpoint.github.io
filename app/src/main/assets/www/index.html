@@ -8862,10 +8862,14 @@ function scoreDraw(tk, xml) {
 // The score's notes of that part are matched to the MIDI's one for one (tied notes are one note in the MIDI); a verse
 // played again goes on to the next verse's music below.
 let scTrack = null;
+// my part drawn last in each measure, so where it sings the same note as the other part on its staff (tenor and bass
+// together), its note is the one seen, not hidden under the other's
+function scOnTop(notes) { const ls = new Set(notes.map(g => g.closest('g.layer')).filter(Boolean)); for (const l of ls) l.parentNode.appendChild(l); }
 function scTrackStart(nV) {
   clearInterval(scTrack && scTrack.timer); scTrack = null;
   const out = $('#scOut'); if (!out || !sco.part) return;
   const all = [...out.querySelectorAll('g.note[color="#000001"], g.note[color="#000002"]')]; all.forEach(g => g.classList.add('pt'));
+  scOnTop(all);
   const notes = all.filter(g => g.getAttribute('color') === '#000001'); if (!notes.length) return;
   scTrack = { notes, nV, cur: null, midi: null, mk: null };
   scTrack.timer = setInterval(scTrackTick, 80);
@@ -8999,6 +9003,7 @@ function engCut(svgText) {
     for (const svg of host.querySelectorAll(':scope > svg')) {
       const w = parseFloat(svg.getAttribute('width')), h = parseFloat(svg.getAttribute('height'));
       svg.style.width = w + 'px'; svg.style.height = h + 'px';
+      scOnTop([...svg.querySelectorAll('g.note[color="#d32f2f"]')]);
       const top = svg.getBoundingClientRect().top;
       const sys = [...svg.querySelectorAll('g.system')].map(g => { const r = g.getBoundingClientRect(); return { y0: r.top - top, y1: r.bottom - top }; }).filter(r => r.y1 > r.y0);
       const inner = svg.outerHTML.replace(/<svg([^>]*?)\swidth="[\d.]+px"\s+height="[\d.]+px"/, '<svg$1').replace(/^<svg([^>]*?)\sstyle="[^"]*"/, '<svg$1')
