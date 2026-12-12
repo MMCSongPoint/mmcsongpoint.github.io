@@ -9106,7 +9106,10 @@ function scTrackTick() {
   const M = t.midi.length, A = t.notes.length; if (!M) return;
   const pos = p.currentTime + 0.03; let lo = 0, hi = M - 1, k = -1;
   while (lo <= hi) { const m = (lo + hi) >> 1; if (t.midi[m].t <= pos) { k = m; lo = m + 1; } else hi = m - 1; }
-  const el = k < 0 ? null : t.map ? t.notes[t.map[k]] || null : t.notes[k % A]; if (el === t.cur) return;
+  let idx = k < 0 ? -1 : t.map ? t.map[k] : k % A;
+  // the track played once per verse (repeat ×2, ×3…): the second time through follows verse 2's music, and so on
+  const per = A / t.nV; if (idx >= 0 && t.nV > 1 && repeatMode === 'verses' && M < per * 1.5) idx = Math.min(A - 1, idx % Math.round(per) + (Math.min(verseNo, t.nV) - 1) * Math.round(per));
+  const el = idx < 0 ? null : t.notes[idx] || null; if (el === t.cur) return;
   if (t.cur) t.cur.classList.remove('cur'); t.cur = el; if (!el) return;
   el.classList.add('cur');
   const body = $('#vBody'), r = el.getBoundingClientRect(), b = body.getBoundingClientRect();
