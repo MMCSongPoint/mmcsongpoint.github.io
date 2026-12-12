@@ -6474,7 +6474,8 @@ function openViewer(s, keepOpen = false, list = null, mode = null) {
   const groups = [...new Set(s.sheets.map(x => x.label))];
   s.chords.forEach((x, i) => groups.push(i ? `Chords ${i + 1}` : 'Chords'));
   if (prFile(s)) groups.push('Slides');
-  if (isBeta() && !scoreSet && !loadScores.busy) { loadScores.busy = true; loadScores().finally(() => { loadScores.busy = false; }); }   // a beta tester's first song: get the score list
+  // a beta tester's song: the score list, got again when it's over half an hour old (new scores added on Drive show up)
+  if (isBeta() && (!scoreSet || Date.now() - ((store.get('scoresIdx', null) || {}).at || 0) > 30 * 60e3) && !loadScores.busy) { loadScores.busy = true; loadScores().finally(() => { loadScores.busy = false; }); }   // a beta tester's first song: get the score list
   if (isBeta() && scoreSet && scoreKey(s) && scoreSet.has(scoreKey(s))) {   // prototype: the app's own shape-note music
     groups.push('Score β');
     setTimeout(() => { if (viewing === s) { scoreXmlFor(s).catch(() => {}); verovioLib().catch(() => {}); } }, 400);   // got ready before it's tapped
@@ -12113,11 +12114,11 @@ const scoreKey = s => scoreBook(s.collection) && s.number ? scoreBook(s.collecti
 let scoreSet = null, copyMap = new Map();
 function applyScores(r) {
   if (!r || !r.books) return;
-  store.set('scoresIdx', { books: r.books, copyright: r.copyright || [] });
+  store.set('scoresIdx', { books: r.books, copyright: r.copyright || [], at: r.at || Date.now() });
   scoreSet = new Set(); for (const [b, nums] of Object.entries(r.books)) { const k = scoreBook(b); if (k) for (const n of nums) scoreSet.add(k + '|' + n); }
   copyMap = new Map((r.copyright || []).map(x => [scoreBook(x.book) + '|' + x.no, x]));
 }
-applyScores(store.get('scoresIdx', null));
+{ const k = store.get('scoresIdx', null); if (k) applyScores(Object.assign({}, k, { at: k.at || 1 })); }
 // only entries that say it IS (or likely is) under copyright: "Yes …", "Likely …", "Copyrighted …" (not "No (public domain)"
 // or "Unclear …")
 const copyrightOf = s => { const x = copyMap.get(scoreKey(s)); return x && /^(yes|likely|copyright)/i.test(x.status) ? x : null; };
