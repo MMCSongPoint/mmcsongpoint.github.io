@@ -1094,6 +1094,16 @@
     <button class="hbtn avbtn" id="whoAv" style="display:none" title="Menu" aria-label="Menu"></button>
     <button class="hbtn" id="menuBtn" title="Menu" aria-label="Menu"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
   </header>
+  <script>
+  // straight away, before the rest of the app has loaded: the church's logo (a small copy kept for this) and your picture
+  (function () { try {
+    var a = JSON.parse(localStorage.getItem('auth') || '{}'), u = a.user; if (!u || !u.name) return;
+    var lg = JSON.parse(localStorage.getItem('logoSm') || 'null'), bi = document.getElementById('brandIcon');
+    if (lg && lg.data && lg.user === u.username) { bi.className = 'haslogo'; bi.style.backgroundImage = 'url("' + lg.data + '")'; }
+    var w = document.getElementById('whoAv'); w.style.display = ''; document.getElementById('menuBtn').style.display = 'none';
+    if (u.photo && !u.guest) { w.className += ' hasphoto'; w.style.backgroundImage = 'url("' + u.photo + '")'; } else w.textContent = (u.name.trim()[0] || '?').toUpperCase();
+  } catch (e) {} })();
+  </script>
   <div class="welcome" id="welcome"></div>
   <div class="updcard" id="updCard"><span id="updText"></span><button class="pbtn" id="updBtn">Update</button></div>
   <div class="syncline" id="syncLine"></div>
@@ -1948,12 +1958,22 @@ let sharedSongs = store.get('sharedSongs', []), sharedKeys = new Set(sharedSongs
 // the church's logo (Menu › Churches): kept on this device as a picture, so it shows straight away and offline. Shown
 // in the header, as the browser tab's icon, and on the welcome slide.
 let logoImg = null;
+// a small copy of the logo (for the header while the app loads: the full one is big and kept compressed)
+function logoSmall(im) {
+  try {
+    const u = curUser(), was = JSON.parse(localStorage.getItem('logoSm') || 'null'); if (!u || (was && was.user === u && was.w === im.naturalWidth && was.h === im.naturalHeight)) return;
+    const k = Math.min(1, 160 / Math.max(im.naturalWidth, im.naturalHeight)), c = document.createElement('canvas');
+    c.width = Math.round(im.naturalWidth * k); c.height = Math.round(im.naturalHeight * k); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
+    localStorage.setItem('logoSm', JSON.stringify({ user: u, w: im.naturalWidth, h: im.naturalHeight, data: c.toDataURL('image/png') }));
+  } catch {}
+}
 function churchLogoApply() {
   const c = !signedOut() && church, want = c && c.logo ? c.id + '|' + c.logo : '', have = store.get('churchLogo', null);
   const data = have && have.key === want ? have.data : '';
   const bi = $('#brandIcon'); bi.classList.toggle('haslogo', !!data); bi.style.backgroundImage = data ? `url("${data}")` : '';
   if (data) { const l = document.querySelector('link[rel="icon"]'); if (l) { l.type = 'image/png'; l.href = data; } }
-  logoImg = null; if (data) { const im = new Image(); im.onload = () => { logoImg = im; }; im.src = data; }
+  logoImg = null; if (data) { const im = new Image(); im.onload = () => { logoImg = im; logoSmall(im); }; im.src = data; }
+  if (!data) try { localStorage.removeItem('logoSm'); } catch {}
   if (want && !data && navigator.onLine && !churchLogoApply.busy) {   // not on this device yet: get it
     churchLogoApply.busy = true;
     (async () => {
@@ -12171,13 +12191,13 @@ const SCORES_URL = 'https://songpoint.invalid/scores-index';
 function applyScores(r, saved) {
   if (!r || !r.books) return;
   scoresAt = r.at || Date.now();
-  if (!saved) caches.open('songpoint-scores').then(c => c.put(SCORES_URL, new Response(JSON.stringify({ books: r.books, copyright: r.copyright || [], at: scoresAt })))).catch(() => {});
+  if (!saved && window.caches) caches.open('songpoint-scores').then(c => c.put(SCORES_URL, new Response(JSON.stringify({ books: r.books, copyright: r.copyright || [], at: scoresAt })))).catch(() => {});
   try { localStorage.removeItem(skey('scoresIdx')); } catch {}
   scoreSet = new Set(); for (const [b, nums] of Object.entries(r.books)) { const k = scoreBook(b); if (k) for (const n of nums) scoreSet.add(k + '|' + n); }
   copyMap = new Map((r.copyright || []).map(x => [scoreBook(x.book) + '|' + x.no, x]));
 }
 { const k = store.get('scoresIdx', null); if (k) applyScores(Object.assign({}, k, { at: 1 }), true); }   // an old copy from the settings store: used, but got again
-caches.open('songpoint-scores').then(c => c.match(SCORES_URL)).then(r => r && r.json()).then(k => { if (k && k.books && (k.at || 0) > scoresAt) applyScores(k, true); }).catch(() => {});
+if (window.caches) caches.open('songpoint-scores').then(c => c.match(SCORES_URL)).then(r => r && r.json()).then(k => { if (k && k.books && (k.at || 0) > scoresAt) applyScores(k, true); }).catch(() => {});
 // only entries that say it IS (or likely is) under copyright: "Yes …", "Likely …", "Copyrighted …" (not "No (public domain)"
 // or "Unclear …")
 const copyrightOf = s => { const x = copyMap.get(scoreKey(s)); return x && /^(yes|likely|copyright)/i.test(x.status) ? x : null; };
