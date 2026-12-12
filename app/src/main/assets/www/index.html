@@ -8925,10 +8925,11 @@ $('#vcSide').addEventListener('click', e => {
       return (m, k, f, x, y) => { const at = x + ',' + y; if (!seen.has(at)) { seen.set(at, k); return m; } return m.replace('#ah-' + k + '-', '#ah-' + seen.get(at) + '-'); };
     })()).replace(STEMRE, stemFix);
   }
+  // (a dotted note's dots come between its head and its stem)
   // stems are placed for a round note; on do's triangle (corners at the bottom) and ti's cone (corners at the top) the
   // stem's end is moved onto the shape's corner, so it meets the note; on mi's diamond the stem goes onto the side point
   // (right for a stem up, left for a stem down), at the note's middle height
-  const STEMRE = /(<use xlink:href="#ah-(do|ti|mi)-[bw]" transform="translate\(([\d.-]+),\s*([\d.-]+)\) scale\(([\d.]+)[^"]*"\s*\/>\s*<\/g>\s*<g id="[^"]+" class="stem">\s*<path d=")M([\d.-]+) ([\d.-]+) L([\d.-]+) ([\d.-]+)"([^>]*)/g;
+  const STEMRE = /(<use xlink:href="#ah-(do|ti|mi)-[bw]" transform="translate\(([\d.-]+),\s*([\d.-]+)\) scale\(([\d.]+)[^"]*"\s*\/>\s*<\/g>(?:\s*<g id="[^"]+" class="dots">[\s\S]*?<\/g>)?\s*<g id="[^"]+" class="stem">\s*<path d=")M([\d.-]+) ([\d.-]+) L([\d.-]+) ([\d.-]+)"([^>]*)/g;
   function stemFix(m, head, shape, hx, hy, sc, x1, y1, x2, y2, rest) {
     if (shape === 'mi') {
       const sw = +((rest.match(/stroke-width="([\d.]+)"/) || [])[1] || 0), up = +y2 < +y1;
