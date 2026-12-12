@@ -413,7 +413,7 @@ function activityStats_() {
 }
 
 // ------------------------------------------------------------------ request handling
-function doGet() { return json_({ ok: true, app: 'MMC SongPoint server', version: 112 }); }
+function doGet() { return json_({ ok: true, app: 'MMC SongPoint server', version: 113 }); }
 
 function doPost(e) {
   var d;
@@ -1950,7 +1950,7 @@ function scoreXmlRead_(want, num) {
   while (fi.hasNext()) {
     var b = fi.next(); if (BK[b.getName().toLowerCase().replace(/[^a-z]/g, '')] !== want) continue;
     // Drive matches the start of a word: "008 I Will Sing…" is found by "008", not by "8"
-    var hits = [], tries = [('000' + num).slice(-Math.max(3, num.length)), num];
+    var hits = [], tries = [('0000' + num).slice(-Math.max(4, num.length)), ('000' + num).slice(-Math.max(3, num.length)), num].filter(function (t, i, a) { return a.indexOf(t) === i; });   // "0029 …", "029 …" or "29 …"
     for (var t = 0; t < tries.length && !hits.length; t++) hits = driveAll_("'" + b.getId() + "' in parents and trashed = false and name contains '" + tries[t] + "'", 'id,name,modifiedTime').filter(function (f) { return re.test(f.name); });
     if (!hits.length) return { ok: false, error: 'No score for that song.' };
     var f = DriveApp.getFileById(hits[0].id), parts = Utilities.unzip(f.getBlob().setContentType('application/zip'));
