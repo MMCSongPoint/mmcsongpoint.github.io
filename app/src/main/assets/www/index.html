@@ -8863,7 +8863,7 @@ $('#vcSide').addEventListener('click', e => {
               if (keepWords && drop.has(e0)) kids(e, 'lyric').forEach(l => e.removeChild(l));   // sung with the soprano: once
               if (keepWords && !isHi) kids(e, 'lyric').forEach(l => l.setAttribute('placement', 'above'));   // the lower staff's words between the staves
               const who = role(group[gi].getAttribute('id'));
-              if (mark && who === mark && !kid(e, 'rest')) e.setAttribute('color', opt.tieColor && [...e.getElementsByTagName('tie')].some(t => t.getAttribute('type') === 'stop') ? opt.tieColor : opt.color || '#b3124a');
+              if (mark && who === mark && group[gi] === by[mark][0] && !kid(e, 'rest'))   /* the first of that part (Soprano 1, not 2): the one the MIDI follows */ e.setAttribute('color', opt.tieColor && [...e.getElementsByTagName('tie')].some(t => t.getAttribute('type') === 'stop') ? opt.tieColor : opt.color || '#b3124a');
             }
             nm.appendChild(e);
           }
@@ -12120,20 +12120,26 @@ const SCORE_BOOKS = { sfp: 'sfp', songsoffaithandpraise: 'sfp', zp: 'zp', zionsp
 const scoreBook = col => SCORE_BOOKS[bookKey(col)] || '';
 const scoreKey = s => scoreBook(s.collection) && s.number ? scoreBook(s.collection) + '|' + String(s.number).replace(/^0+/, '') : '';
 let scoreSet = null, copyMap = new Map();
-function applyScores(r) {
+// kept in the device's cache storage (too big for the small settings store, which can fill up and then keeps an old copy)
+let scoresAt = 0;
+const SCORES_URL = 'https://songpoint.invalid/scores-index';
+function applyScores(r, saved) {
   if (!r || !r.books) return;
-  store.set('scoresIdx', { books: r.books, copyright: r.copyright || [], at: r.at || Date.now() });
+  scoresAt = r.at || Date.now();
+  if (!saved) caches.open('songpoint-scores').then(c => c.put(SCORES_URL, new Response(JSON.stringify({ books: r.books, copyright: r.copyright || [], at: scoresAt })))).catch(() => {});
+  try { localStorage.removeItem(skey('scoresIdx')); } catch {}
   scoreSet = new Set(); for (const [b, nums] of Object.entries(r.books)) { const k = scoreBook(b); if (k) for (const n of nums) scoreSet.add(k + '|' + n); }
   copyMap = new Map((r.copyright || []).map(x => [scoreBook(x.book) + '|' + x.no, x]));
 }
-{ const k = store.get('scoresIdx', null); if (k) applyScores(Object.assign({}, k, { at: k.at || 1 })); }
+{ const k = store.get('scoresIdx', null); if (k) applyScores(Object.assign({}, k, { at: 1 }), true); }   // an old copy from the settings store: used, but got again
+caches.open('songpoint-scores').then(c => c.match(SCORES_URL)).then(r => r && r.json()).then(k => { if (k && k.books && (k.at || 0) > scoresAt) applyScores(k, true); }).catch(() => {});
 // only entries that say it IS (or likely is) under copyright: "Yes …", "Likely …", "Copyrighted …" (not "No (public domain)"
 // or "Unclear …")
 const copyrightOf = s => { const x = copyMap.get(scoreKey(s)); return x && /^(yes|likely|copyright)/i.test(x.status) ? x : null; };
 // a beta tester's list of songs with scores: got again when it's over half an hour old (new scores added on Drive show
 // up); when it arrives, an open song that now has a score gets its Score β tab straight away
 function scoresFresh() {
-  if (!isBeta() || loadScores.busy || (scoreSet && Date.now() - ((store.get('scoresIdx', null) || {}).at || 0) < 30 * 60e3)) return;
+  if (!isBeta() || loadScores.busy || (scoreSet && Date.now() - scoresAt < 30 * 60e3)) return;
   loadScores.busy = true;
   loadScores().finally(() => {
     loadScores.busy = false;
