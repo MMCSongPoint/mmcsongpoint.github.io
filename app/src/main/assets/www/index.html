@@ -8796,7 +8796,13 @@ $('#vcSide').addEventListener('click', e => {
           if (e.nodeName === 'backup') q -= +txt(e, 'duration') || 0; else if (e.nodeName === 'forward') q += +txt(e, 'duration') || 0;
           else if (e.nodeName === 'note' && !kid(e, 'chord') && !kid(e, 'grace')) { const l = pickLy(kids(e, 'lyric'))[0]; if (l) sAt.set(q, txt(l, 'text').trim().toLowerCase()); q += +txt(e, 'duration') || 0; } } }
         const nm = ms[0].cloneNode(false), rests = new Map(), ferm = new Set(), tup = new Set();   // the first voice's rests, and its fermatas, by where they start
+        // a part doubled in this measure (Soprano 1 and 2, Tenor 1 and 2 singing the same notes): drawn once
+        const sig = m => kids(m, 'note').map(n => (kid(n, 'rest') ? 'r' : txt(n, 'step') + txt(n, 'octave') + txt(n, 'alter')) + ':' + txt(n, 'duration') + (kid(n, 'chord') ? 'c' : '')).join(' ');
+        const sigs = ms.map(sig), roles = ms.map((_, g) => group[g] ? role(group[g].getAttribute('id')) : ''), keep = [];
+        ms.forEach((_, g) => { keep[g] = !keep.some((k, j) => k && roles[j] === roles[g] && sigs[j] === sigs[g]); });
+        let prevKept = -1;
         ms.forEach((m, gi) => {
+          if (!keep[gi]) return;
           let pos = 0;
           const r = role(group[gi].parentNode ? group[gi].getAttribute('id') : '');
           const voice = String(gi + 1), len = dur(m);
@@ -8815,7 +8821,8 @@ $('#vcSide').addEventListener('click', e => {
             const f = L.findIndex(y => !y.dup), la = L.map(y => y.dup).lastIndexOf(false);
             L.forEach((y, j) => { if (y.dup && (f < 0 || j < f || j > la)) drop.add(y.x); });
           }
-          if (gi > 0) { const b = doc.createElement('backup'), d = doc.createElement('duration'); d.textContent = String(dur(ms[gi - 1])); b.appendChild(d); nm.appendChild(b); }
+          if (prevKept >= 0) { const b = doc.createElement('backup'), d = doc.createElement('duration'); d.textContent = String(dur(ms[prevKept])); b.appendChild(d); nm.appendChild(b); }
+          prevKept = gi;
           for (const e0 of kids(m)) {
             if (gi > 0 && /^(attributes|direction|print|barline|sound)$/.test(e0.nodeName)) continue;
             if (e0.nodeName === 'direction' && (kid(e0, 'sound') || /metronome/.test(e0.textContent) || e0.getElementsByTagName('metronome').length)) continue;   // the tempo mark
