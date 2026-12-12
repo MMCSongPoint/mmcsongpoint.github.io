@@ -6475,7 +6475,7 @@ function openViewer(s, keepOpen = false, list = null, mode = null) {
   s.chords.forEach((x, i) => groups.push(i ? `Chords ${i + 1}` : 'Chords'));
   if (prFile(s)) groups.push('Slides');
   // a beta tester's song: the score list, got again when it's over half an hour old (new scores added on Drive show up)
-  if (isBeta() && (!scoreSet || Date.now() - ((store.get('scoresIdx', null) || {}).at || 0) > 30 * 60e3) && !loadScores.busy) { loadScores.busy = true; loadScores().finally(() => { loadScores.busy = false; }); }   // a beta tester's first song: get the score list
+  scoresFresh();   // a beta tester's first song: get the score list
   if (isBeta() && scoreSet && scoreKey(s) && scoreSet.has(scoreKey(s))) {   // prototype: the app's own shape-note music
     groups.push('Score β');
     setTimeout(() => { if (viewing === s) { scoreXmlFor(s).catch(() => {}); verovioLib().catch(() => {}); } }, 400);   // got ready before it's tapped
@@ -8015,7 +8015,7 @@ function renderWelcome() {
   $('#ssBtn').style.display = isAdmin() ? '' : 'none';
   renderSharedBtn(); renderSqBtn();
   $('#shareSec').style.display = isAdmin() ? '' : 'none';   // the share links: admins only
-  secApply();
+  secApply(); setTimeout(scoresFresh, 3000);
 }
 // ---- the secretary's screen: a person whose role is Secretary sees only this; they type the prayer requests, which show
 // on the wall at once when the slideshow is running (or are ready for it when it starts)
@@ -12130,6 +12130,20 @@ function applyScores(r) {
 // only entries that say it IS (or likely is) under copyright: "Yes …", "Likely …", "Copyrighted …" (not "No (public domain)"
 // or "Unclear …")
 const copyrightOf = s => { const x = copyMap.get(scoreKey(s)); return x && /^(yes|likely|copyright)/i.test(x.status) ? x : null; };
+// a beta tester's list of songs with scores: got again when it's over half an hour old (new scores added on Drive show
+// up); when it arrives, an open song that now has a score gets its Score β tab straight away
+function scoresFresh() {
+  if (!isBeta() || loadScores.busy || (scoreSet && Date.now() - ((store.get('scoresIdx', null) || {}).at || 0) < 30 * 60e3)) return;
+  loadScores.busy = true;
+  loadScores().finally(() => {
+    loadScores.busy = false;
+    const s = viewing;
+    if (s && $('#viewer').classList.contains('show') && scoreSet && scoreSet.has(scoreKey(s)) && !$('#vTabs [data-g="Score β"]')) {
+      if (!$('#vTabs').children.length) $('#vTabs').innerHTML = `<button class="pp now" data-g="${esc(vSheet)}">${esc(vSheet === 'Sheet Music' ? 'Music' : vSheet)}</button>`;
+      $('#vTabs').insertAdjacentHTML('beforeend', '<button class="pp" data-g="Score β">Score β</button>');
+    }
+  });
+}
 async function loadScores(fresh) { try { const r = await api('scoresIndex', fresh ? { fresh: true } : {}); if (r.ok) { applyScores(r); if ($('#checkPanel').classList.contains('show')) renderCheck(); } } catch {} }
 const CHECKS = [
   { id: 'midi', label: 'MIDI', test: s => !s.parts.some(p => p.midi) && !isTextDoc(s) },   // a MIDI for every song, SFP too
