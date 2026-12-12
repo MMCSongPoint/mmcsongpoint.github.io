@@ -9014,6 +9014,31 @@ function scoreDraw(tk, xml) {
 // The score's notes of that part are matched to the MIDI's one for one (tied notes are one note in the MIDI); a verse
 // played again goes on to the next verse's music below.
 let scTrack = null;
+// my part's notes' pitches (as staff steps: octave × 7 + letter), for lining them up with the MIDI's notes
+const scPitch = new Map();
+function scPitchOf(svg, attr) {
+  for (const m of svg.matchAll(/<g id="([^"]+)" class="note" color="#000001"/g)) { const a = attr(m[1]); if (a && a.pname) scPitch.set(m[1], +a.oct * 7 + 'cdefgab'.indexOf(a.pname)); }
+}
+// the MIDI's notes matched to the score's, by pitch, where the counts differ (a part that splits for a few notes, a note
+// the MIDI has that the score doesn't): for each MIDI note, which score note (or -1)
+function scAlign(midi, notes) {
+  const STEP = [0, 0.5, 1, 1.5, 2, 3, 3.5, 4, 4.5, 5, 5.5, 6], md = midi.map(x => (Math.floor(x.n / 12) - 1) * 7 + STEP[x.n % 12]);
+  const sd = notes.map(g => scPitch.has(g.id) ? scPitch.get(g.id) : null), M = md.length, A = sd.length;
+  // the score in another key from the MIDI (Score β's − and ＋): compare by the most common gap
+  const gaps = {}; for (let i = 0; i < Math.min(M, A, 40); i++) if (sd[i] != null) { const g = Math.round(md[i] - sd[i]); gaps[g] = (gaps[g] || 0) + 1; }
+  const off = +(Object.entries(gaps).sort((a, b) => b[1] - a[1])[0] || [0])[0];
+  const W = A + 1, cost = new Float32Array((M + 1) * W), from = new Uint8Array((M + 1) * W);
+  for (let i = 1; i <= M; i++) { cost[i * W] = i; from[i * W] = 1; } for (let j = 1; j <= A; j++) { cost[j] = j; from[j] = 2; }
+  for (let i = 1; i <= M; i++) for (let j = 1; j <= A; j++) {
+    const same = sd[j - 1] != null && Math.abs(md[i - 1] - off - sd[j - 1]) <= 1;
+    const d = cost[(i - 1) * W + j - 1] + (same ? 0 : 1.5), u = cost[(i - 1) * W + j] + 1, l = cost[i * W + j - 1] + 1;
+    if (d <= u && d <= l) { cost[i * W + j] = d; from[i * W + j] = 0; } else if (u <= l) { cost[i * W + j] = u; from[i * W + j] = 1; } else { cost[i * W + j] = l; from[i * W + j] = 2; }
+  }
+  const map = new Int32Array(M).fill(-1); let i = M, j = A;
+  while (i > 0 && j > 0) { const f = from[i * W + j]; if (f === 0) { map[i - 1] = j - 1; i--; j--; } else if (f === 1) i--; else j--; }
+  for (let k = 1; k < M; k++) if (map[k] < 0) map[k] = map[k - 1];   // a MIDI note with no score note: stay on the one before
+  return map;
+}
 // my part drawn last in each measure, so where it sings the same note as the other part on its staff (tenor and bass
 // together), its note is the one seen, not hidden under the other's
 function scOnTop(notes) { const ls = new Set(notes.map(g => g.closest('g.layer')).filter(Boolean)); for (const l of ls) l.parentNode.appendChild(l); }
@@ -9036,12 +9061,15 @@ function scTrackTick() {
   const p = audio && audio.isMidi && audio.midi, playing = !!(p && p.song && !p.paused && now && now.song === viewing);
   out.classList.toggle('playing', playing);
   if (!playing) { if (t.cur) { t.cur.classList.remove('cur'); t.cur = null; } return; }
-  if (t.mk !== p.song) { t.mk = p.song; t.midi = scTrackNotes(p.song); }
-  const M = t.midi.length, A = t.notes.length, per = A / t.nV; if (!M) return;
-  if (!(M === A || (Number.isInteger(per) && M % per === 0))) return;   // doesn't line up note for note: no following
+  if (t.mk !== p.song) {
+    t.mk = p.song; t.midi = scTrackNotes(p.song); const M = t.midi.length, A = t.notes.length, per = A / t.nV;
+    // note for note when the counts agree (a verse played again goes on to the next verse's music); else matched by pitch
+    t.map = !M || M === A || (Number.isInteger(per) && M % per === 0) ? null : scAlign(t.midi, M < A && Math.abs(M - per) < Math.abs(M - A) ? t.notes.slice(0, Math.round(per)) : t.notes);
+  }
+  const M = t.midi.length, A = t.notes.length; if (!M) return;
   const pos = p.currentTime + 0.03; let lo = 0, hi = M - 1, k = -1;
   while (lo <= hi) { const m = (lo + hi) >> 1; if (t.midi[m].t <= pos) { k = m; lo = m + 1; } else hi = m - 1; }
-  const el = k >= 0 ? t.notes[k % A] : null; if (el === t.cur) return;
+  const el = k < 0 ? null : t.map ? t.notes[t.map[k]] || null : t.notes[k % A]; if (el === t.cur) return;
   if (t.cur) t.cur.classList.remove('cur'); t.cur = el; if (!el) return;
   el.classList.add('cur');
   const body = $('#vBody'), r = el.getBoundingClientRect(), b = body.getBoundingClientRect();
@@ -9062,7 +9090,7 @@ function scoreRender(tk, xml, verse, nV, out) {
   $('#scKey').textContent = (ShapeMusic.KEYS[fifths + 7] || '').replace('b', '♭').replace('#', '♯') + (sco.shift ? ` (${sco.shift > 0 ? '+' : ''}${sco.shift})` : '');
   let html = '';
   const fit = svg => svg.replace(/<svg([^>]*?)\swidth="([\d.]+)px"\s+height="([\d.]+)px"/, (m, a, w, h) => `<svg${a} viewBox="0 0 ${w} ${h}" data-w="${w}"`);   // scalable: a viewBox, no fixed size
-  for (let i = 1; i <= pages; i++) { const svg = fit(ShapeMusic.shapeSvg(tk.renderToSVG(i), attr, fifths)); html += sco.wall ? `<div class="scwall">${svg}</div>` : svg; }
+  for (let i = 1; i <= pages; i++) { const raw = tk.renderToSVG(i); scPitchOf(raw, attr); const svg = fit(ShapeMusic.shapeSvg(raw, attr, fifths)); html += sco.wall ? `<div class="scwall">${svg}</div>` : svg; }
   return (nV > 1 ? `<small style="display:block;color:var(--muted);margin:10px 2px 6px;font-weight:600">Verse ${verse}</small>` : '') + html;
 }
 $('#vPages').addEventListener('click', e => {
