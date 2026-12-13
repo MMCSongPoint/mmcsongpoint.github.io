@@ -4698,6 +4698,27 @@ function deckSmall(i) {
   })();
   return '';
 }
+// the sharp copy of the picture on the main screen (pictures, or a speaker's still slides), for iPads and phones joined
+// directly: sent in pieces beside the state message (a single message that size stops an iPad's updates)
+function slideHi(i) {
+  const d = pr && pr.deck, s = pr && pr.songs[pr.si]; if (!d || !d.imgs[i] || !s || !(s.media === 'pics' || (s.deck && !s.media && !prIsLive(s)))) return null;
+  d.hiPics = d.hiPics || {}; const have = d.hiPics[i]; if (have && typeof have === 'object' && have.data !== undefined) return have.data ? have : null;
+  if (!have) d.hiPics[i] = (async () => {
+    let out = '';
+    try {
+      const im = new Image(); im.src = d.imgs[i]; await im.decode();
+      for (const [px, q] of [[1440, 0.8], [1280, 0.72], [1024, 0.68]]) {
+        const k = Math.min(1, px / Math.max(im.naturalWidth, im.naturalHeight)), c = document.createElement('canvas');
+        c.width = Math.round(im.naturalWidth * k); c.height = Math.round(im.naturalHeight * k);
+        const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(im, 0, 0, c.width, c.height);
+        out = c.toDataURL('image/jpeg', q); if (out.length < 450000) break;
+      }
+    } catch {}
+    d.hiPics[i] = { data: out.length < 450000 ? out : '', id: out.length + ':' + out.slice(-40) };
+    if (pr && pr.deck === d && pr.slide === i && perf) perfSync();
+  })();
+  return null;
+}
 function perfState() {
   const st = { t: 'state', seq: ++perf.seq, host: userName(), beat: Date.now() };
   if (perf.listen) return Object.assign(st, { listen: 1, song: now ? now.song.key : '', list: queue.map(x => x.key).slice(0, 60) }, perf.ls || {});
@@ -4730,9 +4751,19 @@ function perfSync() {
   if (!perf || perf.role !== 'host') return;
   const go = () => {
     perfSyncLast = Date.now(); perfSyncT = null;
-    let st = perfState(), msg = JSON.stringify(st);
+    let st = perfState();
+    const hi = pr && !pr.blank && st.pic !== undefined ? slideHi(pr.slide) : null;   // the sharp picture, when it's ready
+    if (hi) st = Object.assign({}, st, { picId: hi.id });
+    let msg = JSON.stringify(st);
     if (msg.length > 60000 && st.pic) { st = Object.assign({}, st, { pic: '' }); msg = JSON.stringify(st); }   // too big for an iPad: without the picture
-    for (const e of perf.peers.values()) if (e.dc && e.dc.readyState === 'open') try { e.dc.send(msg); } catch {}
+    for (const e of perf.peers.values()) if (e.dc && e.dc.readyState === 'open') try {
+      if (hi && e.picSent !== hi.id) {   // the sharp picture first, in pieces of 48 KB
+        const n = Math.ceil(hi.data.length / 48000);
+        for (let k = 0; k < n; k++) e.dc.send(JSON.stringify({ t: 'picpart', id: hi.id, k, n, d: hi.data.slice(k * 48000, (k + 1) * 48000) }));
+        e.picSent = hi.id;
+      }
+      e.dc.send(msg);
+    } catch {}
     perfRelayPush();
   };
   if (perfSyncT) return;
@@ -4857,7 +4888,14 @@ function perfApply(st) {
   if (st.t === 'end') return perfLeave('The leader ended the session');
   if (st.t === 'pong') { perf.pongAt = Date.now(); return; }
   if (st.beat && st.beat !== perf.beat) { perf.beat = st.beat; perf.beatAt = Date.now(); }   // leader is alive (server route)
+  if (st.t === 'picpart') {   // the sharp picture, arriving in pieces: shown in place of the small one once it's all here
+    const P = perf.picIn && perf.picIn.id === st.id ? perf.picIn : (perf.picIn = { id: st.id, parts: [], got: 0 });
+    if (P.parts[st.k] == null) { P.parts[st.k] = st.d; P.got++; }
+    if (P.got === st.n) { perf.picHi = { id: st.id, data: P.parts.join('') }; perf.picIn = null; if (perf.last && perf.last.picId === st.id && perf.following) { perf.last.pic = perf.picHi.data; pipKey = ''; mirrorKey = ''; perfShow(perf.last); } }
+    return;
+  }
   if (st.t !== 'state' || st.seq <= perf.seq) return;
+  if (st.picId && perf.picHi && perf.picHi.id === st.picId) st.pic = perf.picHi.data;
   perf.seq = st.seq; perf.last = st;
   if (perf.following) perfShow(st);
 }
