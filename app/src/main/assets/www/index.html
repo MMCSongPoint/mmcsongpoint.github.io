@@ -4676,6 +4676,23 @@ function perfAnchor() {
   for (let i = 0; i < els.length; i++) { const r = els[i].getBoundingClientRect(); if (r.height && r.bottom > top) return { ln: i, f: +Math.max(0, (top - r.top) / r.height).toFixed(3) }; }
   return { top: 1 };
 }
+// a speaker's slides shown as still pictures: the slide on the main screen, made small, sent to the iPads and phones
+// following along (they show it in View Slides)
+function deckSmall(i) {
+  const d = pr && pr.deck; if (!d || !d.imgs[i]) return '';
+  d.smallPics = d.smallPics || {}; const have = d.smallPics[i]; if (typeof have === 'string') return have;
+  if (!have) d.smallPics[i] = (async () => {
+    try {
+      const im = new Image(); im.src = d.imgs[i]; await im.decode();
+      const k = Math.min(1, 800 / Math.max(im.naturalWidth, im.naturalHeight)), c = document.createElement('canvas');
+      c.width = Math.round(im.naturalWidth * k); c.height = Math.round(im.naturalHeight * k);
+      const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(im, 0, 0, c.width, c.height);
+      d.smallPics[i] = c.toDataURL('image/jpeg', 0.72);
+    } catch { d.smallPics[i] = ''; }
+    if (pr && pr.deck === d && pr.slide === i && perf) perfSync();
+  })();
+  return '';
+}
 function perfState() {
   const st = { t: 'state', seq: ++perf.seq, host: userName(), beat: Date.now() };
   if (perf.listen) return Object.assign(st, { listen: 1, song: now ? now.song.key : '', list: queue.map(x => x.key).slice(0, 60) }, perf.ls || {});
@@ -4692,7 +4709,7 @@ function perfState() {
       nextIdx: pr.deck && pr.slide + 1 < pr.deck.imgs.length ? (pr.deck.order ? pr.deck.order[pr.slide + 1] : pr.slide + 1) : -1,
       firstIdx: pr.deck && pr.deck.order ? pr.deck.order[0] : 0,
       deckId: s.deck && !s.media && !s.upP ? prFile(s).id : '', deckSplit: s.split > 1 ? s.split : 0, fresh: pr.fresh ? 1 : 0, rev: pr.rev || 0,
-      pic: !pr.blank && s.media === 'pics' && pr.deck && pr.deck.smalls ? pr.deck.smalls[pr.slide] || '' : '', deckTitle: s.deck ? s.title : '', liveDeck: prIsLive(s) || s.media || s.upP ? 1 : 0, media: s.media || '',
+      pic: pr.blank || !pr.deck ? '' : s.media === 'pics' && pr.deck.smalls ? pr.deck.smalls[pr.slide] || '' : s.deck && !s.media && !prIsLive(s) ? deckSmall(pr.slide) : '', deckTitle: s.deck ? s.title : '', liveDeck: prIsLive(s) || s.media || s.upP ? 1 : 0, media: s.media || '',
       view: pr.larrs && pr.larrs[s.key] ? 'list' : 'arranged', larr: pr.larrs && pr.larrs[s.key] ? pr.larrs[s.key] : null, slideNo: pr.slide, slideIdx: pr.deck && pr.deck.order ? pr.deck.order[pr.slide] : pr.slide, blank: pr.blank ? 1 : 0, slideText: pr.blank ? '' : ((pr.deck && pr.deck.texts[pr.slide]) || ''),
       slideSection: pr.blank ? '' : ((pr.deck && pr.deck.sections && pr.deck.sections[pr.slide]) || ''), eng: pr.deck && pr.deck.eng ? 1 : 0 });
   }
@@ -6389,8 +6406,9 @@ function perfSlideView(st) {
   if (!on) { pipKey = ''; return; }
   placeSlidePip();
   const s = st.deckId ? Object.assign(deckItem(st.deckId, st.deckTitle), { split: st.deckSplit || 0 }) : songIndex.get(st.song), msg = t => { box.querySelector('img').style.display = 'none'; const m = box.querySelector('.spmsg'); m.textContent = t; m.style.display = ''; };
-  const key = [st.song, st.slideIdx, st.blank].join('|'); if (key === pipKey) return; pipKey = key;
+  const key = [st.song, st.slideIdx, st.blank, st.pic ? st.pic.length + st.pic.slice(-24) : ''].join('|'); if (key === pipKey) return; pipKey = key;
   if (st.blank) return msg('Screen is blank');
+  if (st.pic) { const img = box.querySelector('img'); img.src = st.pic; img.style.display = ''; box.querySelector('.spmsg').style.display = 'none'; return; }   // pictures / still speaker slides: sent along
   if (st.liveDeck) return msg(st.media ? `${st.media === 'video' ? 'A video' : st.media === 'audio' ? 'Music' : 'Pictures'} on the main screen: ${st.deckTitle || ''}` : `${st.deckTitle || 'The speaker\'s slides'} are on the main screen`);
   if (!s || !prFile(s)) return msg(s ? `No slides for “${s.title}”` : '');
   if (st.eng) return msg(`The music${st.slideSection ? ' (' + st.slideSection + ')' : ''} is on the main screen, in the new key`);
