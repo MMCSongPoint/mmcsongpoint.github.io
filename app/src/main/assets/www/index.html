@@ -4684,10 +4684,15 @@ function deckSmall(i) {
   if (!have) d.smallPics[i] = (async () => {
     try {
       const im = new Image(); im.src = d.imgs[i]; await im.decode();
-      const k = Math.min(1, 800 / Math.max(im.naturalWidth, im.naturalHeight)), c = document.createElement('canvas');
-      c.width = Math.round(im.naturalWidth * k); c.height = Math.round(im.naturalHeight * k);
-      const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(im, 0, 0, c.width, c.height);
-      d.smallPics[i] = c.toDataURL('image/jpeg', 0.72);
+      // small enough to travel (an iPad takes messages up to about 64 KB: a bigger one stops its updates): under 45 KB
+      let out = '';
+      for (const [px, q] of [[720, 0.62], [640, 0.5], [560, 0.42], [480, 0.36]]) {
+        const k = Math.min(1, px / Math.max(im.naturalWidth, im.naturalHeight)), c = document.createElement('canvas');
+        c.width = Math.round(im.naturalWidth * k); c.height = Math.round(im.naturalHeight * k);
+        const g = c.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height); g.drawImage(im, 0, 0, c.width, c.height);
+        out = c.toDataURL('image/jpeg', q); if (out.length < 45000) break;
+      }
+      d.smallPics[i] = out.length < 45000 ? out : '';
     } catch { d.smallPics[i] = ''; }
     if (pr && pr.deck === d && pr.slide === i && perf) perfSync();
   })();
@@ -4725,7 +4730,8 @@ function perfSync() {
   if (!perf || perf.role !== 'host') return;
   const go = () => {
     perfSyncLast = Date.now(); perfSyncT = null;
-    const msg = JSON.stringify(perfState());
+    let st = perfState(), msg = JSON.stringify(st);
+    if (msg.length > 60000 && st.pic) { st = Object.assign({}, st, { pic: '' }); msg = JSON.stringify(st); }   // too big for an iPad: without the picture
     for (const e of perf.peers.values()) if (e.dc && e.dc.readyState === 'open') try { e.dc.send(msg); } catch {}
     perfRelayPush();
   };
