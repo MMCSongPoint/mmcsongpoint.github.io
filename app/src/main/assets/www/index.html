@@ -4898,6 +4898,7 @@ function perfShow(st) {
   if (st.listen) return listenApply(st);
   if (st.presenter && st.deckId) {   // a speaker's slides are up: musicians keep their place (View Slides shows them)
     if (perf.deckNote !== st.deckId) { perf.deckNote = st.deckId; if (!viewSlides) toast(`On screen now: ${st.deckTitle || 'speaker slides'}`, 3000); }
+    perfSlideView(st);   // View Slides: their slide changes as the presenter moves on
     return;
   }
   perfPrefetch(st);
