@@ -4737,7 +4737,9 @@ function perfState() {
       deckId: s.deck && !s.media && !s.upP ? prFile(s).id : '', deckSplit: s.split > 1 ? s.split : 0, fresh: pr.fresh ? 1 : 0, rev: pr.rev || 0,
       pic: pr.blank || !pr.deck ? '' : s.media === 'pics' && pr.deck.smalls ? pr.deck.smalls[pr.slide] || '' : s.deck && !s.media && !prIsLive(s) ? deckSmall(pr.slide) : '', deckTitle: s.deck ? s.title : '', liveDeck: prIsLive(s) || s.media || s.upP ? 1 : 0, media: s.media || '',
       view: pr.larrs && pr.larrs[s.key] ? 'list' : 'arranged', larr: pr.larrs && pr.larrs[s.key] ? pr.larrs[s.key] : null, slideNo: pr.slide, slideIdx: pr.deck && pr.deck.order ? pr.deck.order[pr.slide] : pr.slide, blank: pr.blank ? 1 : 0, slideText: pr.blank ? '' : ((pr.deck && pr.deck.texts[pr.slide]) || ''),
-      slideSection: pr.blank ? '' : ((pr.deck && pr.deck.sections && pr.deck.sections[pr.slide]) || ''), eng: pr.deck && pr.deck.eng ? 1 : 0 });
+      slideSection: pr.blank ? '' : ((pr.deck && pr.deck.sections && pr.deck.sections[pr.slide]) || ''), eng: pr.deck && pr.deck.eng ? 1 : 0,
+      // the sharp copy's name, on every route (a follower that has it keeps showing it: no flicking back to the small one)
+      picId: pr.blank ? '' : ((slideHi(pr.slide) || {}).id || '') });
   }
   if (!viewing) { st.closed = 1; return st; }
   const la = chordFile && viewing.chords.includes(chordFile) ? viewArr(chordFile) : listArrFor(viewing);
@@ -4752,8 +4754,7 @@ function perfSync() {
   const go = () => {
     perfSyncLast = Date.now(); perfSyncT = null;
     let st = perfState();
-    const hi = pr && !pr.blank && st.pic !== undefined ? slideHi(pr.slide) : null;   // the sharp picture, when it's ready
-    if (hi) st = Object.assign({}, st, { picId: hi.id });
+    const hi = st.picId ? slideHi(pr.slide) : null;   // the sharp picture (perfState names it once it's ready)
     let msg = JSON.stringify(st);
     if (msg.length > 60000 && st.pic) { st = Object.assign({}, st, { pic: '' }); msg = JSON.stringify(st); }   // too big for an iPad: without the picture
     for (const e of perf.peers.values()) if (e.dc && e.dc.readyState === 'open') try {
