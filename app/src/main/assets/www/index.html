@@ -3533,7 +3533,9 @@ let midiFocus = store.get('midiFocus', '');
 function renderPlayerParts() {
   if (!now) return;
   const song = now.song, part = now.part, voices = part.midi ? audio.midi.voices : [];
-  audio.midi.focus = voices.some(v => v.name === midiFocus) ? midiFocus : '';
+  // a voice by name ("Bass"), or by part (S/A/T/B: picked on the Music tab), the first voice of that part
+  const byRole = /^[SATB]$/.test(midiFocus) && voices.find(v => SLUR_ROLE(v.name) === midiFocus);
+  audio.midi.focus = byRole ? byRole.name : voices.some(v => v.name === midiFocus) ? midiFocus : '';
   $('#playerParts').innerHTML = (song.parts.length > 1 ? '<h4>Version</h4><div class="vsg">' + song.parts.map(p =>
     `<button class="pp${p === part ? ' now' : ''}" data-id="${esc(p.id)}">${esc(p.part)}</button>`).join('') + '</div>' : '')
     + (voices.length > 1 ? '<h4>Bring Forward</h4><div class="vsg">' + [{ name: '' }, ...voices].map(v =>
@@ -9200,6 +9202,7 @@ function scoreKeySync(s) {
 }
 async function scoreShow(s) {
   if (sco.key !== s.key) sco = { key: s.key, part: store.get('scorePart', ''), shift: 0, wall: sco.wall, verse: 1 };
+  if (sco.part && (/^[SATB]$/.test(midiFocus) ? midiFocus : SLUR_ROLE(midiFocus)) !== sco.part) { midiFocus = sco.part; store.set('midiFocus', midiFocus); renderPlayerParts(); }   // the part picked here plays louder
   const kb = scoreBase(s); if (kb != null) { let d = ((songKeyState(s).p - kb) % 12 + 12) % 12; if (d > 6) d -= 12; sco.shift = d; }
   const box = $('#vPages'); $('#vBody').scrollTo(0, 0);
   box.innerHTML = `<div class="scbar">${['S', 'A', 'T', 'B'].map(p => `<button class="pbtn ghost${sco.part === p ? ' on' : ''}" data-scp="${p}" title="Show my part in colour">${p}</button>`).join('')}
@@ -9336,7 +9339,10 @@ function scoreRender(tk, xml, verse, nV, out) {
 $('#vPages').addEventListener('click', e => {
   const b = e.target.closest('[data-scp],[data-sck],[data-scw],[data-scv]'); if (!b || vSheet !== 'Score') return;
   if (b.dataset.scv) sco.verse = +b.dataset.scv;
-  if (b.dataset.scp) { sco.part = sco.part === b.dataset.scp ? '' : b.dataset.scp; store.set('scorePart', sco.part); }
+  if (b.dataset.scp) {   // my part: marked in the music, and brought forward when the MIDI plays (as Bring Forward does)
+    sco.part = sco.part === b.dataset.scp ? '' : b.dataset.scp; store.set('scorePart', sco.part);
+    midiFocus = sco.part; store.set('midiFocus', midiFocus); renderPlayerParts();
+  }
   if (b.dataset.sck) {
     const ns = Math.max(-6, Math.min(6, sco.shift + +b.dataset.sck)), kb = scoreBase(viewing);
     if (kb != null) { if (ns) keyOverrides.set(viewing.key, kb + ns); else keyOverrides.delete(viewing.key); afterKeyChange(viewing); return; }
