@@ -9662,7 +9662,23 @@ function engSvgs(tk, xml, verse, shift, from, to, mine = '', vnum = 0, cut = nul
     for (const old of [...m.children].filter(e => e.nodeName === 'print')) old.removeAttribute('new-system'), old.removeAttribute('new-page');
     if (starts.has(i) && i > from) { const pr = doc.createElement('print'); pr.setAttribute('new-system', 'yes'); m.insertBefore(pr, m.firstChild); }
   });
-  const data = new XMLSerializer().serializeToString(doc), all = from === 0 && to === measuresOf(parts[0]).length - 1;
+  // only this part of the song (a verse, the chorus): the other measures taken out, and the clef, key and time carried
+  // into its first measure. (Picking the measures in the engraver instead makes it ignore these line breaks: the chorus
+  // of CH 96 came out 8, 8 and 1 measures, the last word alone on a slide.)
+  for (const pt of parts) {
+    const ms = measuresOf(pt), carry = new Map();
+    for (let i = 0; i < from && i < ms.length; i++) for (const a of [...ms[i].children].filter(e => e.nodeName === 'attributes')) for (const c of a.children) carry.set(c.nodeName + (c.getAttribute('number') || ''), c);
+    const first = ms[from];
+    if (first && carry.size) {
+      let at = [...first.children].find(e => e.nodeName === 'attributes');
+      if (!at) { at = doc.createElement('attributes'); const pr = [...first.children].filter(e => e.nodeName === 'print').pop(); first.insertBefore(at, pr ? pr.nextSibling : first.firstChild); }
+      const ORDER = ['divisions', 'key', 'time', 'staves', 'part-symbol', 'instruments', 'clef', 'staff-details', 'transpose'];
+      for (const [k, c] of carry) if (![...at.children].some(e => e.nodeName + (e.getAttribute('number') || '') === k)) at.appendChild(c.cloneNode(true));
+      [...at.children].sort((a, b) => (ORDER.indexOf(a.nodeName) + 99) % 99 - (ORDER.indexOf(b.nodeName) + 99) % 99).forEach(e => at.appendChild(e));
+    }
+    ms.forEach((m, i) => { if (i < from || i > to) pt.removeChild(m); });
+  }
+  const data = new XMLSerializer().serializeToString(doc), all = true;
   // a busy line that doesn't fit gets split by the engraver (leaving a short line): then it's drawn again wider
   for (let pw = Math.max(1700, Math.round(1700 * widest / 4)), tries = 0; ; pw = Math.round(pw * 1.2), tries++) {
     // close-set lines and heavier strokes (staff lines, stems, bar lines), like a printed hymnal's slides
