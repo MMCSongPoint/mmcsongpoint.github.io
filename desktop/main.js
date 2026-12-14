@@ -119,14 +119,17 @@ function createMain() {
   main.once('ready-to-show', () => { main.maximize(); main.show(); });
   healOnCrash(main);
   main.loadURL(SITE);
-  // Ctrl+R or F5: reload (the app has no menu bar, which is where Electron's own reload shortcut lives); Ctrl+Shift+R
+  // Ctrl+R or F5: reload (F5 while presenting refreshes the songs instead) (the app has no menu bar, which is where Electron's own reload shortcut lives); Ctrl+Shift+R
   // also skips the cache, for when an update to the web app hasn't shown yet
   main.webContents.on('before-input-event', (e, i) => {
     if (i.type !== 'keyDown') return;
     const k = String(i.key || '').toLowerCase();
     if (k === 'f5' || ((i.control || i.meta) && k === 'r')) {
       e.preventDefault();
-      if (i.shift || k === 'f5') main.webContents.reloadIgnoringCache(); else main.webContents.reload();
+      const reload = () => { if (i.shift || k === 'f5') main.webContents.reloadIgnoringCache(); else main.webContents.reload(); };
+      // plain F5 while presenting is the presenter's Refresh (the page says yes through window.__prF5)
+      if (k === 'f5' && !i.shift && !i.control) main.webContents.executeJavaScript('!!(window.__prF5 && window.__prF5())', true).then(done => { if (!done) reload(); }).catch(reload);
+      else reload();
     }
   });
   // no internet and nothing saved yet: the copy that came with the app

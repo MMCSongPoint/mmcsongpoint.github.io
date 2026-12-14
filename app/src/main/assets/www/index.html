@@ -546,7 +546,7 @@
   .mirror .mmsg { color: #aaa; font-size: 16px; padding: 20px; text-align: center; position: relative; }
   #prBackPill { position: fixed; left: 50%; bottom: calc(18px + env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 96; background: #72173b; color: #fff; border: 0; border-radius: 999px; padding: 12px 20px; font: 600 15px/1 inherit; box-shadow: 0 6px 24px rgba(0,0,0,.45); cursor: pointer; }
   #prBackPill[hidden] { display: none; }
-  #prOrder, #prBlank { display: none !important; }   /* the order is the chords' (arranged); Blank is the B key */
+  #prOrder, #prBlank, #prRefresh { display: none !important; }   /* Refresh is F5 while presenting */   /* the order is the chords' (arranged); Blank is the B key */
   .prdeskwrap { position: relative; } .prdeskpop[hidden] { display: none; }
   .prdeskpop { position: absolute; top: calc(100% + 8px); right: 0; z-index: 5; width: 260px; background: #1b1418; box-shadow: 0 10px 30px rgba(0,0,0,.5); }
   .prcode { color: #cbbcc2; font-size: 14px; } .prcode b { color: #fff; font-size: 18px; letter-spacing: .08em; }
@@ -6503,6 +6503,10 @@ function prKey(key, from = 'none') {
   else if (back) prStep(-1);
   else if (key === 'b' || key === 'B' || key === '.') { if (prIsPpt(pr.songs[pr.si]) && pr.pptOpen) return $('#prBlank').onclick(); pr.blank = !pr.blank; prRender(); }
 }
+// F5 while presenting (full or minimized): the presenter's Refresh (the latest chord sheets, arrangements and slides),
+// not a reload of the page. The Windows app asks window.__prF5 first.
+window.__prF5 = () => { if (!pr) return false; $('#prRefresh').onclick(); toast('Refreshing the songs…', 1500); return true; };
+document.addEventListener('keydown', e => { if (e.key === 'F5' && !e.ctrlKey && !e.shiftKey && pr) { e.preventDefault(); e.stopImmediatePropagation(); window.__prF5(); } }, true);
 document.addEventListener('keydown', e => {
   if (!pr || e.ctrlKey || e.metaKey || e.altKey || document.querySelector('#choiceBox.show')) return;
   if (e.target.closest && e.target.closest('input, textarea, select')) return;
