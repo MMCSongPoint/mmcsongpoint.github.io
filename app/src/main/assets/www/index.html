@@ -544,6 +544,8 @@
   .mirror { display: none; position: fixed; left: 0; right: 0; bottom: 0; top: 0; z-index: 62; background: #000; place-items: center; overflow: hidden; }
   .mirror.show { display: grid; } .mirror img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
   .mirror .mmsg { color: #aaa; font-size: 16px; padding: 20px; text-align: center; position: relative; }
+  #prBackPill { position: fixed; left: 50%; bottom: calc(18px + env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 57; background: #72173b; color: #fff; border: 0; border-radius: 999px; padding: 12px 20px; font: 600 15px/1 inherit; box-shadow: 0 6px 24px rgba(0,0,0,.45); cursor: pointer; }
+  #prBackPill[hidden] { display: none; }
   .prcode { color: #cbbcc2; font-size: 14px; } .prcode b { color: #fff; font-size: 18px; letter-spacing: .08em; }
   .prcode .prcodenum { cursor: pointer; border-bottom: 1px dashed rgba(255,255,255,.45); } .prcode .prcodenum:hover { border-bottom-color: #fff; }
   /* visitors (joined by QR code, not signed in): only the performance, nothing else in the app */
@@ -1528,9 +1530,11 @@
 <input type="file" id="logoFile" accept="image/*" hidden>
 <input type="file" id="chordFile" accept=".cho,.chordpro,.chopro,.crd,.pro,.onsong,.txt,text/plain" hidden>
 
+<button id="prBackPill" hidden>● Presenting · Back to Presenter</button>
 <div class="presenter" id="presenter">
   <div class="prhead">
     <button class="pbtn ghost" id="prExit">✕ Exit</button>
+    <button class="pbtn ghost" id="prMin" title="Back to the app while presenting: the projector keeps showing and musicians keep following">— Minimize</button>
     <div class="prtitle"><b id="prTitle">Presenter</b><span id="prSub"></span></div>
     <span class="prup" id="prUp"><i></i><span></span></span><span class="prcode" id="prCode"></span>
     <button class="pbtn ghost" id="prOrder" title="Play the slides in the chords' order (the arrangement if the song has one), or as they are in the PowerPoint">Order: Chords</button>
@@ -5561,12 +5565,44 @@ const prBegin = () => { pr = { songs: [], si: 0, slide: 0, blank: false, deck: n
 async function presentFresh() {
   if (window.Native && window.Native.isAndroid) return toast('Presenter mode runs in the web app on a computer');
   if (!navigator.onLine) return toast('Connect to the internet to present');
-  if (pr) { deskPresenter(); return $('#presenter').classList.add('show'); }
+  if (pr) return prRestore();
   closeDrawer && closeDrawer();
   prFresh = true; await prAddPick(true); welcomeBtn();
 }
+// minimized: the presentation keeps running (projector, musicians); back in the app the list can be changed. Coming back
+// takes up the list's changes: its songs and arrangements (added slides, welcome and prayer slides stay where they were)
+function prMinimize() {
+  if (!pr) return;
+  $('#presenter').classList.remove('show'); $('#prBackPill').hidden = false;
+  if (DESK && DESK.setFull) DESK.setFull(false).catch(() => {});
+}
+function prListSync() {
+  if (!pr || !pr.noteId) return;
+  const n = (editing && editing.id === pr.noteId ? editing : notes.find(x => x.id === pr.noteId)); if (!n) return;
+  const want = n.songs.map(r => songIndex.get(r.key)).filter(Boolean);
+  const isSong = x => !x.deck && !x.media && !x.welcome && !x.prayer;
+  const extras = []; let anchor = null;   // each added item: after the song it followed (null: at the start)
+  for (const x of pr.songs) { if (isSong(x)) anchor = x.key; else extras.push({ x, anchor }); }
+  const cur = pr.songs[pr.si], out = [];
+  extras.filter(e => e.anchor === null).forEach(e => out.push(e.x));
+  for (const s of want) { out.push(s); extras.filter(e => e.anchor === s.key).forEach(e => out.push(e.x)); }
+  extras.filter(e => e.anchor !== null && !want.some(s => s.key === e.anchor)).forEach(e => out.push(e.x));   // its song was taken out: at the end
+  const changed = out.length !== pr.songs.length || out.some((x, i) => x !== pr.songs[i]);
+  pr.larrs = listArrMap(n);
+  if (changed) { pr.songs = out; const i = out.indexOf(cur); pr.si = i >= 0 ? i : Math.min(pr.si, out.length - 1); if (i < 0) pr.slide = 0; }
+}
+async function prRestore() {
+  if (!pr) return;
+  prListSync(); $('#prBackPill').hidden = true;
+  $('#presenter').classList.add('show'); deskPresenter();
+  if (DESK && DESK.setFull) DESK.setFull(true).catch(() => {});
+  await prShowSong(pr.si, pr.slide); prRender(); perfSync();
+}
+$('#prMin').onclick = prMinimize;
+$('#prBackPill').onclick = prRestore;
 async function presentList(list, larrs = null, noteId = null, drawn = false) {
   if (window.Native && window.Native.isAndroid) return toast('Presenter mode runs in the web app on a computer');
+  if (pr && !$('#presenter').classList.contains('show')) return prRestore();   // already presenting (minimized): back to it
   if (!navigator.onLine) return toast('Connect to the internet to present');
   const songsIn = list.filter(Boolean);
   if (!songsIn.length) return;
@@ -5789,6 +5825,7 @@ function prRender() {
   prSend(); perfSync();
 }
 function prExit() {
+  $('#prBackPill').hidden = true;
   if (DESK && DESK.setFull) DESK.setFull(false).catch(() => {});   // back to a normal window
   if (!pr) return;
   pptEnd(); clearInterval(pptTimer); mediaStop(pr.songs[pr.si]);
@@ -6458,6 +6495,7 @@ function prKey(key, from = 'none') {
 document.addEventListener('keydown', e => {
   if (!pr || e.ctrlKey || e.metaKey || e.altKey || document.querySelector('#choiceBox.show')) return;
   if (e.target.closest && e.target.closest('input, textarea, select')) return;
+  if (!$('#presenter').classList.contains('show') && !/^Page(Up|Down)$/.test(e.key)) return;   // minimized: only the clicker's keys still move the slides
   if (['ArrowRight', 'ArrowDown', 'PageDown', ' ', 'Enter', 'ArrowLeft', 'ArrowUp', 'PageUp', 'Backspace', 'b', 'B', '.'].includes(e.key)) { e.preventDefault(); e.stopImmediatePropagation(); prKey(e.key); }
 }, true);
 const listArrMap = n => { const m = {}; n.songs.forEach(r => { if (r.arr && r.arr.order && r.arr.order.length && !m[r.key]) m[r.key] = Object.assign({ listTitle: n.title || 'Song list' }, r.arr); }); return Object.keys(m).length ? m : null; };
