@@ -3288,7 +3288,7 @@ async function stPump() {
   try {
     while (stWant.size) {
       const batch = [...stWant].slice(0, 8); batch.forEach(k => stWant.delete(k));
-      await loadStartNotes(batch.map(key => ({ key })), false);
+      await loadStartNotes(batch.map(key => ({ key })));   // (through the SongPoint server when Google is blocking direct downloads, as opening the song does)
       for (const k of batch) document.querySelectorAll(`.stwait[data-sk="${CSS.escape(k)}"]`).forEach(el => {
         const so = songIndex.get(k), b = so && solButton(so);
         if (b && !b.startsWith('<span')) el.outerHTML = b; else el.remove();
