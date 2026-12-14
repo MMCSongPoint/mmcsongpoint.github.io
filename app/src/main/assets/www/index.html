@@ -5534,6 +5534,7 @@ async function prLaunch() {
   if (N && N.keepScreenOn) N.keepScreenOn(true);
   prShowSong(0, 0);
   prProjAuto();   // the projector's slideshow opens with the presenter (Start / End Slideshow still there)
+  if (DESK && DESK.setFull) DESK.setFull(true).catch(() => {});   // the Windows app: full screen, over the taskbar, while presenting
   if (!perf) await perfHostStart(true);
   prRender();
 }
@@ -5549,6 +5550,7 @@ async function prProjAuto() {
 // the whole app full screen (the button in the presenter, or F11 anywhere)
 function appFull() {
   const d = document;
+  if (DESK && DESK.setFull) return DESK.setFull(null).then(on => DESK.setFull(!on)).catch(() => {});
   if (d.fullscreenElement) return d.exitFullscreen().catch(() => {});
   (d.documentElement.requestFullscreen ? d.documentElement.requestFullscreen() : Promise.reject()).catch(() => toast('Full screen isn\'t available here'));
 }
@@ -5788,6 +5790,7 @@ function prRender() {
   prSend(); perfSync();
 }
 function prExit() {
+  if (DESK && DESK.setFull) DESK.setFull(false).catch(() => {});   // back to a normal window
   if (!pr) return;
   pptEnd(); clearInterval(pptTimer); mediaStop(pr.songs[pr.si]);
   prOfficeTidy(pr.songs);

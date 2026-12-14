@@ -14,4 +14,6 @@ contextBridge.exposeInMainWorld('SongPointDesktop', {
   setChurch: id => ipcRenderer.invoke('church', String(id || '')),
   // put the keyboard (the clicker) inside a speaker's slides playing live on the projector
   focusLive: () => ipcRenderer.invoke('focus-live'),
+  // the app's own window full screen, over the taskbar (on / off; null: just ask)
+  setFull: on => ipcRenderer.invoke('full', on === undefined ? null : on),
 });

@@ -257,6 +257,8 @@ async function focusLive() {
 }
 function bestAreaOf(top) { try { const b = proj.getContentBounds(); return b.width * b.height; } catch (e) { return 0; } }
 ipcMain.handle('focus-live', () => focusLive());
+// the app's window full screen (over the taskbar): on while presenting, off after; null: just ask
+ipcMain.handle('full', (e, on) => { if (!main || main.isDestroyed()) return false; if (on !== null && on !== undefined) main.setFullScreen(!!on); return main.isFullScreen(); });
 ipcMain.handle('screens', () => {
   const p = prefs(), primary = screen.getPrimaryDisplay().id, auto = projectorDisplay();
   return { picked: p.projector || '', auto: auto ? String(auto.id) : '', screens: screen.getAllDisplays().map((d, i) => ({
