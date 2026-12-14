@@ -6205,8 +6205,9 @@ $('#prAdd').onclick = () => prAddPick(false);
 // once it's on, every presentation starts with it until it's taken out)
 // the welcome words (default "Welcome"); the church's name under them always comes from its setting (Menu › Churches)
 const wChurch = () => (church && church.name) || '';
-const welcomeText = () => store.get('prWelcomeWords', 'Welcome').trim();
-const welcomeSave = t => store.set('prWelcomeWords', t.split('\n').map(x => x.trim()).filter(x => x && x !== wChurch() && x !== '{church}').join('\n') || 'Welcome');
+// a second welcome slide (before the second half of the service) has words of its own
+const welcomeText = (n = 1) => store.get(n === 2 ? 'prWelcome2Words' : 'prWelcomeWords', n === 2 ? 'Welcome Back' : 'Welcome').trim();
+const welcomeSave = (t, n = 1) => store.set(n === 2 ? 'prWelcome2Words' : 'prWelcomeWords', t.split('\n').map(x => x.trim()).filter(x => x && x !== wChurch() && x !== '{church}').join('\n') || 'Welcome');
 // the welcome slide (design B): left-aligned, a short line in the church's colour, the first line handwritten (Dancing
 // Script), any other lines and today's date in a light sans (Montserrat), the church's logo small in the corner.
 // Both fonts are part of the app (fonts/), so it looks the same offline.
@@ -6315,46 +6316,52 @@ function prayerBox() {
     box.remove(); prBoxRefresh = null;
   };
 }
-function welcomeAdd() {
-  if (!pr || pr.songs.some(x => x.welcome)) return;
-  const item = mediaItem('pics', 'Welcome', { count: 1, welcome: true });
-  const p = (async () => { await welcomeFonts(); const blob = await new Promise(r => welcomeCanvas(welcomeText()).toBlob(r, 'image/png')); const [b, sm] = await picSlide(blob); return { imgs: [b], smalls: [sm], texts: [], sections: [] }; })();
+const isWelcome = (x, n) => !!x && (n === 2 ? x.welcome === 2 : x.welcome === true || x.welcome === 1);
+// the first welcome slide goes first; the second goes after the item on screen now (drag it to move it)
+function welcomeAdd(n = 1, at = null) {
+  if (!pr || pr.songs.some(x => isWelcome(x, n))) return;
+  const item = mediaItem('pics', n === 2 ? 'Welcome (second)' : 'Welcome', { count: 1, welcome: n === 2 ? 2 : true });
+  const p = (async () => { await welcomeFonts(); const blob = await new Promise(r => welcomeCanvas(welcomeText(n)).toBlob(r, 'image/png')); const [b, sm] = await picSlide(blob); return { imgs: [b], smalls: [sm], texts: [], sections: [] }; })();
   deckCache.set(prFile(item).id, p);
-  pr.songs.unshift(item); pr.si = pr.si + (pr.songs.length > 1 && !pr.fresh ? 1 : 0);
+  if (n === 2) { const i = at == null ? Math.min(pr.songs.length, pr.si + 1) : at; pr.songs.splice(i, 0, item); if (pr.si >= i) pr.si++; }
+  else { pr.songs.unshift(item); pr.si = pr.si + (pr.songs.length > 1 && !pr.fresh ? 1 : 0); }
   p.then(() => { if (pr && pr.songs[pr.si] === item) prShowSong(pr.si, 0); else if (pr) prRender(); });
 }
-function welcomeDrop() {
-  if (!pr) return; const i = pr.songs.findIndex(x => x.welcome); if (i < 0) return;
-  pr.songs.splice(i, 1); if (pr.si > i) pr.si--; else if (pr.si === i) { pr.si = Math.min(i, pr.songs.length - 1); if (pr.si >= 0) return prShowSong(pr.si, 0); }
-  prRender();
+function welcomeDrop(n = 1) {   // returns where it was (so an edited slide goes back in the same place)
+  if (!pr) return -1; const i = pr.songs.findIndex(x => isWelcome(x, n)); if (i < 0) return -1;
+  pr.songs.splice(i, 1); if (pr.si > i) pr.si--; else if (pr.si === i) { pr.si = Math.min(i, pr.songs.length - 1); if (pr.si >= 0) { prShowSong(pr.si, 0); return i; } }
+  prRender(); return i;
 }
-function welcomeBtn() { const on = pr && pr.songs.some(x => x.welcome); $('#prWelcomeBtn').textContent = on ? '✎ Welcome Slide' : '＋ Welcome Slide'; }
-$('#prWelcomeBtn').onclick = () => {
-  const on = pr && pr.songs.some(x => x.welcome);
+function welcomeBtn() { const on = pr && pr.songs.some(x => isWelcome(x, 1)); $('#prWelcomeBtn').textContent = on ? '✎ Welcome Slide' : '＋ Welcome Slide'; }
+function welcomeEdit(n = 1) {
+  const on = pr && pr.songs.some(x => isWelcome(x, n));
   const box = document.createElement('div'); box.className = 'framebox';
-  box.innerHTML = `<div class="framecard" style="width:min(560px,calc(100vw - 24px))"><b>Welcome Slide</b><small>The first line is written large; the church's name and today's date go underneath. Shown first, before the songs.</small>
+  box.innerHTML = `<div class="framecard" style="width:min(560px,calc(100vw - 24px))"><b>${n === 2 ? 'Second Welcome Slide' : 'Welcome Slide'}</b><small>The first line is written large; the church's name and today's date go underneath. ${n === 2 ? 'For the second half of the service: it goes after what\'s on screen now (drag it in the list to move it).' : 'Shown first, before the songs.'}</small>
     <canvas width="1920" height="1080" style="width:100%;border-radius:8px;border:1px solid var(--line)"></canvas>
     <textarea rows="3" style="width:100%;box-sizing:border-box;padding:10px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--text);font:inherit;font-size:15px"></textarea>
-    <div class="row2" style="display:flex;gap:8px;width:100%">${on ? '<button class="pbtn ghost" data-w="off" style="flex:1">Take It Out</button>' : ''}<button class="pbtn ghost" data-w="cancel" style="flex:1">Cancel</button><button class="pbtn" data-w="ok" style="flex:1.4">${on ? 'Save' : 'Add Welcome Slide'}</button></div></div>`;
+    <div class="row2" style="display:flex;gap:8px;width:100%">${on ? '<button class="pbtn ghost" data-w="off" style="flex:1">Take It Out</button>' : ''}<button class="pbtn ghost" data-w="cancel" style="flex:1">Cancel</button><button class="pbtn" data-w="ok" style="flex:1.4">${on ? 'Save' : 'Add It'}</button></div></div>`;
   document.body.appendChild(box);
   const ta = box.querySelector('textarea'), cv = box.querySelector('canvas');
   const draw = () => cv.getContext('2d').drawImage(welcomeCanvas(ta.value), 0, 0);
-  ta.value = welcomeText(); draw(); welcomeFonts().then(draw); ta.oninput = draw; ta.focus();
+  ta.value = welcomeText(n); draw(); welcomeFonts().then(draw); ta.oninput = draw; ta.focus();
   box.onclick = e => {
     const b = e.target.closest('[data-w]'); if (!b && e.target !== box) return;
     const w = b ? b.dataset.w : 'cancel'; box.remove();
-    if (w === 'ok') { welcomeSave(ta.value.trim()); store.set('prWelcome', true); welcomeDrop(); welcomeAdd(); }
-    else if (w === 'off') { store.set('prWelcome', false); welcomeDrop(); }
+    if (w === 'ok') { welcomeSave(ta.value.trim(), n); if (n === 1) store.set('prWelcome', true); const at = welcomeDrop(n); welcomeAdd(n, at >= 0 ? at : null); }
+    else if (w === 'off') { if (n === 1) store.set('prWelcome', false); welcomeDrop(n); }
     welcomeBtn();
   };
-};
+}
+$('#prWelcomeBtn').onclick = () => welcomeEdit(1);
 async function prAddPick(fresh) {
   await pptPing();
   const c = await choose('Add Slides or Media', `PowerPoint (.pptx / .ppt) or PDF files, pictures, videos or music (pick several at once), or a link to Google Slides. PowerPoints play in PowerPoint online on the projector, with their animations.${pptHelper ? ' PowerPoint on this computer is ready too (tap the mode to use it, e.g. if the internet drops).' : ''} PDFs show as still pictures. Tap the mode on the box to switch.`,
     [{ label: 'Choose Files', value: 'file', primary: true }, { label: 'Google Slides Link', value: 'link' },
-      ...(pr && !fresh ? [{ label: pr.songs.some(x => x.welcome) ? 'Edit Welcome Slide' : 'Welcome Slide', value: 'welcome' }, { label: 'Prayer Requests', value: 'prayer' }] : []),
+      ...(pr && !fresh ? [{ label: pr.songs.some(x => isWelcome(x, 1)) ? 'Edit Welcome Slide' : 'Welcome Slide', value: 'welcome' },
+        { label: pr.songs.some(x => isWelcome(x, 2)) ? 'Edit Second Welcome Slide' : 'Second Welcome Slide', value: 'welcome2' }, { label: 'Prayer Requests', value: 'prayer' }] : []),
       { label: 'Cancel', value: 'cancel' }]);
-  if (c === 'welcome') return $('#prWelcomeBtn').onclick();
+  if (c === 'welcome') return welcomeEdit(1);
+  if (c === 'welcome2') return welcomeEdit(2);
   if (c === 'prayer') { if (!pr.songs.some(x => x.prayer)) prayerRefresh(false); return prayerBox(); }
   if (c === 'file') { prFresh = fresh; $('#prFile').value = ''; $('#prFile').click(); }
   else if (c === 'link') {
