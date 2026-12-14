@@ -9615,7 +9615,8 @@ function engPages(pieces, font, head = null) {
       + (head.book ? `<text x="${W - 60}" y="88" font-size="40" fill="${ink2}" text-anchor="end">${esc([head.book, head.num].filter(Boolean).join(' '))}</text>` : '');
     if (p.tag) words += `<text x="60" y="${i === 0 && head ? 168 : 82}" font-size="46" font-weight="700" fill="${ink}">${esc(p.tag)}</text>`;   // "Chorus" on the chorus's first slide
     const page = `<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="${W}" height="${H}" viewBox="0 0 ${W} ${H}"><style>${css}</style><rect width="${W}" height="${H}" fill="${dark ? '#000' : '#fff'}"/>${words}${one}</svg>`;
-    return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(page);
+    // HTML's named characters (a no-break space comes out of the page as &nbsp;) aren't known to an SVG picture: numbered instead
+    return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(page.replace(/&nbsp;/g, '&#160;'));
   });
 }
 async function engSlides(tk, xml, shift, font, head = null, mine = '') {
