@@ -8,7 +8,7 @@
 //    going with its lid closed: Windows' "when I close the lid" is set to "do nothing" during the slideshow, then put back
 //  - the app updates itself: a new version downloads in the background and installs when the app closes
 //  - the icon (window, taskbar, desktop and Start menu shortcuts) is the signed-in person's church's
-const { app, BrowserWindow, screen, shell, session, ipcMain, powerSaveBlocker, Menu, nativeImage, net: enet } = require('electron');
+const { app, BrowserWindow, screen, shell, session, ipcMain, powerSaveBlocker, Menu, nativeImage, net: enet, desktopCapturer } = require('electron');
 const path = require('path'), fs = require('fs'), net = require('net'), { spawn } = require('child_process');
 
 const SITE = 'https://mmcsongpoint.github.io/';
@@ -260,6 +260,27 @@ async function focusLive() {
 }
 function bestAreaOf(top) { try { const b = proj.getContentBounds(); return b.width * b.height; } catch (e) { return 0; } }
 ipcMain.handle('focus-live', () => focusLive());
+// What the projector is showing right now, as a picture: for the iPads following along while a speaker's slides play live
+// (their animations and builds, step by step). The slideshow window itself, or the whole projector screen when PowerPoint
+// is showing there. sig: a tiny grey copy (to see if anything changed); full: also a small and a sharp JPEG.
+async function capProj(o = {}) {
+  let img = null;
+  try {
+    if (o.screen) {
+      const d = projectorDisplay() || (proj && !proj.isDestroyed() ? screen.getDisplayMatching(proj.getBounds()) : null); if (!d) return null;
+      const sz = o.full ? { width: 1440, height: Math.round(1440 * d.size.height / d.size.width) } : { width: 96, height: 54 };
+      const src = (await desktopCapturer.getSources({ types: ['screen'], thumbnailSize: sz })).find(x => String(x.display_id) === String(d.id));
+      img = src && src.thumbnail;
+    } else if (proj && !proj.isDestroyed()) img = await proj.webContents.capturePage();
+  } catch (e) { return null; }
+  if (!img || img.isEmpty()) return null;
+  const t = img.resize({ width: 48, height: 27, quality: 'good' }).toBitmap();   // BGRA
+  let sig = ''; for (let i = 0; i < t.length; i += 4) sig += ((t[i] * 0.11 + t[i + 1] * 0.59 + t[i + 2] * 0.3) >> 4).toString(16);
+  if (!o.full) return { sig };
+  const jpg = (w, qs, max) => { const r = img.getSize().width > w ? img.resize({ width: w, quality: 'best' }) : img; let out = ''; for (const q of qs) { out = 'data:image/jpeg;base64,' + r.toJPEG(q).toString('base64'); if (out.length < max) break; } return out.length < max ? out : ''; };
+  return { sig, small: jpg(720, [62, 50, 40], 45000) || jpg(480, [40], 45000), hi: jpg(1440, [80, 70], 450000) || jpg(1024, [68], 450000) };
+}
+ipcMain.handle('cap-proj', (e, o) => capProj(o || {}));
 // the app's window full screen (over the taskbar): on while presenting, off after; null: just ask
 ipcMain.handle('full', (e, on) => { if (!main || main.isDestroyed()) return false; if (on !== null && on !== undefined) main.setFullScreen(!!on); return main.isFullScreen(); });
 ipcMain.handle('screens', () => {

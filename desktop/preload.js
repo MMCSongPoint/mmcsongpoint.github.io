@@ -16,4 +16,6 @@ contextBridge.exposeInMainWorld('SongPointDesktop', {
   focusLive: () => ipcRenderer.invoke('focus-live'),
   // the app's own window full screen, over the taskbar (on / off; null: just ask)
   setFull: on => ipcRenderer.invoke('full', on === undefined ? null : on),
+  // a picture of what the projector shows ({ screen: PowerPoint's own window there, full: the pictures too, not just the check })
+  capProj: o => ipcRenderer.invoke('cap-proj', o || {}),
 });

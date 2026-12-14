@@ -650,6 +650,12 @@
   }
   .scst.check, .scst.stale { color: #e0a030; font-weight: 600; } .scst.ok { color: #3aa76d; font-weight: 600; }
   .slidepip .spmsg { color: #aaa; font-size: 18px; padding: 16px; text-align: center; }
+  /* the slide full screen on a tablet: nothing else showing; a tap on it brings back the button for a few seconds */
+  .slidepip .spfull { position: absolute; right: 12px; bottom: 12px; z-index: 2; width: 44px; height: 44px; border-radius: 12px; border: 0; display: grid; place-items: center;
+    background: rgba(40,30,35,.55); color: #fff; opacity: .7; transition: opacity .3s; cursor: pointer; }
+  .slidepip.full { top: 0 !important; z-index: 300; }
+  .slidepip.full .spfull { opacity: 0; pointer-events: none; }
+  .slidepip.full.peek .spfull { opacity: .8; pointer-events: auto; }
   .pdot { width: 9px; height: 9px; border-radius: 50%; display: inline-block; box-shadow: 0 0 0 2px rgba(255,255,255,.25); }
   .pdot.ok { background: #3ddc84; } .pdot.bad { background: #ff4d4d; }
   #vPerform.on { color: var(--accent-text); }
@@ -1197,7 +1203,7 @@
     <div class="info"><div class="title"><span id="vTitle"></span><span class="vnum" id="vSub"></span></div></div>
   </div>
   <div class="perfbar" id="perfBar"></div>
-  <div class="slidepip" id="slidePip"><img alt="Current slide"><div class="spmsg"></div></div>
+  <div class="slidepip" id="slidePip"><img alt="Current slide"><div class="spmsg"></div><button class="spfull" id="spFull" aria-label="Full screen" title="Full screen (tap the slide to show this again)"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button></div>
   <div class="vbody" id="vBody"><div class="pages" id="vPages"></div></div>
   <div class="vfloat"><span id="vKey"></span><div class="zoom"><button id="zOut" aria-label="Zoom out">−</button><button id="zIn" aria-label="Zoom in">+</button></div></div>
 </div>
@@ -4782,6 +4788,36 @@ function slideHi(i) {
   })();
   return null;
 }
+// ---- a speaker's slides playing live on the projector (PowerPoint's viewer, Google Slides or PowerPoint itself): the
+// Windows app looks at the projector every 0.7 s while someone is following; when the picture has changed and then
+// stayed the same (an animation done), it's sent to the iPads, like a still slide. So builds and animations show there
+// step by step (about a second behind the wall).
+let prShot = null, prShotT = null, prShotSig = '', prShotWas = '';
+const prShotMode = s => !!(s && (prIsLive(s) || (prIsPpt(s) && pr && pr.pptOpen)));
+const prShotOn = s => !!(prShot && s && prShot.key === s.key && prShotMode(s));
+const prHiPic = () => { const s = pr && pr.songs[pr.si]; return prShotOn(s) ? prShot.hi : slideHi(pr.slide); };
+const sigDiff = (a, b) => { if (!a || !b || a.length !== b.length) return 1e9; let n = 0; for (let i = 0; i < a.length; i++) if (Math.abs(parseInt(a[i], 16) - parseInt(b[i], 16)) > 1) n++; return n; };
+async function prShotTick() {
+  prShotT = null;
+  const s = pr && pr.songs[pr.si];
+  const want = !!(DESK && DESK.capProj && s && !pr.blank && prShotMode(s) && perf && perf.role === 'host' && (perf.peers.size || perf.relayers.size));
+  if (!pr) return;
+  if (want) {
+    try {
+      const o = { screen: prIsPpt(s) }, r = await DESK.capProj(o);
+      if (r && r.sig) {
+        const changed = !prShotOn(pr.songs[pr.si]) || sigDiff(r.sig, prShotSig) > 6, settled = sigDiff(r.sig, prShotWas) <= 6;
+        prShotWas = r.sig;
+        if (changed && settled) {   // something new, and it's stopped moving: the sharp picture, sent
+          const f = await DESK.capProj(Object.assign({ full: true }, o));
+          if (f && f.small && pr && pr.songs[pr.si] === s) { prShotSig = f.sig; prShot = { key: s.key, small: f.small, hi: f.hi ? { id: f.hi.length + ':' + f.hi.slice(-40), data: f.hi } : null }; perfSync(); }
+        }
+      }
+    } catch {}
+  }
+  prShotT = setTimeout(prShotTick, want ? 700 : 1500);
+}
+function prShotStart() { if (!prShotT && DESK && DESK.capProj) prShotT = setTimeout(prShotTick, 300); }
 function perfState() {
   const st = { t: 'state', seq: ++perf.seq, host: userName(), beat: Date.now() };
   if (perf.listen) return Object.assign(st, { listen: 1, song: now ? now.song.key : '', list: queue.map(x => x.key).slice(0, 60) }, perf.ls || {});
@@ -4798,11 +4834,11 @@ function perfState() {
       nextIdx: pr.deck && pr.slide + 1 < pr.deck.imgs.length ? (pr.deck.order ? pr.deck.order[pr.slide + 1] : pr.slide + 1) : -1,
       firstIdx: pr.deck && pr.deck.order ? pr.deck.order[0] : 0,
       deckId: s.deck && !s.media && !s.upP ? prFile(s).id : '', deckSplit: s.split > 1 ? s.split : 0, fresh: pr.fresh ? 1 : 0, rev: pr.rev || 0,
-      pic: pr.blank || !pr.deck ? '' : s.media === 'pics' && pr.deck.smalls ? pr.deck.smalls[pr.slide] || '' : s.deck && !s.media && !prIsLive(s) ? deckSmall(pr.slide) : '', deckTitle: s.deck ? s.title : '', liveDeck: prIsLive(s) || s.media || s.upP ? 1 : 0, media: s.media || '',
+      pic: pr.blank ? '' : prShotOn(s) ? prShot.small : !pr.deck ? '' : s.media === 'pics' && pr.deck.smalls ? pr.deck.smalls[pr.slide] || '' : s.deck && !s.media && !prIsLive(s) ? deckSmall(pr.slide) : '', deckTitle: s.deck ? s.title : '', liveDeck: prIsLive(s) || s.media || s.upP ? 1 : 0, media: s.media || '',
       view: pr.larrs && pr.larrs[s.key] ? 'list' : 'arranged', larr: pr.larrs && pr.larrs[s.key] ? pr.larrs[s.key] : null, slideNo: pr.slide, slideIdx: pr.deck && pr.deck.order ? pr.deck.order[pr.slide] : pr.slide, blank: pr.blank ? 1 : 0, slideText: pr.blank ? '' : ((pr.deck && pr.deck.texts[pr.slide]) || ''),
       slideSection: pr.blank ? '' : ((pr.deck && pr.deck.sections && pr.deck.sections[pr.slide]) || ''), eng: pr.deck && pr.deck.eng ? 1 : 0,
       // the sharp copy's name, on every route (a follower that has it keeps showing it: no flicking back to the small one)
-      picId: pr.blank ? '' : ((slideHi(pr.slide) || {}).id || '') });
+      picId: pr.blank ? '' : ((prHiPic() || {}).id || '') });
   }
   if (!viewing) { st.closed = 1; return st; }
   const la = chordFile && viewing.chords.includes(chordFile) ? viewArr(chordFile) : listArrFor(viewing);
@@ -4817,7 +4853,7 @@ function perfSync() {
   const go = () => {
     perfSyncLast = Date.now(); perfSyncT = null;
     let st = perfState();
-    const hi = st.picId ? slideHi(pr.slide) : null;   // the sharp picture (perfState names it once it's ready)
+    const hi = st.picId ? prHiPic() : null;   // the sharp picture (perfState names it once it's ready)
     let msg = JSON.stringify(st);
     if (msg.length > 60000 && st.pic) { st = Object.assign({}, st, { pic: '' }); msg = JSON.stringify(st); }   // too big for an iPad: without the picture
     for (const e of perf.peers.values()) if (e.dc && e.dc.readyState === 'open') try {
@@ -4859,7 +4895,7 @@ const rtdbLive = me => rtdbOn(me) && Date.now() - (me.streamOk || 0) < 12000;
 let perfRelayT = null, perfRelayBusy = false, perfRelayAgain = false, perfRelayKey = '';
 function perfRelayPush(now = false) {
   if (!perf || perf.role !== 'host' || !(perf.relayers.size || rtdbOn(perf))) return;
-  const st = perfState(), key = [st.song, st.slideNo, st.slideIdx, st.blank, st.group, st.view, st.mode, st.keyP, st.off, st.playing, st.at, st.pos, st.rate].join('|');
+  const st = perfState(), key = [st.song, st.slideNo, st.slideIdx, st.blank, st.pic ? st.pic.length : 0, st.group, st.view, st.mode, st.keyP, st.off, st.playing, st.at, st.pos, st.rate].join('|');
   if (key !== perfRelayKey) now = true;   // a real change, not just scrolling
   clearTimeout(perfRelayT);
   perfRelayT = setTimeout(perfRelayUpload, now ? 0 : 500);
@@ -5828,6 +5864,7 @@ function placePrCcli() {
 }
 $('#prCur').addEventListener('load', placePrCcli); addEventListener('resize', placePrCcli);
 function prRender() {
+  prShotStart();
   if (typeof welcomeBtn === 'function' && pr) welcomeBtn();
   if (!pr) return;
   $('#prCcli').textContent = prCcli(); $('#prCcli').classList.toggle('end', prCcli() === PR_END); placePrCcli();
@@ -6624,6 +6661,20 @@ function perfMirror(st) {
   prDeck(s).then(d => { if (mirrorKey !== key) return; const src = d && d.imgs[st.slideIdx ?? st.slideNo ?? 0]; if (src) show(src); else msg(''); })
     .catch(() => { if (mirrorKey === key) msg('Couldn\'t open the slides'); });
 }
+// full screen slides (a tablet following along): the slide alone, over everything, and the browser's own bars hidden
+// where it can; a tap on the slide shows the button for a few seconds (tap it to come back)
+let spPeekT = null;
+function spSetFull(on) {
+  $('#slidePip').classList.toggle('full', on); $('#slidePip').classList.remove('peek'); store.set('pipFull', on);
+  $('#spFull').setAttribute('aria-label', on ? 'Leave full screen' : 'Full screen');
+  $('#spFull').innerHTML = on ? '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></svg>'
+    : '<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg>';
+  const d = document, el = d.documentElement, isFs = d.fullscreenElement || d.webkitFullscreenElement;
+  try { if (on && !isFs) (el.requestFullscreen || el.webkitRequestFullscreen || (() => {})).call(el); else if (!on && isFs) (d.exitFullscreen || d.webkitExitFullscreen).call(d); } catch {}
+}
+$('#spFull').onclick = e => { e.stopPropagation(); spSetFull(!$('#slidePip').classList.contains('full')); };
+$('#slidePip').addEventListener('click', e => { if (e.target.closest('#spFull') || !$('#slidePip').classList.contains('full')) return; $('#slidePip').classList.add('peek'); clearTimeout(spPeekT); spPeekT = setTimeout(() => $('#slidePip').classList.remove('peek'), 3000); });
+document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement && $('#slidePip').classList.contains('full') && !$('#slidePip').classList.contains('show')) spSetFull(false); });
 function placeSlidePip() { const b = $('#perfBar').getBoundingClientRect(); $('#slidePip').style.top = Math.max(0, Math.round(b.bottom)) + 'px'; }
 window.addEventListener('resize', () => { if ($('#slidePip').classList.contains('show')) placeSlidePip(); });
 const slideWords = t => normalize(String(t || '').replace(/\s*-\s*/g, '')).split(' ').filter(w => w.length > 1);
