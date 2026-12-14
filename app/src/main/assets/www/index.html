@@ -4344,7 +4344,20 @@ async function saveClosingArr(s, order) {
     toast(order ? 'Closing order saved' : 'Back to the song\'s usual order');
   } catch { toast('Couldn\'t reach the server. Check your internet connection.'); }
 }
-function closeArrange() { $('#arrBox').classList.remove('show'); arrDraft = null; $('#arrBox .arrkeyrow').style.display = ''; $('#arrNote').style.display = ''; }
+function closeArrange() {
+  $('#arrBox').classList.remove('show'); arrDraft = null; $('#arrBox .arrkeyrow').style.display = ''; $('#arrNote').style.display = '';
+  if (arrAlone && !$('#viewer').classList.contains('show')) { viewing = arrAlone.was; viewerNoteId = arrAlone.note; chordFile = null; chordChart = null; } arrAlone = null;
+}
+// A song list's own order for a song, from the list: just the order box (the chord sheet isn't opened behind it)
+let arrAlone = null;
+async function listOrderOpen(n, s) {
+  if (!s.chords.length) return openSlideArrange(n, s);
+  const f = s.chords[0]; let chart;
+  try { chart = parseChordPro(await loadChordText(f)); } catch { return toast(navigator.onLine ? 'Couldn\'t open the chord sheet' : 'You\'re offline'); }
+  arrAlone = { was: viewing, note: viewerNoteId };
+  viewing = s; viewerNoteId = n.id; chordFile = f; chordChart = chart; if (chordView === 'original') chordView = 'list';
+  openArrange();
+}
 // A song with slides but no chord sheet: its order in a song list is made from the parts its slides are marked with
 async function openSlideArrange(n, s) {
   if (!navigator.onLine && !deckCache.has(prFile(s).id)) return toast('Connect to the internet to get the slides');
@@ -7679,7 +7692,7 @@ $('#noteSongs').addEventListener('click', e => {
   else if (act === 'startn' && s) { const st = startNote(s); if (st) playPitch(st.p, e.target.closest('[data-act]')); }
   else if (act === 'sheet' && s) { viewerNoteNext = editing.id; openViewer(s, false, editing.songs.map(x => songIndex.get(x.key)).filter(x => x && hasMusic(x))); }
   else if (act === 'order' && s && !s.chords.length) openSlideArrange(editing, s);
-  else if (act === 'order' && s) { viewerNoteNext = editing.id; arrangeWhenReady = s.key; if (chordView === 'original') chordView = 'list'; openViewer(s, false, editing.songs.map(x => songIndex.get(x.key)).filter(x => x && hasMusic(x)), 'chords'); }
+  else if (act === 'order' && s) listOrderOpen(editing, s);
 });
 // Drag and drop: press the ≡ handle and drag the song to a new place.
 (() => {
