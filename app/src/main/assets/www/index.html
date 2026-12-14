@@ -176,7 +176,7 @@
   .startn { display: inline-flex; flex-direction: column; align-items: center; justify-content: center; min-width: 40px; height: 40px; padding: 0 6px; border-radius: 10px; border: 1px solid var(--line); background: none; color: var(--text); font: inherit; line-height: 1.05; cursor: pointer; }
   .startn b { font-size: 15px; color: var(--accent-text); } .startn b i { font-style: normal; margin-left: 1px; } .startn small { font-size: 11px; color: var(--muted); font-weight: 600; }
   .closelist .cltitle .slidechip { margin-left: 8px; vertical-align: 2px; }
-  .closelist .clacts { display: flex; align-items: center; gap: 6px; flex: none; } .closelist .clpres { font-size: 13px; padding: 5px 10px; }
+  .closelist .clacts { display: flex; align-items: center; gap: 6px; flex: none; } .closelist .clorder { display: block; color: var(--muted); font-size: 12px; margin-top: 2px; } .closelist .clpres { font-size: 13px; padding: 5px 10px; }
   /* Turned off for now (the presenter covers it): Build PowerPoint, the PowerPoints menu item. Song list export /
      import aren't needed now that lists live on the server. Remove a selector here to bring it back. */
   #noteSlides, #dSlides, #listIO { display: none !important; }
@@ -4319,7 +4319,32 @@ function renderArr() {
   $('#arrAdd').innerHTML = arrDraft.secs.map(x => `<button class="pp" data-add="${x.i}">+ ${esc(x.label)}</button>`).join('');
   $('#arrKey').textContent = k.label || '—';
 }
-function closeArrange() { $('#arrBox').classList.remove('show'); arrDraft = null; $('#arrBox .arrkeyrow').style.display = ''; }
+// the Closing Songs' order for a song: its parts (as Present would add them) in any order, any part more than once
+async function closingArrange(s) {
+  toast('Getting the song\'s parts…', 1200);
+  const secs = (await songParts(s)).map((x, n) => ({ i: x.i, label: x.label, n }));
+  if (!secs.length) return toast('Couldn\'t find this song\'s verses and choruses', 4000);
+  const cur = closingArrs[s.key], start = cur ? cur.order.map(o => secs.find(x => x.label === o.label) || null).filter(Boolean) : secs;
+  // the parts' buttons go by position (two parts can't share an index here)
+  arrDraft = { secs: secs.map(x => ({ i: x.n, label: x.label, ci: x.i })), closing: s, slidesOnly: true, order: start.map(x => ({ i: x.n, label: x.label, ci: x.i })) };
+  $('#arrNote').value = ''; $('#arrNote').style.display = 'none'; $('#arrNameRow').style.display = 'none';
+  $('#arrTitle').textContent = `Closing Order · ${s.title}`;
+  $('#arrInfo').textContent = 'Used when this song is added to a slideshow from the Closing Songs list. The song\'s usual order isn\'t changed.';
+  $('#arrBy').textContent = cur && cur.by ? `Last saved by ${cur.by}${cur.at ? ' on ' + shortDate(cur.at) : ''}.` : '';
+  $('#arrRemove').style.display = cur ? '' : 'none'; $('#arrRemove').textContent = 'Use Usual Order';
+  $('#arrBox .arrkeyrow').style.display = 'none';
+  renderArr(); $('#arrBox').classList.add('show');
+}
+async function saveClosingArr(s, order) {
+  if (!navigator.onLine) return toast('Connect to the internet to save');
+  try {
+    const r = await api('setClosingArr', { song: s.key, title: s.title, order });
+    if (!r.ok) return toast(r.error || 'Couldn\'t save', 4000);
+    closingArrs = r.arrs || {}; store.set('closingArrs', closingArrs); closeArrange(); renderClosing();
+    toast(order ? 'Closing order saved' : 'Back to the song\'s usual order');
+  } catch { toast('Couldn\'t reach the server. Check your internet connection.'); }
+}
+function closeArrange() { $('#arrBox').classList.remove('show'); arrDraft = null; $('#arrBox .arrkeyrow').style.display = ''; $('#arrNote').style.display = ''; }
 // A song with slides but no chord sheet: its order in a song list is made from the parts its slides are marked with
 async function openSlideArrange(n, s) {
   if (!navigator.onLine && !deckCache.has(prFile(s).id)) return toast('Connect to the internet to get the slides');
@@ -4344,7 +4369,7 @@ $('#arrBox').addEventListener('click', e => {
   if (d.up) { const n = +d.up; [o[n - 1], o[n]] = [o[n], o[n - 1]]; }
   else if (d.down) { const n = +d.down; [o[n + 1], o[n]] = [o[n], o[n + 1]]; }
   else if (d.rm) o.splice(+d.rm, 1);
-  else if (d.add) { const x = arrDraft.secs.find(y => y.i === +d.add); if (x) o.push({ i: x.i, label: x.label }); }
+  else if (d.add) { const x = arrDraft.secs.find(y => y.i === +d.add); if (x) o.push({ i: x.i, label: x.label, ...(x.ci !== undefined ? { ci: x.ci } : {}) }); }
   else if (d.k) chordStep(d.k === 'up' ? 1 : -1);
   else return;
   renderArr();
@@ -4380,6 +4405,7 @@ $('#arrBox').addEventListener('click', e => {
 $('#arrCancel').onclick = closeArrange;
 $('#arrSave').onclick = () => {
   if (!arrDraft.order.length) return toast('Add at least one section');
+  if (arrDraft.closing) return saveClosingArr(arrDraft.closing, arrDraft.order.map(x => ({ i: x.ci, label: x.label })));
   if (arrDraft.slidesOnly) {
     const { note: n, song: s, order } = arrDraft;
     const how = setListArr({ order: order.map(x => ({ i: x.i, label: x.label })), key: '', note: $('#arrNote').value.trim(), by: userName(), at: new Date().toISOString() }, n, s.key);
@@ -4428,6 +4454,7 @@ async function saveArrangement(order, keyOnly = false) {
   finally { btn.disabled = false; }
 }
 $('#arrRemove').onclick = async () => {
+  if (arrDraft && arrDraft.closing) return saveClosingArr(arrDraft.closing, null);
   if (arrDraft && arrDraft.slidesOnly) {
     const how = setListArr(null, arrDraft.note, arrDraft.song.key); closeArrange();
     return how && toast(how === 'draft' ? 'Removed. Save the list to keep the change.' : 'This song list uses the slides\' own order again');
@@ -4675,6 +4702,7 @@ function perfRemoteAdd(m) {
   };
   if (pr) {
     if (!place(pr.songs, pr.si)) return toast(`“${s.title}” is already showing`);
+    if (c.drawn) { pr.drawnKeys = Object.assign({}, pr.drawnKeys, { [s.key]: true }); prEngPrefetch([s]); }   // from the Closing Songs: drawn when it has no slides
     if (Array.isArray(c.order) && c.order.length) { pr.larrs = Object.assign({}, pr.larrs); pr.larrs[s.key] = { order: c.order.map(o => ({ i: +o.i || 0, label: String(o.label || '') })) }; }
     else if (pr.larrs && pr.larrs[s.key] && c.order !== undefined) { pr.larrs = Object.assign({}, pr.larrs); delete pr.larrs[s.key]; }
     prDeck(s).catch(() => {}); prRender();
@@ -5698,7 +5726,7 @@ async function prShowSong(si, slide) {
   const s = pr.songs[pr.si], want = pr.si;
   prRender();
   try {
-    const drawnFirst = pr.drawn && prEngWanted(s);   // Present Drawn: no PowerPoint needed (it's the stand-in if drawing fails)
+    const drawnFirst = prEngWanted(s) && (pr.drawn || prNoPpt(s));   // Present Drawn: no PowerPoint needed (it's the stand-in if drawing fails)
     let deck = drawnFirst ? null : await prDeck(s);
     if (!pr || pr.si !== want) return;
     if (prEngWanted(s)) { try { deck = await prEngDeck(s); } catch { if (drawnFirst) try { deck = await prDeck(s); } catch {} } if (!pr || pr.si !== want) return; }   // drawn by the app
@@ -9378,7 +9406,11 @@ const engDecks = new Map();
 let engFont = null, engFontData = '';
 const prEngShift = s => { const kb = scoreBase(s); if (kb == null) return 0; let d = ((songKeyState(s).p - kb) % 12 + 12) % 12; if (d > 6) d -= 12; return d; };
 const hasScoreFor = s => !!(s && scoreSet && scoreKey(s) && scoreSet.has(scoreKey(s)));
-const prEngWanted = s => !!(isBeta() && s && !s.deck && !s.media && hasScoreFor(s) && ((pr && pr.drawn) || prEngShift(s)));
+// drawn music on the wall: a beta tester's Present Drawn or a song in a new key; and for everyone, a song that has a
+// score but no approved slides (instead of a black wall)
+const prNoPpt = s => !(prFile(s) && slidesOk(prFile(s)));
+// (a song with chords and no approved slides stays chords only, unless it was added from the Closing Songs list)
+const prEngWanted = s => !!(s && !s.deck && !s.media && hasScoreFor(s) && ((prNoPpt(s) && (!prCanCO(s) || (pr && pr.drawnKeys && pr.drawnKeys[s.key]))) || (isBeta() && ((pr && pr.drawn) || prEngShift(s)))));
 async function prEngFont() {   // the slides' fonts, put inside each slide (a slide is a picture: it can't use the page's fonts)
   const get = f => fetch('fonts/' + f).then(r => r.blob()).then(b => new Promise(res => { const fr = new FileReader(); fr.onload = () => res(fr.result); fr.readAsDataURL(b); })).catch(() => '');
   if (!engFont) engFont = Promise.all(['tinos-700.woff2', 'arimo-400.woff2', 'tinos-400.woff2'].map(get)).then(([bold, sans, serif]) => (engFontData = { bold, sans, serif }));
@@ -9596,7 +9628,6 @@ async function engSlides(tk, xml, shift, font, head = null, mine = '') {
 const engHead = s => { const b = TUNE_SHORT[s.collection] || (/^(sfp|zp|ch)$/i.test(s.collection || '') ? s.collection.toUpperCase() : ''); return { title: s.title, book: b, num: b && s.number ? String(s.number).replace(/^0+/, '') : '' }; };
 // a presentation getting ready: every song's score fetched, and the ones in a new key drawn, in the background
 async function prEngPrefetch(list) {
-  if (!isBeta()) return;
   for (const s of list) {
     if (!pr) return;
     if (!s || s.deck || s.media || !hasScoreFor(s)) continue;
@@ -11056,12 +11087,16 @@ function closingMatch(title) {
 }
 // each closing song: a Slides tag when it has slides (ⓘ until they're approved), its sheet music, and, once its slides
 // are approved, "＋ Present" to add it to the end of the slideshow (on this computer, or the one you're presenting from)
+// The Closing Songs' own arrangements (an admin's, for the church): used when a song is added from this list
+let closingArrs = store.get('closingArrs', {});
+async function loadClosingArrs() { try { const r = await api('closingArrs'); if (r.ok) { closingArrs = r.arrs || {}; store.set('closingArrs', closingArrs); if ($('#closingPanel').classList.contains('show')) renderClosing(); } } catch {} }
 function renderClosing() {
   $('#closingList').innerHTML = (window.CLOSING_SONGS || []).map(c => {
-    const m = closingMatch(c.title), f = m && prFile(m), ok = !!(f && slidesOk(f));
+    const m = closingMatch(c.title), f = m && prFile(m), ok = !!(f && slidesOk(f)), canShow = ok || !!(m && hasScoreFor(m)), arr = m && closingArrs[m.key];
     const tag = (f ? `<span class="slidechip first${ok ? '' : ' warn'}">Slides${ok ? '' : INFO_DOT('Slides not approved yet')}</span>` : '')
       + (m && m.chords && m.chords.length ? `<span class="slidechip">Chords</span>` : '');
-    return `<li><span class="cltitle">${esc(c.title)}${tag}</span><span class="clacts">${ok ? `<button class="pbtn ghost clpres" data-pres="${esc(m.key)}" title="Add to the end of the slideshow">＋ Present</button>` : ''}${m && hasMusic(m) ? `<button class="dl sm" data-k="${esc(m.key)}" aria-label="Sheet music for ${esc(c.title)}">${ICON_MUSIC}</button>` : ''}</span></li>`;
+    const order = arr ? `<small class="clorder">${esc(arr.order.map(o => o.label.replace(/^Verse\s*/i, 'V').replace(/^Chorus\s*/i, 'C').replace(/^Bridge\s*/i, 'B')).join(' · '))}</small>` : '';
+    return `<li><span class="cltitle">${esc(c.title)}${tag}${order}</span><span class="clacts">${m && canShow && isAdmin() ? `<button class="pbtn ghost clpres" data-carr="${esc(m.key)}" title="The order of its verses and choruses when it's added from this list">Arrange</button>` : ''}${canShow ? `<button class="pbtn ghost clpres" data-pres="${esc(m.key)}" title="Add to the end of the slideshow${arr ? ', in the order set here' : ''}">＋ Present</button>` : ''}${m && hasMusic(m) ? `<button class="dl sm" data-k="${esc(m.key)}" aria-label="Sheet music for ${esc(c.title)}">${ICON_MUSIC}</button>` : ''}</span></li>`;
   }).join('');
 }
 // The song's parts in the order they'd be shown: the chord sheet's (its arrangement if it has one), or the slides' own
@@ -11073,15 +11108,22 @@ async function songParts(s) {
       let a = arrangements.get(f.id); if (!a) for (const x of arrangements.values()) if (x.songKey === s.key && (!a || (x.at || '') > (a.at || ''))) a = x;
       return (a ? resolveOrder(chart, a.order) : chartSections(chart)).filter(x => chart.blocks[x.i] && chart.blocks[x.i].lines.some(l => l.kind === 'lyric'));   // not a comment on its own
     }
+    if (hasScoreFor(s) && !(prFile(s) && slidesOk(prFile(s)))) {   // drawn from its score: its verses and chorus
+      const { nV, chorus } = engParts(await scoreXmlFor(s)), out = [];
+      for (let v = 1; v <= nV; v++) out.push({ i: out.length, label: nV > 1 || chorus > 0 ? 'Verse ' + v : 'Song' });
+      if (chorus > 0) out.push({ i: out.length, label: 'Chorus' });
+      return out;
+    }
     const d = await prDeck(s), out = []; let last = null;
     (d && d.sections || []).forEach((l, i) => { const k = secKey(l); if (k && k !== last && !out.some(x => secKey(x.label) === k)) out.push({ i, label: l }); last = k; });
     return out;
   } catch { return []; }
 }
-async function addToPresentation(s) {
-  // which verses and choruses (all ticked to start); nothing changes when they're all left ticked
-  let order = null;
-  const parts = await songParts(s);
+async function addToPresentation(s, setOrder = null, drawn = false) {
+  // which verses and choruses (all ticked to start); nothing changes when they're all left ticked. A set order (the
+  // Closing Songs' arrangement) is used as it is.
+  let order = setOrder && setOrder.length ? setOrder.map(o => ({ i: o.i, label: o.label })) : null;
+  const parts = order ? [] : await songParts(s);
   if (parts.length > 1) {
     const v = await choose(`Add “${s.title}”`, 'To the end of the slideshow. Untick any parts to leave out.',
       [{ label: 'Add', value: 'add', primary: true }, { label: 'Cancel', value: 'cancel' }], { checks: parts.map((p, n) => ({ label: p.label, value: n })) });
@@ -11090,16 +11132,17 @@ async function addToPresentation(s) {
     if (!keep.length) return toast('Tick at least one part');
     if (keep.length < parts.length) order = keep.map(n => ({ i: parts[n].i, label: parts[n].label }));
   }
-  if (pr) return perfRemoteAdd({ cmd: { song: s.key, where: 'end', order } });   // the presenter on this device
+  if (pr) return perfRemoteAdd({ cmd: { song: s.key, where: 'end', order, drawn } });   // the presenter on this device
   const x = await checkMyLive(true);
   if (!x || !x.presenter) return toast('No slideshow is running. Start one from a song list (Present) or the menu (Present Slides).', 4500);
-  const r = await api('perfRemote', { code: x.code, cmd: { t: 'add', song: s.key, where: 'end', order } }).catch(() => ({}));
+  const r = await api('perfRemote', { code: x.code, cmd: { t: 'add', song: s.key, where: 'end', order, drawn } }).catch(() => ({}));
   if (r.ended) { myLive = null; return toast('Your slideshow isn\'t running any more'); }
   toast(r.ok ? `Added to the end of the slideshow: ${s.title}` : (r.error || 'Couldn\'t send it. Check your connection.'), 3500);
 }
-$('#dClosing').onclick = () => { closeDrawer(); renderClosing(); openPanel('closingPanel'); };
+$('#dClosing').onclick = () => { closeDrawer(); renderClosing(); openPanel('closingPanel'); loadClosingArrs(); };
 $('#closingList').addEventListener('click', e => {
-  const pb = e.target.closest('[data-pres]'); if (pb) { const s2 = songIndex.get(pb.dataset.pres); if (s2) addToPresentation(s2); return; }
+  const ab = e.target.closest('[data-carr]'); if (ab) { const s2 = songIndex.get(ab.dataset.carr); if (s2) closingArrange(s2); return; }
+  const pb = e.target.closest('[data-pres]'); if (pb) { const s2 = songIndex.get(pb.dataset.pres), a = s2 && closingArrs[s2.key]; if (s2) addToPresentation(s2, a ? a.order : null, true); return; }
   const b = e.target.closest('[data-k]'); const s2 = b && songIndex.get(b.dataset.k); if (s2) openViewer(s2);
 });
 $('#dFavs').onclick = () => { closeDrawer(); openSongsPanel('fav'); };

@@ -413,7 +413,7 @@ function activityStats_() {
 }
 
 // ------------------------------------------------------------------ request handling
-function doGet() { return json_({ ok: true, app: 'MMC SongPoint server', version: 115 }); }
+function doGet() { return json_({ ok: true, app: 'MMC SongPoint server', version: 116 }); }
 
 function doPost(e) {
   var d;
@@ -527,6 +527,7 @@ function handle_(d) {
   if (a === 'logCrash') { tab_('App Crashes', ['When', 'User', 'Device', 'Crash']).appendRow([new Date(), me.username, String(d.device || '').slice(0, 80), String(d.text || '').slice(0, 3000)]); return { ok: true }; }
   if (a === 'prayerList') return prayerList_(me);
   if (a === 'prayerEdit') return prayerEdit_(me, d);
+  if (a === 'closingArrs') return { ok: true, arrs: closingArrs_(me) };
   if (!me.admin && !me.super) return { ok: false, error: 'Only admins can do that.' };
   // usage records, the library check and MIDI review: the Super Admin only
   if (SUPER_ONLY.indexOf(a) >= 0 && !me.super && !(me.beta && BETA_ACTIONS.indexOf(a) >= 0)) return { ok: false, error: 'Only the Super Admin can do that.' };
@@ -545,6 +546,7 @@ function handle_(d) {
   if (a === 'setKnown') return setKnown_(me, d);
   if (a === 'setTuneMain') return setTuneMain_(me, d);
   if (a === 'setSetting') return setSetting_(me, d);
+  if (a === 'setClosingArr') return setClosingArr_(me, d);
   if (a === 'setKeyCheck') return setKeyCheck_(me, d);
   if (a === 'setStartNote') return setStartNote_(me, d);
   if (a === 'chordRevert') return chordRevert_(me, d);
@@ -1131,6 +1133,21 @@ function setSetting_(me, d) {
   return { ok: true, settings: settings_(me) };
 }
 
+/** The Closing Songs' own arrangements, per church (an admin's): song key -> { order: [{ i, label }], title, by, at }.
+ *  Used only when a song is added to a slideshow from the Closing Songs list; the song's usual order isn't changed. */
+function closingArrs_(me) { try { return JSON.parse(PropertiesService.getScriptProperties().getProperty('closingArr:' + (me.church || HOME_CHURCH)) || '{}'); } catch (e) { return {}; } }
+function setClosingArr_(me, d) {
+  var key = String(d.song || '').slice(0, 200); if (!key) return { ok: false, error: 'No song given.' };
+  var lock = LockService.getScriptLock(); lock.waitLock(10000);
+  try {
+    var all = closingArrs_(me), order = Array.isArray(d.order) ? d.order.slice(0, 60).map(function (o) { return { i: +o.i || 0, label: String(o.label || '').slice(0, 60) }; }) : null;
+    if (order && order.length) all[key] = { order: order, title: String(d.title || '').slice(0, 120), by: me.name || me.username, at: new Date().toISOString() };
+    else delete all[key];
+    PropertiesService.getScriptProperties().setProperty('closingArr:' + (me.church || HOME_CHURCH), JSON.stringify(all));
+    return { ok: true, arrs: all };
+  } finally { lock.releaseLock(); }
+}
+
 /** The main tune of each tune group (the hymn people know that melody by), chosen by admins: song key -> main yes/no.
  *  Kept per song, so the choice survives the tune index being made again. */
 var TMAIN = 'Main Tunes', TMHEAD = ['Song', 'Main', 'Title', 'Book', 'Marked by', 'When'];
@@ -1517,7 +1534,7 @@ function perfRemote_(me, d) {
   var code = String(d.code || ''), s = perfSession_(code);
   if (!s) return { ok: false, ended: true, error: 'That session has ended.' };
   var cmd = d.cmd || {};
-  if (cmd.t === 'add' && cmd.song) return perfSend_({ code: code, to: s.hostPeer, msg: { type: 'remote', cmd: { t: 'add', song: String(cmd.song), where: cmd.where === 'end' ? 'end' : 'next', order: Array.isArray(cmd.order) ? cmd.order.slice(0, 40).map(function (o) { return { i: Number(o && o.i) || 0, label: String(o && o.label || '').slice(0, 60) }; }) : null }, by: me.name || me.username } });
+  if (cmd.t === 'add' && cmd.song) return perfSend_({ code: code, to: s.hostPeer, msg: { type: 'remote', cmd: { t: 'add', song: String(cmd.song), where: cmd.where === 'end' ? 'end' : 'next', order: Array.isArray(cmd.order) ? cmd.order.slice(0, 40).map(function (o) { return { i: Number(o && o.i) || 0, label: String(o && o.label || '').slice(0, 60) }; }) : null, drawn: !!cmd.drawn }, by: me.name || me.username } });
   // prayer requests typed on a phone: kept for the church today, and shown on the wall by the presenting computer
   if (['prayer', 'prayerDel', 'prayerClear'].indexOf(cmd.t) >= 0)
     return prayerEdit_(me, { op: cmd.t === 'prayer' ? 'add' : cmd.t === 'prayerDel' ? 'del' : 'clear', text: cmd.text, i: cmd.i });
