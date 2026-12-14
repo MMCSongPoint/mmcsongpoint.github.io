@@ -602,7 +602,14 @@
   .prthumbs { flex: 1; overflow-y: auto; display: grid; grid-template-columns: 1fr 1fr; gap: 6px; align-content: start; }
   .prthumbs img { width: 100%; border-radius: 4px; border: 2px solid transparent; cursor: pointer; background: #000; }
   .prthumbs .now img { border-color: var(--accent-text); }
-  @media (max-width: 900px) { .prbody { grid-template-columns: 1fr; grid-template-rows: auto 1fr auto; } .prleft { flex-direction: row; } .prsongs { flex-direction: row; overflow-x: auto; } .prsongs button { white-space: nowrap; } .prside { display: none; } }
+  @media (max-width: 900px) { .prbody { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); } .prleft { flex-direction: row; min-width: 0; align-items: stretch; } .prsongs { flex-direction: row; overflow-x: auto; min-width: 0; flex: 1; } .prsongs button { white-space: nowrap; flex: none; } .prside, .prleft .prdesk { display: none; } .prleft .pradd { flex: none; white-space: nowrap; } }
+  /* a narrow window: the top bar wraps, buttons get smaller, Previous and Next share the width */
+  @media (max-width: 640px) {
+    .prhead { flex-wrap: wrap; gap: 6px; padding: 8px; } .prhead .pbtn { padding: 7px 10px; font-size: 13px; min-width: 0; }
+    .prtitle { flex-basis: 100%; order: -1; font-size: 15px; } .prcode { font-size: 12px; white-space: nowrap; } .prcode b { font-size: 16px; }
+    .prbody { padding: 8px; gap: 8px; } .prleft .pradd { display: none; }
+    .prnav { gap: 6px; } .prnav .pbtn { min-width: 0; flex: 1; font-size: 15px; padding: 10px 6px; } .prnav > span, .prnav select { font-size: 12px; }
+  }
   .perfbar { display: none; align-items: center; gap: 8px; padding: 6px 10px; background: var(--accent); color: #fff; font-size: 13px; }
   .perfbar.show { display: flex; }
   .perfbar .ptxt { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
