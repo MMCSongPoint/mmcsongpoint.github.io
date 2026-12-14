@@ -4487,13 +4487,14 @@ async function perfPollLoop(me) {
   }
 }
 // ---- host
+let perfWantOnce = '';   // a musicians' code typed for this presentation only (prCodeSet without Keep)
 async function perfHostStart(fromPresenter = false) {
   if (!viewing && !fromPresenter) return toast('Open a song first');
   if (!navigator.onLine) return toast('Connect to the internet to start');
   if (!window.RTCPeerConnection) toast('This device can only lead through the server (slower)', 3500);
-  const r = await api('perfHost', { presenter: fromPresenter ? 1 : 0, want: store.get('perfCode', '') }).catch(() => ({}));
+  const r = await api('perfHost', { presenter: fromPresenter ? 1 : 0, want: perfWantOnce || store.get('perfCode', '') }).catch(() => ({}));
   if (!r.ok) return toast(r.error || 'Couldn\'t start a session', 4000);
-  if (r.taken) toast(`Code ${store.get('perfCode', '')} is in use by someone else right now: today's code is ${r.code}`, 6000);
+  if (r.taken) toast(`Code ${perfWantOnce || store.get('perfCode', '')} is in use by someone else right now: today's code is ${r.code}`, 6000);
   perf = { role: 'host', code: r.code, peer: r.peer, sid: r.sid || '', peers: new Map(), relayers: new Set(), seq: 0 };
   rtdbCmdListen(perf);
   renderPerfBar(); perfSync(); perfPollLoop(perf);
@@ -5836,6 +5837,7 @@ function prRender() {
   prSend(); perfSync();
 }
 function prExit() {
+  perfWantOnce = '';
   $('#prBackPill').hidden = true;
   if (DESK && DESK.setFull) DESK.setFull(false).catch(() => {});   // back to a normal window
   if (!pr) return;
@@ -7081,32 +7083,34 @@ async function deskPresenter() {
 }
 // the same code for musicians every time on this computer (kept for this church, so no one else is given it)
 document.addEventListener('click', e => { if (e.target.closest('[data-setcode]')) prCodeSet(); });
+// The musicians' code: type a number; "Keep" holds it for this computer (every presentation, and no other church gets it).
+// Without Keep, the number is used for this presentation only.
 async function prCodeSet() {
-  const was = store.get('perfCode', ''), box = document.createElement('div'); box.className = 'framebox';
-  box.innerHTML = `<div class="framecard" style="width:min(380px,calc(100vw - 24px))"><b>Musicians' Code</b><small>${was ? `<b style="display:block;margin-bottom:4px;color:var(--text)">This computer keeps code ${esc(was)}: musicians join with it every time.</b>Type another to change it.` : 'Keep the same code on this computer, so musicians can join without looking it up.'} It's kept for your church: no one else is given it.</small>
-    <input inputmode="numeric" maxlength="4" placeholder="four digits" value="${esc(was || (perf && perf.code) || '')}" style="width:100%;box-sizing:border-box;padding:10px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--text);font:inherit;font-size:22px;text-align:center;letter-spacing:.2em">
-    <div style="display:flex;gap:8px;width:100%">${was ? '<button class="pbtn ghost" data-c="clear" style="flex:1">New Each Time</button>' : ''}<button class="pbtn ghost" data-c="cancel" style="flex:1">Cancel</button><button class="pbtn" data-c="ok" style="flex:1.2">Keep This Code</button></div></div>`;
+  const was = store.get('perfCode', ''), now = (perf && perf.role === 'host' && perf.code) || '', box = document.createElement('div'); box.className = 'framebox';
+  box.innerHTML = `<div class="framecard" style="width:min(340px,calc(100vw - 24px))"><b>Musicians' Code</b>
+    <input inputmode="numeric" maxlength="4" placeholder="four digits" value="${esc(now || was)}" style="width:100%;box-sizing:border-box;padding:10px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--text);font:inherit;font-size:22px;text-align:center;letter-spacing:.2em">
+    <label style="display:flex;align-items:center;gap:8px;width:100%;cursor:pointer;font-size:14px"><input type="checkbox" class="keep" style="width:18px;height:18px"${was ? ' checked' : ''}> Keep this code on this computer</label>
+    <div style="display:flex;gap:8px;width:100%"><button class="pbtn ghost" data-c="cancel" style="flex:1">Cancel</button><button class="pbtn" data-c="ok" style="flex:1">OK</button></div></div>`;
   document.body.appendChild(box);
-  const inp = box.querySelector('input'); setTimeout(() => { inp.focus(); inp.select(); }, 30);
-  const act = await new Promise(res => { box.onclick = e => { const b = e.target.closest('[data-c]'); if (b) res(b.dataset.c); else if (e.target === box) res('cancel'); }; inp.onkeydown = e => { if (e.key === 'Enter') res('ok'); if (e.key === 'Escape') res('cancel'); }; });
-  const code = act === 'clear' ? '' : inp.value.replace(/\D/g, ''); box.remove();
-  if (act === 'cancel' || (act === 'ok' && code === was)) return;
+  const inp = box.querySelector('input[inputmode]'), keepBox = box.querySelector('.keep'); setTimeout(() => { inp.focus(); inp.select(); }, 30);
+  const act = await new Promise(res => { box.onclick = e => { const b = e.target.closest('[data-c]'); if (b) res(b.dataset.c); else if (e.target === box) res('cancel'); }; box.onkeydown = e => { if (e.key === 'Enter') res('ok'); if (e.key === 'Escape') res('cancel'); }; });
+  const code = inp.value.replace(/\D/g, ''), keep = keepBox.checked; box.remove();
+  if (act !== 'ok') return;
   if (code && !/^[1-9]\d{3}$/.test(code)) return toast('Use four digits (not starting with 0)');
+  if (keep && !code) return toast('Type the code to keep');
   try {
-    const r = await api('perfCode', { code, was }); if (!r.ok) return toast(r.error || 'Couldn\'t set that code', 4000);
-    store.set('perfCode', code);
-    // presenting with no one following yet: switch to it now; else from the next presentation
-    if (code && perf && perf.role === 'host' && perf.code !== code && pr) {   // switch this presentation to it now
-      const n = perf.peers.size + perf.relayers.size;
-      if (n) {
-        const c = await choose(`Switch to ${code} now?`, `${n} ${n === 1 ? 'person is' : 'people are'} following with ${perf.code}: they'll need to join again with ${code}.`, [{ label: 'Switch Now', value: 'now', primary: true }, { label: 'At the Next Presentation', value: 'later' }]);
-        if (c !== 'now') return toast(`Kept: musicians use ${code} from the next presentation`, 4000);
-      }
-      perfStop(); await perfHostStart(true); prRender();
-      return toast(`Musicians join with ${code} now, and every time on this computer`, 4000);
-    }
-    toast(code ? `Musicians' code on this computer: ${code}` : 'A new code each time', 4000);
-  } catch { toast('Connect to the internet to set the code'); }
+    const want = keep ? code : '';
+    if (want !== was) { const r = await api('perfCode', { code: want, was }); if (!r.ok) return toast(r.error || 'Couldn\'t set that code', 4000); store.set('perfCode', want); }
+  } catch { return toast('Connect to the internet to set the code'); }
+  perfWantOnce = keep ? '' : code;
+  if (!code || code === now || !pr || !perf || perf.role !== 'host') return toast(keep ? `Musicians' code on this computer: ${code}` : was ? 'This computer no longer keeps a code' : 'OK', 3500);
+  const n = perf.peers.size + perf.relayers.size;
+  if (n) {
+    const c = await choose(`Switch to ${code} now?`, `${n} ${n === 1 ? 'person is' : 'people are'} following with ${now}: they'll need to join again with ${code}.`, [{ label: 'Switch Now', value: 'now', primary: true }, { label: keep ? 'At the Next Presentation' : 'Cancel', value: 'later' }]);
+    if (c !== 'now') { perfWantOnce = ''; return toast(keep ? `Kept: musicians use ${code} from the next presentation` : `Staying on ${now}`, 4000); }
+  }
+  perfStop(); await perfHostStart(true); prRender();
+  toast(perf && perf.code === code ? `Musicians join with ${code}${keep ? ', every time on this computer' : ''}` : `${code} is in use right now`, 4000);
 }
 $('#engDark').checked = !!store.get('engDark', false);
 $('#prDeskBtn').onclick = e => { e.stopPropagation(); $('#prDesk').hidden = !$('#prDesk').hidden; };
