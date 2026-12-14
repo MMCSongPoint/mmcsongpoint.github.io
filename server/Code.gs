@@ -87,7 +87,7 @@ function setUserChurch_(d) {
 var ROUNDS = 2000;
 // A guest account (shared, e.g. for visiting musicians): views songs and follows presentations; nothing else.
 var GUEST_BLOCKED = ['setChurchLogo', 'listLink', 'setPhoto', 'shareSong', 'sharedAdd', 'sharedDismiss', 'chordIssueAdd', 'chordIssueDelete', 'changePassword', 'buildSlides', 'slidesExists', 'replaceSlides', 'finalizeSlides', 'chordUpload',
-  'listSave', 'listDelete', 'listShare', 'listsImport', 'setArrangement', 'deleteArrangement', 'perfHost', 'perfRemote', 'perfRemoteCode', 'perfChurch', 'log', 'slideUpload', 'listPeople', 'favsSync', 'slideOffice'];
+  'listSave', 'listDelete', 'listShare', 'listsImport', 'setArrangement', 'deleteArrangement', 'perfHost', 'perfCode', 'perfRemote', 'perfRemoteCode', 'perfChurch', 'log', 'slideUpload', 'listPeople', 'favsSync', 'slideOffice'];
 // A visitor (joined by QR code, no account) can only follow the performance they joined.
 var VISITOR_OK = ['me', 'perfJoin', 'perfSend', 'perfPoll', 'perfState', 'file', 'slideDeck', 'deckFile', 'slideLive', 'getArrangements', 'slideSections',
   'slidesApproved', 'mp3Approved', 'getKnown', 'getTuneMains', 'getKeyChecks', 'churchChords', 'getTextDocs', 'slideImagesIndex', 'slideChordsIndex', 'slideChordsGet'];
@@ -413,7 +413,7 @@ function activityStats_() {
 }
 
 // ------------------------------------------------------------------ request handling
-function doGet() { return json_({ ok: true, app: 'MMC SongPoint server', version: 113 }); }
+function doGet() { return json_({ ok: true, app: 'MMC SongPoint server', version: 114 }); }
 
 function doPost(e) {
   var d;
@@ -483,6 +483,7 @@ function handle_(d) {
   if (a === 'listPeople') return { ok: true, people: users_().filter(function (u) { return !u.disabled && !u.guest && u.church === me.church; }).map(function (u) { return { username: u.username, name: u.name }; }) };
   if (a === 'listsImport') return listsImport_(me, d);
   if (a === 'perfHost') return perfHost_(me, d);
+  if (a === 'perfCode') return perfCode_(me, d);
   if (a === 'perfJoin') return perfJoin_(d);
   if (a === 'perfSend') return perfSend_(d);
   if (a === 'perfPoll') return perfPoll_(d);
@@ -1421,9 +1422,29 @@ function deleteArrangement_(me, d) {
 // Everything lives in the script cache and expires on its own (sessions after 6 hours, messages after 10 minutes).
 function pc_() { return CacheService.getScriptCache(); }
 function perfSession_(code) { var v = pc_().get('ps:' + code); return v ? JSON.parse(v) : null; }
+// a code that stays the same on a computer (set in the presenter): kept for that church, so no one else is given it
+function perfCodes_() { try { return JSON.parse(PropertiesService.getScriptProperties().getProperty('perfCodes') || '{}'); } catch (e) { return {}; } }
+function perfCode_(me, d) {
+  var code = String(d.code || '').replace(/\D/g, ''), was = String(d.was || '').replace(/\D/g, '');
+  if (code && !/^[1-9]\d{3}$/.test(code)) return { ok: false, error: 'Use four digits (not starting with 0).' };
+  var lock = LockService.getScriptLock(); lock.waitLock(10000);
+  try {
+    var all = perfCodes_(), mine = me.church || HOME_CHURCH;
+    if (code && all[code] && all[code].church !== mine) return { ok: false, error: 'Another church uses that code. Pick another.' };
+    if (was && was !== code && all[was] && all[was].church === mine) delete all[was];
+    if (code) all[code] = { church: mine, by: me.username, at: Date.now() };
+    PropertiesService.getScriptProperties().setProperty('perfCodes', JSON.stringify(all));
+  } finally { lock.releaseLock(); }
+  return { ok: true };
+}
 function perfHost_(me, d) {
-  var c = pc_(), code = '';
-  for (var i = 0; i < 30; i++) { code = String(1000 + Math.floor(Math.random() * 9000)); if (!c.get('ps:' + code)) break; }
+  var c = pc_(), code = '', taken = false, codes = perfCodes_(), want = String(d && d.want || '').replace(/\D/g, '');
+  // this computer's own code, when it has one (and no one else is using it right now)
+  if (/^[1-9]\d{3}$/.test(want) && (!codes[want] || codes[want].church === (me.church || HOME_CHURCH))) {
+    var cur = perfSession_(want);
+    if (!cur || cur.user === me.username) code = want; else taken = true;
+  }
+  if (!code) for (var i = 0; i < 40; i++) { code = String(1000 + Math.floor(Math.random() * 9000)); if (!c.get('ps:' + code) && !codes[code]) break; }
   var s = { host: me.name || me.username, user: me.username, presenter: !!(d && d.presenter), hostPeer: 'h' + Utilities.getUuid().slice(0, 8), at: Date.now(), church: me.church || '',
     sid: (Utilities.getUuid() + Utilities.getUuid()).replace(/-/g, '') };   // the session's private channel on Firebase
   c.put('ps:' + code, JSON.stringify(s), 21600);
@@ -1433,7 +1454,7 @@ function perfHost_(me, d) {
     var k = 'pch:' + s.church, list = JSON.parse(c.get(k) || '[]').filter(function (x) { return x !== code && c.get('ps:' + x); });
     list.push(code); c.put(k, JSON.stringify(list.slice(-30)), 21600);
   } finally { lock.releaseLock(); }
-  return { ok: true, code: code, peer: s.hostPeer, sid: s.sid };
+  return { ok: true, code: code, peer: s.hostPeer, sid: s.sid, taken: taken };
 }
 function perfJoin_(d) {
   var code = String(d.code || '').replace(/\D/g, ''), s = perfSession_(code);
