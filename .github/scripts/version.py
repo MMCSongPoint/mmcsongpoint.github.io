@@ -14,8 +14,8 @@ def git(*a): return subprocess.check_output(['git', *a], text=True)
 
 commits = git('rev-list', '--reverse', '--first-parent', 'HEAD').split()
 touched = set(git('log', '--format=%H', '--', 'server/Code.gs').split())
-# the big releases: 1 the first app, 2 following a leader (performance mode), 3 churches
-MAJORS = {'4de3eac': 2, 'b5444e0': 3}
+# the big releases: 1 the first app, 2 following a leader (performance mode), 3 churches, 4 music drawn by the app (Score)
+MAJORS = {'4de3eac': 2, 'b5444e0': 3, 'e995b8b': 4}
 sv, n, major, base, rows = 0, 0, 1, 0, []   # base: the server version a big release started from (its .1)
 for c in commits:
     if c in touched:
