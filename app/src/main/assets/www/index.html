@@ -9043,6 +9043,9 @@ $('#vcSide').addEventListener('click', e => {
     // soprano's (the bass's echo in a refrain, "wonderful, wonderful"), under that staff
     const pickLy = ls => { if (!opt.verse) return ls; const num = l => +(l.getAttribute('number') || 1), mine = ls.filter(l => num(l) === opt.verse); return mine.length ? mine : ls.length && Math.max(...ls.map(num)) < opt.verse ? ls.filter(l => num(l) === Math.min(...ls.map(num))) : []; };
     const wordsOf = m => m ? kids(m, 'note').flatMap(n => pickLy(kids(n, 'lyric')).map(l => txt(l, 'text'))).join(' ').replace(/\s+/g, ' ').trim().toLowerCase() : '';
+    // the words already shown in each measure (either staff), by where they start: another part singing the same
+    // syllable on the same beat (the alto and the bass both "blood, He purchased me") isn't shown again
+    const shown = [];
     function merge(group, clef, isHi) {
       const np = doc.createElement('part'), n = Math.max(...group.map(p => measures(p).length));
       for (let i = 0; i < n; i++) {
@@ -9068,15 +9071,18 @@ $('#vcSide').addEventListener('click', e => {
           const keepWords = isHi && gi === 0 ? true : own(gi), second = gi > 0 && (isHi || own(0));
           // this part's words that the soprano sings on the same beat, at the start or end of its line in this measure: left
           // off (the soprano's show them); the ones between stay, so its own phrase reads whole ("have gone")
-          const drop = new Set();
-          if (!(isHi && gi === 0)) {
+          const drop = new Set(), seen = shown[i] || (shown[i] = new Map());
+          {
             let q = 0; const L = [];
             for (const x of kids(m)) {
               if (x.nodeName === 'backup') q -= +txt(x, 'duration') || 0; else if (x.nodeName === 'forward') q += +txt(x, 'duration') || 0;
-              else if (x.nodeName === 'note' && !kid(x, 'chord') && !kid(x, 'grace')) { const l = pickLy(kids(x, 'lyric'))[0]; if (l) L.push({ x, dup: sAt.get(q) === txt(l, 'text').trim().toLowerCase() }); q += +txt(x, 'duration') || 0; }
+              else if (x.nodeName === 'note' && !kid(x, 'chord') && !kid(x, 'grace')) { const l = pickLy(kids(x, 'lyric'))[0]; if (l) { const t = txt(l, 'text').trim().toLowerCase().replace(/[,.;:!?]+$/, ''); L.push({ x, q, t, dup: sAt.get(q) && sAt.get(q).replace(/[,.;:!?]+$/, '') === t || !!(seen.get(q) && seen.get(q).has(t)) }); } q += +txt(x, 'duration') || 0; }
             }
-            const f = L.findIndex(y => !y.dup), la = L.map(y => y.dup).lastIndexOf(false);
-            L.forEach((y, j) => { if (y.dup && (f < 0 || j < f || j > la)) drop.add(y.x); });
+            if (!(isHi && gi === 0)) {
+              const f = L.findIndex(y => !y.dup), la = L.map(y => y.dup).lastIndexOf(false);
+              L.forEach((y, j) => { if (y.dup && (f < 0 || j < f || j > la)) drop.add(y.x); });
+            }
+            if (keepWords) L.forEach(y => { if (!drop.has(y.x)) { if (!seen.has(y.q)) seen.set(y.q, new Set()); seen.get(y.q).add(y.t); } });
           }
           if (prevKept >= 0) { const b = doc.createElement('backup'), d = doc.createElement('duration'); d.textContent = String(dur(ms[prevKept])); b.appendChild(d); nm.appendChild(b); }
           prevKept = gi;
