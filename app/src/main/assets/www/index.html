@@ -1536,6 +1536,7 @@
     <button class="pbtn ghost" id="prRefresh" title="Get the latest chord sheets, arrangements and slides (after changing them)">Refresh</button>
     <button class="pbtn ghost" id="prChords" title="This song: the wall stays black and singers and musicians see the chord sheet (for a song without slides)">Chords Only</button>
     <button class="pbtn ghost" id="prBlank" title="Black screen (B)">Blank</button>
+    <button class="pbtn ghost" id="prFullBtn" title="Full screen (F11)" aria-label="Full screen" style="padding-inline:10px"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
     <button class="pbtn" id="prProj">Start Slideshow</button>
   </div>
   <div class="prbody">
@@ -5532,9 +5533,27 @@ async function prLaunch() {
   $('#presenter').classList.add('show'); deskPresenter();
   if (N && N.keepScreenOn) N.keepScreenOn(true);
   prShowSong(0, 0);
+  prProjAuto();   // the projector's slideshow opens with the presenter (Start / End Slideshow still there)
   if (!perf) await perfHostStart(true);
   prRender();
 }
+// open the slideshow on the projector straight away: in the Windows app when there's a second screen (on its own
+// screen it would cover the presenter); in a browser only if it still counts the tap that started presenting
+async function prProjAuto() {
+  if (prProjOpen()) return;
+  if (DESK) { let info = null; try { info = await DESK.screens(); } catch {} if (info && info.screens.length >= 2 && pr && !prProjOpen()) $('#prProj').onclick(); return; }
+  if (navigator.userActivation && navigator.userActivation.isActive && window.getScreenDetails) {
+    try { const st = await navigator.permissions.query({ name: 'window-management' }); if (st.state === 'granted' && pr && !prProjOpen()) $('#prProj').onclick(); } catch {}
+  }
+}
+// the whole app full screen (the button in the presenter, or F11 anywhere)
+function appFull() {
+  const d = document;
+  if (d.fullscreenElement) return d.exitFullscreen().catch(() => {});
+  (d.documentElement.requestFullscreen ? d.documentElement.requestFullscreen() : Promise.reject()).catch(() => toast('Full screen isn\'t available here'));
+}
+$('#prFullBtn').onclick = appFull;
+document.addEventListener('keydown', e => { if (e.key === 'F11' && !e.ctrlKey && !e.altKey) { e.preventDefault(); appFull(); } });
 // Present Slides (Menu): a presentation with no song list, made from files or a Google Slides link
 let prFresh = false;
 const prBegin = () => { pr = { songs: [], si: 0, slide: 0, blank: false, deck: null, larrs: null, fresh: true }; };
