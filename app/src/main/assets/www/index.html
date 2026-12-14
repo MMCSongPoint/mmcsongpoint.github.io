@@ -9429,15 +9429,18 @@ async function prEngFont() {   // the slides' fonts, put inside each slide (a sl
 }
 // a hymn's score: kept on the device once fetched (opens at once, offline too), checked for changes after a week
 const scoreGets = new Map();
+const scoreXmlMod = new Map();   // the score file's change time each copy in memory was got at
 function scoreXmlFor(s) {
-  const xml = scoreXmls.get(s.key); if (xml) return Promise.resolve(xml);
-  const k = scoreKey(s); if (scoreGets.has(k)) return scoreGets.get(k);
+  const k = scoreKey(s), mod = scoreMods.get(k) || '';
+  const xml = scoreXmls.get(s.key); if (xml && (!mod || scoreXmlMod.get(s.key) === mod)) return Promise.resolve(xml);
+  if (scoreGets.has(k)) return scoreGets.get(k);
   const url = 'https://songpoint.invalid/score/' + encodeURIComponent(k);
   const p = (async () => {
     let cache = null;
     try {
       cache = await caches.open('songpoint-scores'); const r = await cache.match(url);
-      if (r) { const x = await r.text(); scoreXmls.set(s.key, x); if (Date.now() - +(r.headers.get('x-at') || 0) > 7 * 864e5) scoreFetch(s, k, cache, url).catch(() => {}); return x; }
+      const fresh = r && (mod ? r.headers.get('x-mod') === mod : true);   // the file changed since: got again
+      if (r && fresh) { const x = await r.text(); scoreXmls.set(s.key, x); scoreXmlMod.set(s.key, mod); if (!mod && Date.now() - +(r.headers.get('x-at') || 0) > 7 * 864e5) scoreFetch(s, k, cache, url).catch(() => {}); return x; }
     } catch {}
     return scoreFetch(s, k, cache, url);
   })();
@@ -9445,10 +9448,10 @@ function scoreXmlFor(s) {
   return p;
 }
 async function scoreFetch(s, k, cache, url) {
-  const [b, n] = k.split('|'); const r = await api('scoreXml', { book: b, num: n });
+  const [b, n] = k.split('|'), mod = scoreMods.get(k) || ''; const r = await api('scoreXml', { book: b, num: n, mod });
   if (!r.ok) throw new Error(r.error || 'No score');
-  scoreXmls.set(s.key, r.xml);
-  try { if (cache) await cache.put(url, new Response(r.xml, { headers: { 'Content-Type': 'text/xml', 'x-at': String(Date.now()) } })); } catch {}
+  scoreXmls.set(s.key, r.xml); scoreXmlMod.set(s.key, mod);
+  try { if (cache) await cache.put(url, new Response(r.xml, { headers: { 'Content-Type': 'text/xml', 'x-at': String(Date.now()), 'x-mod': mod } })); } catch {}
   return r.xml;
 }
 function prEngDeck(s, shift = prEngShift(s)) {
@@ -12469,16 +12472,19 @@ const scoreBook = col => SCORE_BOOKS[bookKey(col)] || '';
 // a hymn's score by its number ("sfp|29"); a song without a number (Misc) by its title ("misc|t:alivealive")
 const scoreKey = s => !scoreBook(s.collection) ? '' : s.number ? scoreBook(s.collection) + '|' + String(s.number).replace(/^0+/, '')
   : s.title ? scoreBook(s.collection) + '|t:' + String(s.title).toLowerCase().replace(/[^a-z0-9]/g, '') : '';
-let scoreSet = null, copyMap = new Map();
+let scoreSet = null, copyMap = new Map(), scoreMods = new Map();
 // kept in the device's cache storage (too big for the small settings store, which can fill up and then keeps an old copy)
 let scoresAt = 0;
 const SCORES_URL = 'https://songpoint.invalid/scores-index';
 function applyScores(r, saved) {
   if (!r || !r.books) return;
   scoresAt = r.at || Date.now();
-  if (!saved && window.caches) caches.open('songpoint-scores').then(c => c.put(SCORES_URL, new Response(JSON.stringify({ books: r.books, copyright: r.copyright || [], at: scoresAt })))).catch(() => {});
+  if (!saved && window.caches) caches.open('songpoint-scores').then(c => c.put(SCORES_URL, new Response(JSON.stringify({ books: r.books, mods: r.mods || {}, copyright: r.copyright || [], at: scoresAt })))).catch(() => {});
   try { localStorage.removeItem(skey('scoresIdx')); } catch {}
   scoreSet = new Set(); for (const [b, nums] of Object.entries(r.books)) { const k = scoreBook(b); if (k) for (const n of nums) scoreSet.add(k + '|' + n); }
+  // when each score file last changed: a saved copy that's older is got again (and drawn again)
+  const was = scoreMods; scoreMods = new Map(); for (const [b, md] of Object.entries(r.mods || {})) { const k = scoreBook(b); if (k) for (const [n, m] of Object.entries(md)) scoreMods.set(k + '|' + n, m); }
+  if (was.size && [...scoreMods].some(([k, m]) => was.has(k) && was.get(k) !== m)) { try { engDecks.clear(); } catch {} }
   copyMap = new Map((r.copyright || []).map(x => [scoreBook(x.book) + '|' + x.no, x]));
 }
 { const k = store.get('scoresIdx', null); if (k) applyScores(Object.assign({}, k, { at: 1 }), true); }   // an old copy from the settings store: used, but got again

@@ -413,7 +413,7 @@ function activityStats_() {
 }
 
 // ------------------------------------------------------------------ request handling
-function doGet() { return json_({ ok: true, app: 'MMC SongPoint server', version: 116 }); }
+function doGet() { return json_({ ok: true, app: 'MMC SongPoint server', version: 117 }); }
 
 function doPost(e) {
   var d;
@@ -1975,7 +1975,7 @@ function restoreFiles_(d) {
 function scoreXml_(d) {
   var want = String(d.book || ''), num = String(d.num || ''); if (!/^t:/.test(num)) num = num.replace(/^0+/, ''); if (!want || !num) return { ok: false, error: 'No song given.' };
   // kept 6 hours (compressed: a score is too big for the cache as it is), so opening it again skips Drive
-  var cache = CacheService.getScriptCache(), ck = 'sx2:' + want + ':' + num, hit = cache.get(ck);
+  var cache = CacheService.getScriptCache(), ck = 'sx2:' + want + ':' + num + (d.mod ? ':' + String(d.mod).slice(0, 12) : ''), hit = cache.get(ck);   // (a changed file: a new key)
   if (hit) try { return JSON.parse(Utilities.ungzip(Utilities.newBlob(Utilities.base64Decode(hit), 'application/x-gzip')).getDataAsString('UTF-8')); } catch (e) {}
   var out = scoreXmlRead_(want, num);
   if (out.ok) try { var z = Utilities.base64Encode(Utilities.gzip(Utilities.newBlob(JSON.stringify(out), 'application/json')).getBytes()); if (z.length < 100000) cache.put(ck, z, 21600); } catch (e) {}
@@ -2040,19 +2040,20 @@ function scoreSlurs_(d) {
 function scoresIndex_(d) {
   var c = CacheService.getScriptCache(), hit = !d.fresh && c.get('scoresIndex'); if (hit) return JSON.parse(hit);
   var it = home_().getFoldersByName('Hymnal Scores'); if (!it.hasNext()) return { ok: false, error: 'There\'s no Hymnal Scores folder in SongPoint.' };
-  var root = it.next(), FOLDER = "mimeType = 'application/vnd.google-apps.folder' and trashed = false", books = {}, copyright = [];
+  var root = it.next(), FOLDER = "mimeType = 'application/vnd.google-apps.folder' and trashed = false", books = {}, mods = {}, copyright = [];
   driveAll_("'" + root.getId() + "' in parents and " + FOLDER, 'id,name').forEach(function (b) {
     if (/^_/.test(b.name)) return;
-    var nums = {};
-    // a numbered hymn ("0029 Title.mxl") by its number; a song without one (Misc: "Alive, Alive.mxl") by its title: "t:alivealive"
-    driveAll_("'" + b.id + "' in parents and trashed = false and mimeType != 'application/vnd.google-apps.folder'", 'name').forEach(function (f) { var m = f.name.match(/^0*(\d+)\b/); if (m) nums[m[1]] = 1; else if (/\.mxl$/i.test(f.name)) nums['t:' + scoreSquash_(f.name.replace(/\.mxl$/i, ''))] = 1; });
-    books[b.name] = Object.keys(nums);
+    // a numbered hymn ("0029 Title.mxl") by its number; a song without one (Misc: "Alive, Alive.mxl") by its title: "t:alivealive".
+    // Each score's last change (seconds, base 36): a device's saved copy of a changed score is got again.
+    var nums = {}, md = {};
+    driveAll_("'" + b.id + "' in parents and trashed = false and mimeType != 'application/vnd.google-apps.folder'", 'name,modifiedTime').forEach(function (f) { var m = f.name.match(/^0*(\d+)\b/), k = m ? m[1] : /\.mxl$/i.test(f.name) ? 't:' + scoreSquash_(f.name.replace(/\.mxl$/i, '')) : ''; if (!k) return; nums[k] = 1; if (/\.mxl$/i.test(f.name)) md[k] = Math.round(new Date(f.modifiedTime).getTime() / 1000).toString(36); });
+    books[b.name] = Object.keys(nums); mods[b.name] = md;
   });
   var ti = root.getFoldersByName('_tools');
   if (ti.hasNext()) { var cf = ti.next().getFilesByName('copyright.csv'); if (cf.hasNext()) try {
     Utilities.parseCsv(cf.next().getBlob().getDataAsString('UTF-8').replace(/^\uFEFF/, '')).slice(1).forEach(function (r) { if (r[0] && r[1]) copyright.push({ book: String(r[0]).trim(), no: String(r[1]).replace(/^0+/, '').trim(), status: String(r[2] || '').trim(), note: String(r[3] || '').trim() }); });
   } catch (e) {} }
-  var out = { ok: true, books: books, copyright: copyright };
+  var out = { ok: true, books: books, mods: mods, copyright: copyright };
   try { c.put('scoresIndex', JSON.stringify(out), 900); } catch (e) {}
   return out;
 }
