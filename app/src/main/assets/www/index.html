@@ -5667,10 +5667,11 @@ async function presentList(list, larrs = null, noteId = null, drawn = false) {
   if (store.get('prWelcome', false)) { pr.fresh = true; welcomeAdd(); delete pr.fresh; }
   await prLaunch(); welcomeBtn();
   // get every song's slides ready in the background, in order
+  // (the drawn ones and the PowerPoints side by side: a drawn song doesn't wait for every PowerPoint to download)
+  prEngPrefetch(songsIn);
   (async () => {
-    if (drawn) await prEngPrefetch(songsIn);
-    for (const s of songsIn) { if (!pr) return; if (drawn && prEngWanted(s)) continue; try { await prDeck(s); } catch {} }
-    prRender(); if (!drawn) prEngPrefetch(songsIn);
+    for (const s of songsIn) { if (!pr) return; if (prEngWanted(s)) continue; try { await prDeck(s); } catch {} }
+    prRender();
   })();
 }
 // The slides play in the same order as the musicians' chords: the song's arrangement if it has one, otherwise the
@@ -5741,7 +5742,7 @@ async function prShowSong(si, slide) {
   const s = pr.songs[pr.si], want = pr.si;
   prRender();
   try {
-    const drawnFirst = prEngWanted(s) && (pr.drawn || prNoPpt(s));   // Present Drawn: no PowerPoint needed (it's the stand-in if drawing fails)
+    const drawnFirst = prEngWanted(s);   // drawn music: drawn straight away (the PowerPoint is only got if drawing fails)   // Present Drawn: no PowerPoint needed (it's the stand-in if drawing fails)
     let deck = drawnFirst ? null : await prDeck(s);
     if (!pr || pr.si !== want) return;
     if (prEngWanted(s)) { try { deck = await prEngDeck(s); } catch { if (drawnFirst) try { deck = await prDeck(s); } catch {} } if (!pr || pr.si !== want) return; }   // drawn by the app
@@ -9674,6 +9675,12 @@ async function engSlides(tk, xml, shift, font, head = null, mine = '') {
 const engHead = s => { const b = TUNE_SHORT[s.collection] || (/^(sfp|zp|ch)$/i.test(s.collection || '') ? s.collection.toUpperCase() : ''); return { title: s.title, book: b, num: b && s.number ? String(s.number).replace(/^0+/, '') : '' }; };
 // a presentation getting ready: every song's score fetched, and the ones in a new key drawn, in the background
 async function prEngPrefetch(list) {
+  if (!scoreSet) {   // the score list first (a fresh start may not have it yet); the song showing is drawn once it's here
+    try { await loadScores(); } catch {}
+    if (pr && prEngWanted(pr.songs[pr.si]) && !(pr.deck && pr.deck.eng)) prShowSong(pr.si, pr.slide);
+  }
+  // the song showing and the ones after it first, then the ones before
+  const at = pr ? Math.max(0, list.indexOf(pr.songs[pr.si])) : 0; list = [...list.slice(at), ...list.slice(0, at)];
   for (const s of list) {
     if (!pr) return;
     if (!s || s.deck || s.media || !hasScoreFor(s)) continue;
