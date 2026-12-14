@@ -11172,7 +11172,7 @@ async function addToPresentation(s, setOrder = null, drawn = false) {
   // your own slideshow (on another device); else the one someone else in your church is running (several: pick one)
   let x = await checkMyLive(true);
   if (!x || !x.presenter) {
-    let all = []; try { const r = await api('perfChurch'); all = (r.ok && r.sessions || []).filter(v => v.presenter); } catch {}
+    let all = []; try { const r = await api('perfChurch'); all = (r.ok && r.sessions || []).filter(v => v.presenter).sort((a, b) => String(b.at || '').localeCompare(String(a.at || ''))); } catch {}   // the newest first
     if (!all.length) return toast('No slideshow is running. Start one from a song list (Present) or the menu (Present Slides).', 4500);
     x = all[0];
     if (all.length > 1) {
