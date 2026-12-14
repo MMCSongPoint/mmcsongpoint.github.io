@@ -9308,6 +9308,24 @@ function scTrackTick() {
   const body = $('#vBody'), r = el.getBoundingClientRect(), b = body.getBoundingClientRect();
   if (r.top < b.top + 60 || r.bottom > b.bottom - 90) body.scrollBy({ top: r.top - b.top - b.height * 0.35, behavior: 'smooth' });
 }
+// The Music tab's lines: as many as the engraver needs, with the measures shared out among them by how much is in each
+// (notes and words), and the last line stretched to the full width like the others.
+function scoreEvenLines(tk, doc, opts) {
+  let lines = 0; for (let i = 1; i <= tk.getPageCount(); i++) lines += (tk.renderToSVG(i).match(/class="system"/g) || []).length;
+  const parts = [...doc.getElementsByTagName('part')], ms = pt => [...pt.children].filter(e => e.nodeName === 'measure');
+  const first = parts[0] ? ms(parts[0]) : []; if (lines < 2 || first.length < 3) return;
+  const w = first.map((m, i) => {   // how full a measure is: its notes (in any part) and its words
+    if (i === 0 && (m.getAttribute('implicit') === 'yes' || m.getAttribute('number') === '0')) return 0.5;
+    let n = 0; for (const pt of parts) { const mm = ms(pt)[i]; if (mm) n = Math.max(n, [...mm.getElementsByTagName('note')].filter(x => !x.getElementsByTagName('chord').length && !x.getElementsByTagName('rest').length).length); }
+    return 2 + n + m.getElementsByTagName('lyric').length * 0.3;
+  });
+  const total = w.reduce((a, b) => a + b, 0), starts = [0]; let acc = 0;
+  for (let i = 0; i < w.length && starts.length < lines; i++) { if (i > starts[starts.length - 1] && acc + w[i] / 2 >= total * starts.length / lines) starts.push(i); acc += w[i]; }
+  for (const pt of parts) { const list = ms(pt); for (const i of starts.slice(1)) { const m = list[i]; if (!m) continue;
+    const pr = doc.createElementNS(m.namespaceURI, 'print'); pr.setAttribute('new-system', 'yes'); m.insertBefore(pr, m.firstChild); } }
+  tk.setOptions({ ...opts, breaks: 'encoded', minLastJustification: 0 });
+  tk.loadData(new XMLSerializer().serializeToString(doc));
+}
 function scoreRender(tk, xml, verse, nV, out) {
   const label = nV > 1 ? `<small style="display:block;color:var(--muted);margin:10px 2px 6px;font-weight:600">Verse ${verse}</small>` : '';
   const doc = ShapeMusic.hymnal(new DOMParser().parseFromString(xml, 'text/xml'), { mine: sco.part, color: '#000001', tieColor: '#000002', verse });   // marked, coloured below
@@ -9321,7 +9339,7 @@ function scoreRender(tk, xml, verse, nV, out) {
     w.setAttribute('font-weight', 'bold'); w.setAttribute('enclosure', 'rectangle'); w.setAttribute('font-size', '11');
     r.parentNode.replaceChild(w, r); d.setAttribute('placement', 'above');
   }
-  const W = Math.max(280, out.clientWidth || 360), base = { footer: 'none', header: 'none', breaks: 'auto', lyricSize: 4.2, spacingStaff: 6, pageMarginLeft: 20, pageMarginRight: 20, pageMarginTop: 20, pageMarginBottom: 20 };
+  const W = Math.max(280, out.clientWidth || 360), base = { minLastJustification: 0.8, footer: 'none', header: 'none', breaks: 'auto', lyricSize: 4.2, spacingStaff: 6, pageMarginLeft: 20, pageMarginRight: 20, pageMarginTop: 20, pageMarginBottom: 20 };
   // pageWidth is the music's own width (about 250 a measure); scale only sets how big that's drawn
   const units = sco.wall ? 1920 : Math.round(Math.min(2400, Math.max(900, W * 2.2)));
   const opts = sco.wall ? { ...base, pageWidth: units, pageHeight: Math.round(units * 9 / 16), scale: 50, adjustPageHeight: true }
@@ -9329,6 +9347,7 @@ function scoreRender(tk, xml, verse, nV, out) {
   opts.transpose = sco.shift ? (sco.shift < 0 ? '-' : '') + SC_IV[Math.abs(sco.shift)] : '';   // always set: the engraver keeps the last one otherwise
   tk.setOptions(opts);
   if (!tk.loadData(new XMLSerializer().serializeToString(doc))) return '';
+  if (!sco.wall) scoreEvenLines(tk, doc, opts);   // every line the same width: the measures shared out, no lone measure at the end
   const fifths = ShapeMusic.meiFifths(tk.getMEI()), pages = tk.getPageCount(), attr = id => tk.getElementAttr(id);
   $('#scKey').textContent = (ShapeMusic.KEYS[fifths + 7] || '').replace('b', '♭').replace('#', '♯') + (sco.shift ? ` (${sco.shift > 0 ? '+' : ''}${sco.shift})` : '');
   let html = '';
@@ -9500,7 +9519,7 @@ function engSvgs(tk, xml, verse, shift, from, to, mine = '', vnum = 0, cut = nul
   const data = new XMLSerializer().serializeToString(doc), all = from === 0 && to === measuresOf(parts[0]).length - 1;
   // a busy line that doesn't fit gets split by the engraver (leaving a short line): then it's drawn again wider
   for (let pw = Math.max(1700, Math.round(1700 * widest / 4)), tries = 0; ; pw = Math.round(pw * 1.2), tries++) {
-    tk.setOptions({ footer: 'none', header: 'none', breaks: 'encoded', lyricSize: 5.6, spacingStaff: 6, spacingSystem: 10, pageMarginLeft: 30, pageMarginRight: 30, pageMarginTop: 30, pageMarginBottom: 30,
+    tk.setOptions({ minLastJustification: 0.8, footer: 'none', header: 'none', breaks: 'encoded', lyricSize: 5.6, spacingStaff: 6, spacingSystem: 10, pageMarginLeft: 30, pageMarginRight: 30, pageMarginTop: 30, pageMarginBottom: 30,
       minLastJustification: 0, pageWidth: pw, pageHeight: 60000, scale: 40, adjustPageHeight: true, transpose: shift ? (shift < 0 ? '-' : '') + SC_IV[Math.abs(shift)] : '' });
     if (!tk.loadData(data)) return '';
     if (!all) { try { tk.select({ measureRange: `${from + 1}-${to + 1}` }); tk.redoLayout(); } catch {} }   // by position (a pickup measure is numbered 0)
