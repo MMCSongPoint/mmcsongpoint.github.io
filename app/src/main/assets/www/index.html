@@ -9561,7 +9561,9 @@ function engParts(xml) {
   const ms = parts.length ? [...parts[0].children].filter(e => e.nodeName === 'measure') : [], nums = ms.map(m => m.getAttribute('number'));
   const info = ms.map((_, i) => { let multi = false, any = false; for (const pt of parts) { const m = [...pt.children].filter(e => e.nodeName === 'measure')[i]; if (!m) continue; for (const l of m.getElementsByTagName('lyric')) { any = true; if (+(l.getAttribute('number') || 1) > 1) multi = true; } } return { multi, any }; });
   let last = -1; info.forEach((x, i) => { if (x.multi) last = i; });
-  const chorus = nV > 1 && last >= 0 && last < ms.length - 1 && info.slice(last + 1).some(x => x.any) ? last + 1 : -1;
+  let chorus = nV > 1 && last >= 0 && last < ms.length - 1 && info.slice(last + 1).some(x => x.any) ? last + 1 : -1;
+  // measures with no words at all (the verse's last note held, a rest) stay with the verse: the chorus starts with its words
+  while (chorus > 0 && chorus < ms.length - 1 && !info[chorus].any) chorus++;
   // the chorus's pickup: in the verse's last measure, notes after the verse's last words that carry the chorus's first
   // words ("Do you"); where they start, in quarter notes from the start of that measure
   let pickAt = -1;
