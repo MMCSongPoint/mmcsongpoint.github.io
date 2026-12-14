@@ -6660,27 +6660,29 @@ function openViewer(s, keepOpen = false, list = null, mode = null) {
   $('#vPlay').style.visibility = s.parts.length ? '' : 'hidden';
   renderViewerKey();
   // group pages by label (e.g. "Vocal · G", "Lead · Ab"); numbered hymns are one group
-  const groups = [...new Set(s.sheets.map(x => x.label))];
-  s.chords.forEach((x, i) => groups.push(i ? `Chords ${i + 1}` : 'Chords'));
-  if (prFile(s)) groups.push('Slides');
-  // the song's own score, drawn by the app (shape notes, in the song's key): first, and what a song opens to.
+  // The song's own score, drawn by the app (shape notes, in the song's key), when it has one: its "Music" (in place of
+  // the PDF or page scan) and its "Slides" (drawn as the wall shows them, in place of the PowerPoint).
   // The score list is got again when it's over half an hour old (new scores added on Drive show up).
   scoresFresh();
   const hasSc = hasScoreFor(s);
+  const groups = hasSc ? ['Score'] : [...new Set(s.sheets.map(x => x.label))];
+  s.chords.forEach((x, i) => groups.push(i ? `Chords ${i + 1}` : 'Chords'));
+  if (hasSc) groups.push('ScoreSlides'); else if (prFile(s)) groups.push('Slides');
   if (hasSc) {
-    groups.unshift('Score');
     setTimeout(() => { if (viewing === s) { scoreXmlFor(s).catch(() => {}); verovioLib().catch(() => {}); } }, 400);   // got ready before it's tapped
   }
-  $('#vTabs').innerHTML = groups.length > 1 ? groups.map((g, i) => `<button class="pp${i ? '' : ' now'}" data-g="${esc(g)}">${esc(g === 'Sheet Music' ? 'Music' : g)}</button>`).join('') : '';
+  $('#vTabs').innerHTML = groups.length > 1 ? groups.map((g, i) => `<button class="pp${i ? '' : ' now'}" data-g="${esc(g)}">${esc(tabName(g))}</button>`).join('') : '';
   const wantChords = (viewerMode === 'chords' || (!s.sheets.length && !hasSc)) && s.chords.length;
-  showSheetGroup(viewerMode === 'slides' && prFile(s) ? 'Slides' : wantChords ? 'Chords' : groups[0]);
+  showSheetGroup(viewerMode === 'slides' && hasSc ? 'ScoreSlides' : viewerMode === 'slides' && prFile(s) ? 'Slides' : wantChords ? 'Chords' : groups[0]);
   $('#viewer').classList.add('show'); updatePlayerMode(); requestAnimationFrame(fitPages);
   if (perf && perf.role === 'guest' && viewSlides) { pipKey = ''; perfSlideView(perf.last); }   // back in the viewer: slides again
   if (N && N.keepScreenOn) N.keepScreenOn(true);
 }
+const tabName = g => g === 'Sheet Music' || g === 'Score' ? 'Music' : g === 'ScoreSlides' ? 'Slides' : g;
 function showSheetGroup(label) {
-  vSheet = label; setZoom(1);
   document.querySelectorAll('#vTabs .pp').forEach(b => b.classList.toggle('now', b.dataset.g === label));
+  if (label === 'Score' || label === 'ScoreSlides') { sco.wall = label === 'ScoreSlides'; label = 'Score'; }   // the drawn music, or its slides
+  vSheet = label; setZoom(1);
   const isChords = /^Chords( \d+)?$/.test(label) && viewing.chords.length, isSlides = label === 'Slides';
   $('#viewer').classList.toggle('chordmode', !!isChords || isSlides);
   $('#viewer').classList.toggle('slidemode', isSlides);
@@ -6963,13 +6965,13 @@ $('#vClose').onclick = closeViewer;
 $('#vTabs').addEventListener('click', e => {
   const b = e.target.closest('.pp'); if (!b) return;
   if (perf && perf.role === 'guest' && perf.following && !(perf.last && perf.last.presenter)) {   // keep following, in your own view
-    const g = b.dataset.g, mode = g === 'Slides' ? 'slides' : /^Chords/.test(g) ? 'chords' : 'sheet';
+    const g = b.dataset.g, mode = /^(Score)?Slides$/.test(g) ? 'slides' : /^Chords/.test(g) ? 'chords' : 'sheet';
     perf.myView = g === (perf.last && perf.last.group) ? null : mode;
     viewerMode = mode; showSheetGroup(g);
     if (!perf.myView && perf.last) { perf.sig = null; perfShow(perf.last); }   // back to the leader's view and place
     return;
   }
-  perfDetach(true); viewerMode = b.dataset.g === 'Slides' ? 'slides' : /^Chords/.test(b.dataset.g) ? 'chords' : 'sheet'; showSheetGroup(b.dataset.g); });
+  perfDetach(true); viewerMode = /^(Score)?Slides$/.test(b.dataset.g) ? 'slides' : /^Chords/.test(b.dataset.g) ? 'chords' : 'sheet'; showSheetGroup(b.dataset.g); });
 $('#vPlay').onclick = () => {
   if (!viewing || !viewing.parts.length) return;
   if (now && viewing.parts.includes(now.part)) return togglePlay();
@@ -9202,7 +9204,7 @@ async function scoreShow(s) {
   const box = $('#vPages'); $('#vBody').scrollTo(0, 0);
   box.innerHTML = `<div class="scbar">${['S', 'A', 'T', 'B'].map(p => `<button class="pbtn ghost${sco.part === p ? ' on' : ''}" data-scp="${p}" title="Show my part in colour">${p}</button>`).join('')}
     <button class="pbtn ghost" data-sck="-1" title="Lower">−</button><span id="scKey" style="min-width:64px;text-align:center"></span><button class="pbtn ghost" data-sck="1" title="Higher">＋</button>
-    ${isBeta() ? `<button class="pbtn ghost${sco.wall ? ' on' : ''}" data-scw="1" title="As slides for the projector (16:9)">Projector</button>` : ''}</div><div id="scOut"><div class="vmsg">Loading…</div></div>`;
+</div><div id="scOut"><div class="vmsg">Loading…</div></div>`;
   try {
     const [xml, tk] = await Promise.all([scoreXmlFor(s), verovioLib()]); if (sco.wall) await prEngFont();
     if (vSheet !== 'Score' || viewing !== s) return;
@@ -12403,8 +12405,8 @@ function scoresFresh() {
     loadScores.busy = false;
     const s = viewing;
     if (s && $('#viewer').classList.contains('show') && scoreSet && scoreSet.has(scoreKey(s)) && !$('#vTabs [data-g="Score"]')) {
-      if (!$('#vTabs').children.length) $('#vTabs').innerHTML = `<button class="pp now" data-g="${esc(vSheet)}">${esc(vSheet === 'Sheet Music' ? 'Music' : vSheet)}</button>`;
-      $('#vTabs').insertAdjacentHTML('beforeend', '<button class="pp" data-g="Score">Score</button>');
+      if (!$('#vTabs').children.length) $('#vTabs').innerHTML = `<button class="pp now" data-g="${esc(vSheet)}">${esc(tabName(vSheet))}</button>`;
+      $('#vTabs').insertAdjacentHTML('afterbegin', '<button class="pp" data-g="Score">Music</button>');
     }
     try { if (!$('#viewer').classList.contains('show')) search(); } catch {}   // songs with only a score can be opened now
   });
