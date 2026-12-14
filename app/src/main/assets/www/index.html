@@ -9560,6 +9560,15 @@ function engBreaks(n) {
 let engFifths = 0;
 function engSvgs(tk, xml, verse, shift, from, to, mine = '', vnum = 0, cut = null) {
   const raw = new DOMParser().parseFromString(xml, 'text/xml'); if (cut) engPickCut(raw, cut.k, cut.at, cut.keep);
+  // a slide that starts partway through the song (the chorus): its first measure's notes before the first sung word
+  // (the end of the verse: its last chord, held over from the measure before) aren't shown; it starts with its pickup
+  if (from > 0 && !cut) {
+    const pts = [...raw.getElementsByTagName('part')], msOf = pt => [...pt.children].filter(e => e.nodeName === 'measure');
+    const walk = (m, f) => { let q = 0; for (const n of [...m.children]) { if (n.nodeName === 'backup') q -= +(n.getElementsByTagName('duration')[0] || {}).textContent || 0; else if (n.nodeName === 'forward') q += +(n.getElementsByTagName('duration')[0] || {}).textContent || 0; else if (n.nodeName === 'note') { if (f(n, q) === false) return; if (!n.getElementsByTagName('chord').length) q += +(n.getElementsByTagName('duration')[0] || {}).textContent || 0; } } };
+    let first = Infinity; for (const pt of pts) { const m = msOf(pt)[from]; if (m) walk(m, (n, q) => { if (n.getElementsByTagName('lyric').length) { first = Math.min(first, q); return false; } }); }
+    if (first > 0 && first < Infinity) for (const pt of pts) { const m = msOf(pt)[from]; if (m) walk(m, (n, q) => { if (q >= first) return false;
+      n.setAttribute('print-object', 'no'); [...n.getElementsByTagName('notations')].forEach(x => x.parentNode.removeChild(x)); [...n.getElementsByTagName('tie')].forEach(x => x.parentNode.removeChild(x)); }); }
+  }
   const doc = ShapeMusic.hymnal(raw, { verse, mine, color: '#d32f2f' });
   if (vnum) {   // the verse's number, in front of its first word ("1. Shall")
     const p1 = doc.getElementsByTagName('part')[0], ms = p1 ? [...p1.children].filter(e => e.nodeName === 'measure').slice(from, to + 1) : [];
