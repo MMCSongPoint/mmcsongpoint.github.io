@@ -5674,7 +5674,7 @@ async function prOrdered(s, deck) {
   if (prOrderMode !== 'chords' || !sec.some(Boolean)) return plain;
   let labels, allLabels;
   const la = pr && pr.larrs && pr.larrs[s.key];
-  if (!s.chords || !s.chords.length) {   // no chord sheet: only a song list's own order (made from the slides' parts) changes anything
+  if (!s.chords || !s.chords.length || (deck.eng && la && la.order && la.order.length)) {   // no chord sheet (or drawn music with a set order: the score's parts by name): only a song list's own order (made from the slides' parts) changes anything
     if (!la || !la.order || !la.order.length) return plain;
     labels = la.order.map(x => x.label); allLabels = [...new Set(sec.filter(Boolean))]; plain.how = 'arranged';
   } else try {
@@ -9199,11 +9199,12 @@ $('#vcSide').addEventListener('click', e => {
       return (m, k, f, x, y) => { const at = x + ',' + y; if (!seen.has(at)) { seen.set(at, k); return m; } return m.replace('#ah-' + k + '-', '#ah-' + seen.get(at) + '-'); };
     })()).replace(STEMRE, stemFix);
   }
-  // (a dotted note's dots come between its head and its stem)
+  // (a dotted note's dots come between its head and its stem: only its dots, so a dotted note with no stem (a dotted
+  // half) never reaches on to the next note's stem and stretches it back to itself)
   // stems are placed for a round note; on do's triangle (corners at the bottom) and ti's cone (corners at the top) the
   // stem's end is moved onto the shape's corner, so it meets the note; on mi's diamond the stem goes onto the side point
   // (right for a stem up, left for a stem down), at the note's middle height
-  const STEMRE = /(<use xlink:href="#ah-(do|re|ti|mi)-[bw]" transform="translate\(([\d.-]+),\s*([\d.-]+)\) scale\(([\d.]+)[^"]*"\s*\/>\s*<\/g>(?:\s*<g id="[^"]+" class="dots">[\s\S]*?<\/g>)?\s*<g id="[^"]+" class="stem">\s*<path d=")M([\d.-]+) ([\d.-]+) L([\d.-]+) ([\d.-]+)"([^>]*)/g;
+  const STEMRE = /(<use xlink:href="#ah-(do|re|ti|mi)-[bw]" transform="translate\(([\d.-]+),\s*([\d.-]+)\) scale\(([\d.]+)[^"]*"\s*\/>\s*<\/g>(?:\s*<g id="[^"]+" class="dots">(?:\s*<ellipse[^>]*\/>)*\s*<\/g>)?\s*<g id="[^"]+" class="stem">\s*<path d=")M([\d.-]+) ([\d.-]+) L([\d.-]+) ([\d.-]+)"([^>]*)/g;
   function stemFix(m, head, shape, hx, hy, sc, x1, y1, x2, y2, rest) {
     if (shape === 'mi') {
       const sw = +((rest.match(/stroke-width="([\d.]+)"/) || [])[1] || 0), up = +y2 < +y1;
@@ -11114,16 +11115,16 @@ function renderClosing() {
 // parts when there's no chord sheet. [{i, label}]
 async function songParts(s) {
   try {
-    if (s.chords && s.chords.length) {
-      const f = s.chords[0], chart = parseChordPro(await loadChordText(f));
-      let a = arrangements.get(f.id); if (!a) for (const x of arrangements.values()) if (x.songKey === s.key && (!a || (x.at || '') > (a.at || ''))) a = x;
-      return (a ? resolveOrder(chart, a.order) : chartSections(chart)).filter(x => chart.blocks[x.i] && chart.blocks[x.i].lines.some(l => l.kind === 'lyric'));   // not a comment on its own
-    }
-    if (hasScoreFor(s) && !(prFile(s) && slidesOk(prFile(s)))) {   // drawn from its score: its verses and chorus
+    if (hasScoreFor(s) && prNoPpt(s)) {   // drawn from its score (no approved slides): the score's verses and chorus
       const { nV, chorus } = engParts(await scoreXmlFor(s)), out = [];
       for (let v = 1; v <= nV; v++) out.push({ i: out.length, label: nV > 1 || chorus > 0 ? 'Verse ' + v : 'Song' });
       if (chorus > 0) out.push({ i: out.length, label: 'Chorus' });
       return out;
+    }
+    if (s.chords && s.chords.length) {
+      const f = s.chords[0], chart = parseChordPro(await loadChordText(f));
+      let a = arrangements.get(f.id); if (!a) for (const x of arrangements.values()) if (x.songKey === s.key && (!a || (x.at || '') > (a.at || ''))) a = x;
+      return (a ? resolveOrder(chart, a.order) : chartSections(chart)).filter(x => chart.blocks[x.i] && chart.blocks[x.i].lines.some(l => l.kind === 'lyric'));   // not a comment on its own
     }
     const d = await prDeck(s), out = []; let last = null;
     (d && d.sections || []).forEach((l, i) => { const k = secKey(l); if (k && k !== last && !out.some(x => secKey(x.label) === k)) out.push({ i, label: l }); last = k; });
