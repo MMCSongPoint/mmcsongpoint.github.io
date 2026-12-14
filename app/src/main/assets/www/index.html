@@ -9035,7 +9035,7 @@ $('#vcSide').addEventListener('click', e => {
     const role = id => { const n = (names[id] || '').toLowerCase(); return /sop|treble|melody|lead/.test(n) ? 'S' : /alto/.test(n) ? 'A' : /ten/.test(n) ? 'T' : /bass|bari/.test(n) ? 'B' : ''; };
     const by = { S: [], A: [], T: [], B: [] }; parts.forEach(p => { const r = role(p.getAttribute('id')); if (r) by[r].push(p); });
     if (!by.S.length || !(by.A.length || by.T.length || by.B.length)) {   // not SATB (a melody line): as it is, without its part's name or the tempo mark
-      kids(list, 'score-part').forEach(sp => { const pn = kid(sp, 'part-name'); if (pn) pn.setAttribute('print-object', 'no'); });
+      kids(list, 'score-part').forEach(sp => ['part-name', 'part-abbreviation'].forEach(n => { const pn = kid(sp, n); if (pn) { pn.setAttribute('print-object', 'no'); pn.textContent = ''; } }));
       [...doc.getElementsByTagName('direction')].filter(d => d.getElementsByTagName('metronome').length).forEach(d => d.parentNode.removeChild(d));
       return doc;
     }
