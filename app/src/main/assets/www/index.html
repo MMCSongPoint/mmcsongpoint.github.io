@@ -2790,6 +2790,21 @@ for (const b of window.SONG_KEYS_BY_TITLE || []) for (const book of [b.book, ...
 // keys an admin checked against the sheet music (Settings › Verify keys), from the server: song key -> { key, by, at }
 let keyChecks = store.get('keyChecks', {});
 for (const b of window.SONG_KEYS_BY_TITLE || []) for (const book of [b.book, ...(b.aka || [])]) for (const t in b.keys) for (const x of [t, baseTitle(t)]) { const id = book + '|' + normalize(x); if (!keyTitles.has(id)) keyTitles.set(id, b.keys[t]); }
+// the key a song's score is written in, for songs with no key from anywhere else (Misc songs with only a score)
+const scoreKeyNames = store.get('scoreKeyNames', {});
+async function scoreKeysFill() {
+  let got = false;
+  for (const s of songs) {
+    if (s.musicKey || scoreKeyNames[s.key] || isTextDoc(s) || !hasScoreFor(s)) continue;
+    try {
+      const x = await scoreXmlFor(s), f = +((x.match(/<fifths>\s*(-?\d+)\s*<\/fifths>/) || [])[1] || 0), minor = /<mode>\s*minor\s*<\/mode>/.test(x);
+      const MIN = ['Ab', 'Eb', 'Bb', 'F', 'C', 'G', 'D', 'A', 'E', 'B', 'F#', 'C#', 'G#', 'D#', 'A#'];
+      const k = minor ? MIN[f + 7] + 'm' : ShapeMusic.KEYS[f + 7]; if (!k) continue;
+      scoreKeyNames[s.key] = k; s.musicKey = s.keyOrig = k; s.keyFrom = 'score'; got = true;
+    } catch {}
+  }
+  if (got) { store.set('scoreKeyNames', scoreKeyNames); try { render(); } catch {} }
+}
 function buildIndex() {
   songIndex = new Map();
   const newSong = (key, x) => ({ key, number: x.number, collection: x.collection, subfolder: x.subfolder || '', parts: [], sheets: [], chords: [], slides: [], modified: '' });
@@ -2856,8 +2871,9 @@ function buildIndex() {
     // from the hymnal scans (Christian Hymnal by number; Zion's Praises by title, then by its OCR'd number)
     const scanned = () => { const id = s.collection + '|'; return (s.number && (keyNumbersScan.get(id + s.number) || [])[0]) || keyTitles.get(id + s.nTitle) || keyTitles.get(id + normalize(baseTitle(s.title))) || (s.number && (keyNumbersWeak.get(id + s.number) || [])[0]) || ''; };
     const fileKey = (s.sheets.find(x => x.key) || {}).key, scan = !listed && !fileKey ? scanned() : '';
-    s.musicKey = listed ? listed.key : fileKey || scan || '';
-    s.keyFrom = listed ? 'list' : fileKey ? 'file' : scan ? 'scan' : '';
+    const fromScore = !listed && !fileKey && !scan ? scoreKeyNames[s.key] || '' : '';   // nothing else: the key its score is written in
+    s.musicKey = listed ? listed.key : fileKey || scan || fromScore || '';
+    s.keyFrom = listed ? 'list' : fileKey ? 'file' : scan ? 'scan' : fromScore ? 'score' : '';
     s.keyOrig = s.musicKey; s.keyHard = !!(s.number && keyHard.has(s.collection + '|' + s.number));
     if (keyChecks[s.key] && keyChecks[s.key].key) s.musicKey = keyChecks[s.key].key;
     s.keyChange = listed ? listed.change : '';
@@ -12605,6 +12621,7 @@ function scoresFresh() {
       $('#vTabs').insertAdjacentHTML('afterbegin', '<button class="pp" data-g="Score">Music</button>');
     }
     try { if (!$('#viewer').classList.contains('show')) search(); } catch {}   // songs with only a score can be opened now
+    scoreKeysFill();
   });
 }
 setTimeout(scoresFresh, 2500);   // the score list for everyone: a song with a score opens to it
