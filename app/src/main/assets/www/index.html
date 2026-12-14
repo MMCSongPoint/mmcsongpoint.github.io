@@ -545,6 +545,7 @@
   .mirror.show { display: grid; } .mirror img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
   .mirror .mmsg { color: #aaa; font-size: 16px; padding: 20px; text-align: center; position: relative; }
   .prcode { color: #cbbcc2; font-size: 14px; } .prcode b { color: #fff; font-size: 18px; letter-spacing: .08em; }
+  .prcode .prcodenum { cursor: pointer; border-bottom: 1px dashed rgba(255,255,255,.45); } .prcode .prcodenum:hover { border-bottom-color: #fff; }
   /* visitors (joined by QR code, not signed in): only the performance, nothing else in the app */
   body.visitor .wrap, body.visitor #player, body.visitor #drawer, body.visitor #drawerBg, body.visitor #pickBar, body.visitor #sheet, body.visitor #sheetBg,
   body.visitor #perfPill, body.visitor #vClose, body.visitor #vDownload, body.visitor #vPerform, body.visitor .panel, body.visitor #rowMenu { display: none !important; }
@@ -1545,7 +1546,6 @@
         <label>Projector Screen<select id="projScreen"></select></label>
         <label class="prlid"><input type="checkbox" id="lidAwake"> Keep presenting with the lid closed</label>
       </div>
-      <div class="prdesk"><label class="prlid" title="Musicians join with this code every time (on this computer). Leave it empty for a new code each time.">Musicians' code <input id="prCodeIn" inputmode="numeric" maxlength="4" placeholder="new each time" style="width:110px;font:inherit;padding:4px 6px;border-radius:8px;border:1px solid var(--line);background:var(--bg);color:var(--text)"></label></div>
       <div class="prdesk" id="engDarkRow" hidden><label class="prlid" title="Songs' slides (their PowerPoint slides and the music the app draws) white on black. Pictures, videos and speakers' slides stay as they are."><input type="checkbox" id="engDark"> Song slides: white on black</label></div>
       <input type="file" id="prFile" multiple accept=".pptx,.ppt,.pdf,application/pdf,application/vnd.ms-powerpoint,application/vnd.openxmlformats-officedocument.presentationml.presentation,image/*,.heic,.heif,video/*,audio/*,.mp4,.m4v,.mov,.webm,.mkv,.mp3,.m4a,.wav,.aac,.ogg,.flac" hidden></div>
     <div class="prmain">
@@ -5032,7 +5032,7 @@ function renderPerfBar() {
   const np = noPlay(); document.body.classList.toggle('noplay', np);
   document.body.classList.toggle('insession', !!perf);
   if (np && !audio.paused) audio.pause();
-  if (pr) setTimeout(() => { if (pr) $('#prCode').innerHTML = perf && perf.role === 'host' ? `${pr.fresh ? 'Others watch with code' : 'Musicians join with code'} <b>${esc(perf.code)}</b><button class="qrbtn" data-qr aria-label="Show a QR code to join" title="Show a QR code to join">${QR_ICON}</button>${perf.peers.size + perf.relayers.size + (perf.streamers ? perf.streamers.size : 0) ? ` · ${perf.peers.size + perf.relayers.size + (perf.streamers ? perf.streamers.size : 0)} following` : ''}` : ''; });
+  if (pr) setTimeout(() => { if (pr) $('#prCode').innerHTML = perf && perf.role === 'host' ? `${pr.fresh ? 'Others watch with code' : 'Musicians join with code'} <b class="prcodenum" data-setcode role="button" title="Click to keep a code on this computer (the same every time)">${esc(perf.code)}</b><button class="qrbtn" data-qr aria-label="Show a QR code to join" title="Show a QR code to join">${QR_ICON}</button>${perf.peers.size + perf.relayers.size + (perf.streamers ? perf.streamers.size : 0) ? ` · ${perf.peers.size + perf.relayers.size + (perf.streamers ? perf.streamers.size : 0)} following` : ''}` : ''; });
   const bar = $('#perfBar'), pill = $('#perfPill');
   $('#listenBtn').classList.toggle('on', !!(perf && (perf.listen || perf.ls)));
   $('#vPerform').classList.toggle('on', !!perf);
@@ -5526,7 +5526,6 @@ function prDeck(s) {
   return p;
 }
 async function prLaunch() {
-  $('#prCodeIn').value = store.get('perfCode', '');
   $('#engDarkRow').hidden = !isBeta(); $('#engDark').checked = !!store.get('engDark', false);
   prayerLoad();   // today's prayer requests, if a secretary has typed some already
   pptPing().then(() => prRender && pr && prRender());
@@ -5742,7 +5741,7 @@ function prRender() {
   $('#prTitle').textContent = (s.number ? s.number + '. ' : '') + s.title;
   $('#prSub').textContent = ` · song ${pr.si + 1} of ${pr.songs.length}`;
   $('#prOrder').style.display = pr.fresh ? 'none' : '';
-  $('#prCode').innerHTML = perf && perf.role === 'host' ? `${pr.fresh ? 'Others watch with code' : 'Musicians join with code'} <b>${esc(perf.code)}</b><button class="qrbtn" data-qr aria-label="Show a QR code to join" title="Show a QR code to join">${QR_ICON}</button>${perf.peers.size + perf.relayers.size + (perf.streamers ? perf.streamers.size : 0) ? ` · ${perf.peers.size + perf.relayers.size + (perf.streamers ? perf.streamers.size : 0)} following` : ''}` : '';
+  $('#prCode').innerHTML = perf && perf.role === 'host' ? `${pr.fresh ? 'Others watch with code' : 'Musicians join with code'} <b class="prcodenum" data-setcode role="button" title="Click to keep a code on this computer (the same every time)">${esc(perf.code)}</b><button class="qrbtn" data-qr aria-label="Show a QR code to join" title="Show a QR code to join">${QR_ICON}</button>${perf.peers.size + perf.relayers.size + (perf.streamers ? perf.streamers.size : 0) ? ` · ${perf.peers.size + perf.relayers.size + (perf.streamers ? perf.streamers.size : 0)} following` : ''}` : '';
   $('#prBlank').classList.toggle('on', pr.blank);
   prProjLabel();
   $('#prOrder').textContent = prOrderMode === 'chords' ? (deck && deck.how === 'arranged' ? 'Order: Arranged' : 'Order: Chords') : 'Order: PowerPoint';
@@ -7028,15 +7027,30 @@ async function deskPresenter() {
   if (DESK.lid) { try { $('#lidAwake').checked = await DESK.lid(); } catch {} }
 }
 // the same code for musicians every time on this computer (kept for this church, so no one else is given it)
-$('#prCodeIn').onchange = async e => {
-  const was = store.get('perfCode', ''), code = e.target.value.replace(/\D/g, '');
-  if (code && !/^[1-9]\d{3}$/.test(code)) { e.target.value = was; return toast('Use four digits (not starting with 0)'); }
+document.addEventListener('click', e => { if (e.target.closest('[data-setcode]')) prCodeSet(); });
+async function prCodeSet() {
+  const was = store.get('perfCode', ''), box = document.createElement('div'); box.className = 'framebox';
+  box.innerHTML = `<div class="framecard" style="width:min(380px,calc(100vw - 24px))"><b>Musicians' Code</b><small>Keep the same code on this computer, so musicians can join without looking it up. It's kept for your church: no one else is given it.</small>
+    <input inputmode="numeric" maxlength="4" placeholder="four digits" value="${esc(was || (perf && perf.code) || '')}" style="width:100%;box-sizing:border-box;padding:10px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--text);font:inherit;font-size:22px;text-align:center;letter-spacing:.2em">
+    <div style="display:flex;gap:8px;width:100%">${was ? '<button class="pbtn ghost" data-c="clear" style="flex:1">New Each Time</button>' : ''}<button class="pbtn ghost" data-c="cancel" style="flex:1">Cancel</button><button class="pbtn" data-c="ok" style="flex:1.2">Keep This Code</button></div></div>`;
+  document.body.appendChild(box);
+  const inp = box.querySelector('input'); setTimeout(() => { inp.focus(); inp.select(); }, 30);
+  const act = await new Promise(res => { box.onclick = e => { const b = e.target.closest('[data-c]'); if (b) res(b.dataset.c); else if (e.target === box) res('cancel'); }; inp.onkeydown = e => { if (e.key === 'Enter') res('ok'); if (e.key === 'Escape') res('cancel'); }; });
+  const code = act === 'clear' ? '' : inp.value.replace(/\D/g, ''); box.remove();
+  if (act === 'cancel' || (act === 'ok' && code === was)) return;
+  if (code && !/^[1-9]\d{3}$/.test(code)) return toast('Use four digits (not starting with 0)');
   try {
-    const r = await api('perfCode', { code, was }); if (!r.ok) { e.target.value = was; return toast(r.error || 'Couldn\'t set that code', 4000); }
+    const r = await api('perfCode', { code, was }); if (!r.ok) return toast(r.error || 'Couldn\'t set that code', 4000);
     store.set('perfCode', code);
-    toast(code ? (perf && perf.role === 'host' && perf.code !== code ? `Saved: musicians use ${code} from the next presentation` : `Musicians' code on this computer: ${code}`) : 'A new code each time', 4000);
-  } catch { e.target.value = was; toast('Connect to the internet to set the code'); }
-};
+    // presenting with no one following yet: switch to it now; else from the next presentation
+    if (code && perf && perf.role === 'host' && perf.code !== code && pr) {
+      const n = perf.peers.size + perf.relayers.size;
+      if (!n) { perfStop(); await perfHostStart(true); prRender(); return toast(`Musicians join with ${code} now, and every time on this computer`, 4000); }
+      return toast(`Kept: musicians use ${code} from the next presentation (${n} following this one now)`, 5000);
+    }
+    toast(code ? `Musicians' code on this computer: ${code}` : 'A new code each time', 4000);
+  } catch { toast('Connect to the internet to set the code'); }
+}
 $('#engDark').onchange = e => {   // drawn music: white on black, or black on white (drawn again, this song first)
   store.set('engDark', e.target.checked); engDecks.clear();
   if (pr) { prShowSong(pr.si, pr.slide); prEngPrefetch(pr.songs); }
