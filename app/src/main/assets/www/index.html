@@ -9308,6 +9308,16 @@ function scTrackTick() {
 function scoreRender(tk, xml, verse, nV, out) {
   const label = nV > 1 ? `<small style="display:block;color:var(--muted);margin:10px 2px 6px;font-weight:600">Verse ${verse}</small>` : '';
   const doc = ShapeMusic.hymnal(new DOMParser().parseFromString(xml, 'text/xml'), { mine: sco.part, color: '#000001', tieColor: '#000002', verse });   // marked, coloured below
+  // a section mark ("Refrain") in the middle of a measure: drawn where it is (a rehearsal mark is drawn at the measure's
+  // start), as bold words in a box over the note it's before
+  for (const r of [...doc.getElementsByTagName('rehearsal')]) {
+    const d = r.closest('direction'), m = d && d.parentNode; if (!d || !m) continue;
+    let prev = d.previousElementSibling; while (prev && prev.nodeName !== 'note') prev = prev.previousElementSibling;
+    if (!prev) continue;   // at the measure's start: the rehearsal mark is already in the right spot
+    const w = doc.createElementNS(r.namespaceURI, 'words'); w.textContent = r.textContent;
+    w.setAttribute('font-weight', 'bold'); w.setAttribute('enclosure', 'rectangle'); w.setAttribute('font-size', '11');
+    r.parentNode.replaceChild(w, r); d.setAttribute('placement', 'above');
+  }
   const W = Math.max(280, out.clientWidth || 360), base = { footer: 'none', header: 'none', breaks: 'auto', lyricSize: 4.2, spacingStaff: 6, pageMarginLeft: 20, pageMarginRight: 20, pageMarginTop: 20, pageMarginBottom: 20 };
   // pageWidth is the music's own width (about 250 a measure); scale only sets how big that's drawn
   const units = sco.wall ? 1920 : Math.round(Math.min(2400, Math.max(900, W * 2.2)));
