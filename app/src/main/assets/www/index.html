@@ -6640,7 +6640,9 @@ $('#vKey').addEventListener('click', e => {
   const b = e.target.closest('.keyb'); if (b) { keyTap(viewing, b); return; }
   const n = e.target.closest('.startn'); if (n) { const st = startNote(viewing); if (st) playPitch(st.p, n); }
 });
-const hasMusic = s => !!(s && (s.sheets.length || (s.chords && s.chords.length)));
+// sheet music: a PDF or page scan, a chord sheet, or the song's own score (drawn by the app)
+const hasMusic = s => !!(s && (s.sheets.length || (s.chords && s.chords.length) || hasScoreSafe(s)));
+function hasScoreSafe(s) { try { return hasScoreFor(s); } catch { return false; } }   // (the score list isn't set up yet early in loading)
 let viewerMode = 'sheet';   // 'chords' once the chords tab is picked (stays while swiping through a list)
 function openViewer(s, keepOpen = false, list = null, mode = null) {
   if (!hasMusic(s)) return toast('No sheet music for this song yet');
@@ -6661,14 +6663,16 @@ function openViewer(s, keepOpen = false, list = null, mode = null) {
   const groups = [...new Set(s.sheets.map(x => x.label))];
   s.chords.forEach((x, i) => groups.push(i ? `Chords ${i + 1}` : 'Chords'));
   if (prFile(s)) groups.push('Slides');
-  // a beta tester's song: the score list, got again when it's over half an hour old (new scores added on Drive show up)
-  scoresFresh();   // a beta tester's first song: get the score list
-  if (isBeta() && scoreSet && scoreKey(s) && scoreSet.has(scoreKey(s))) {   // prototype: the app's own shape-note music
-    groups.push('Score β');
+  // the song's own score, drawn by the app (shape notes, in the song's key): first, and what a song opens to.
+  // The score list is got again when it's over half an hour old (new scores added on Drive show up).
+  scoresFresh();
+  const hasSc = hasScoreFor(s);
+  if (hasSc) {
+    groups.unshift('Score');
     setTimeout(() => { if (viewing === s) { scoreXmlFor(s).catch(() => {}); verovioLib().catch(() => {}); } }, 400);   // got ready before it's tapped
   }
   $('#vTabs').innerHTML = groups.length > 1 ? groups.map((g, i) => `<button class="pp${i ? '' : ' now'}" data-g="${esc(g)}">${esc(g === 'Sheet Music' ? 'Music' : g)}</button>`).join('') : '';
-  const wantChords = (viewerMode === 'chords' || !s.sheets.length) && s.chords.length;
+  const wantChords = (viewerMode === 'chords' || (!s.sheets.length && !hasSc)) && s.chords.length;
   showSheetGroup(viewerMode === 'slides' && prFile(s) ? 'Slides' : wantChords ? 'Chords' : groups[0]);
   $('#viewer').classList.add('show'); updatePlayerMode(); requestAnimationFrame(fitPages);
   if (perf && perf.role === 'guest' && viewSlides) { pipKey = ''; perfSlideView(perf.last); }   // back in the viewer: slides again
@@ -6682,7 +6686,7 @@ function showSheetGroup(label) {
   $('#viewer').classList.toggle('slidemode', isSlides);
   if (isSlides) return svShow(viewing);
   sv = null;
-  if (label === 'Score β') return scoreShow(viewing);
+  if (label === 'Score') return scoreShow(viewing);
   if (isChords) return showChords(viewing.chords[(+(label.split(' ')[1]) || 1) - 1]);
   const pages = viewing.sheets.filter(x => x.label === label);
   const box = $('#vPages'); box.innerHTML = '';
@@ -9189,7 +9193,7 @@ let sco = { key: '', part: store.get('scorePart', ''), shift: 0, wall: false, ve
 // a change on any of them shows here; a song with no written key keeps its own shift
 const scoreBase = s => s.musicKey && keyIndex(s.musicKey) >= 0 ? pitchOf(keyIndex(s.musicKey)) : null;
 function scoreKeySync(s) {
-  if (vSheet === 'Score β' && viewing === s && $('#viewer').classList.contains('show')) scoreShow(s);
+  if (vSheet === 'Score' && viewing === s && $('#viewer').classList.contains('show')) scoreShow(s);
   if (pr && pr.songs[pr.si] === s && isBeta() && scoreKey(s)) prShowSong(pr.si, pr.slide);   // the wall: drawn in the new key, or back to the PowerPoint
 }
 async function scoreShow(s) {
@@ -9201,7 +9205,7 @@ async function scoreShow(s) {
     <button class="pbtn ghost${sco.wall ? ' on' : ''}" data-scw="1" title="As slides for the projector (16:9)">Projector</button><small>Beta: drawn by the app</small></div><div id="scOut"><div class="vmsg">Loading…</div></div>`;
   try {
     const [xml, tk] = await Promise.all([scoreXmlFor(s), verovioLib()]); if (sco.wall) await prEngFont();
-    if (vSheet !== 'Score β' || viewing !== s) return;
+    if (vSheet !== 'Score' || viewing !== s) return;
     scoreDraw(tk, xml);
   } catch (e) { const o = $('#scOut'); if (o) o.innerHTML = `<div class="vmsg">Couldn't show the score: ${esc(e.message || String(e))}</div>`; }
 }
@@ -9318,7 +9322,7 @@ function scoreRender(tk, xml, verse, nV, out) {
   return (nV > 1 ? `<small style="display:block;color:var(--muted);margin:10px 2px 6px;font-weight:600">Verse ${verse}</small>` : '') + html;
 }
 $('#vPages').addEventListener('click', e => {
-  const b = e.target.closest('[data-scp],[data-sck],[data-scw],[data-scv]'); if (!b || vSheet !== 'Score β') return;
+  const b = e.target.closest('[data-scp],[data-sck],[data-scw],[data-scv]'); if (!b || vSheet !== 'Score') return;
   if (b.dataset.scv) sco.verse = +b.dataset.scv;
   if (b.dataset.scp) { sco.part = sco.part === b.dataset.scp ? '' : b.dataset.scp; store.set('scorePart', sco.part); }
   if (b.dataset.sck) {
@@ -9562,7 +9566,7 @@ async function prEngPrefetch(list) {
     try { if (prEngWanted(s)) await prEngDeck(s); else { await scoreXmlFor(s); await verovioLib(); } } catch {}
   }
 }
-let scRz = 0; window.addEventListener('resize', () => { clearTimeout(scRz); scRz = setTimeout(() => { if (vSheet === 'Score β' && $('#viewer').classList.contains('show') && !sco.wall) scoreShow(viewing); }, 300); });
+let scRz = 0; window.addEventListener('resize', () => { clearTimeout(scRz); scRz = setTimeout(() => { if (vSheet === 'Score' && $('#viewer').classList.contains('show') && !sco.wall) scoreShow(viewing); }, 300); });
 // Settings › Church Logo: an admin changes their own church's logo (the Super Admin can do any church in Churches)
 var logoBoxDraw = null;
 $('#logoBtn').onclick = () => {
@@ -12368,9 +12372,11 @@ $('#recList').addEventListener('click', e => {
 // Hymnal scores (SongPoint › Hymnal Scores › <book>, "NNN Title.mxl") and the copyright list (Hymnal Scores › _tools ›
 // copyright.csv): hymns whose score wasn't made because of copyright, so they won't get AI chord sheets either.
 // From the server (Super Admin); kept on the device between visits.
-const SCORE_BOOKS = { sfp: 'sfp', songsoffaithandpraise: 'sfp', zp: 'zp', zionspraises: 'zp', zionpraises: 'zp', ch: 'ch', christianhymnal: 'ch' };
+const SCORE_BOOKS = { sfp: 'sfp', songsoffaithandpraise: 'sfp', zp: 'zp', zionspraises: 'zp', zionpraises: 'zp', ch: 'ch', christianhymnal: 'ch', misc: 'misc' };
 const scoreBook = col => SCORE_BOOKS[bookKey(col)] || '';
-const scoreKey = s => scoreBook(s.collection) && s.number ? scoreBook(s.collection) + '|' + String(s.number).replace(/^0+/, '') : '';
+// a hymn's score by its number ("sfp|29"); a song without a number (Misc) by its title ("misc|t:alivealive")
+const scoreKey = s => !scoreBook(s.collection) ? '' : s.number ? scoreBook(s.collection) + '|' + String(s.number).replace(/^0+/, '')
+  : s.title ? scoreBook(s.collection) + '|t:' + String(s.title).toLowerCase().replace(/[^a-z0-9]/g, '') : '';
 let scoreSet = null, copyMap = new Map();
 // kept in the device's cache storage (too big for the small settings store, which can fill up and then keeps an old copy)
 let scoresAt = 0;
@@ -12391,17 +12397,19 @@ const copyrightOf = s => { const x = copyMap.get(scoreKey(s)); return x && /^(ye
 // a beta tester's list of songs with scores: got again when it's over half an hour old (new scores added on Drive show
 // up); when it arrives, an open song that now has a score gets its Score β tab straight away
 function scoresFresh() {
-  if (!isBeta() || loadScores.busy || (scoreSet && Date.now() - scoresAt < 30 * 60e3)) return;
+  if (!auth.token || loadScores.busy || (scoreSet && Date.now() - scoresAt < 30 * 60e3)) return;
   loadScores.busy = true;
   loadScores().finally(() => {
     loadScores.busy = false;
     const s = viewing;
-    if (s && $('#viewer').classList.contains('show') && scoreSet && scoreSet.has(scoreKey(s)) && !$('#vTabs [data-g="Score β"]')) {
+    if (s && $('#viewer').classList.contains('show') && scoreSet && scoreSet.has(scoreKey(s)) && !$('#vTabs [data-g="Score"]')) {
       if (!$('#vTabs').children.length) $('#vTabs').innerHTML = `<button class="pp now" data-g="${esc(vSheet)}">${esc(vSheet === 'Sheet Music' ? 'Music' : vSheet)}</button>`;
-      $('#vTabs').insertAdjacentHTML('beforeend', '<button class="pp" data-g="Score β">Score β</button>');
+      $('#vTabs').insertAdjacentHTML('beforeend', '<button class="pp" data-g="Score">Score</button>');
     }
+    try { if (!$('#viewer').classList.contains('show')) search(); } catch {}   // songs with only a score can be opened now
   });
 }
+setTimeout(scoresFresh, 2500);   // the score list for everyone: a song with a score opens to it
 async function loadScores(fresh) { try { const r = await api('scoresIndex', fresh ? { fresh: true } : {}); if (r.ok) { applyScores(r); if ($('#checkPanel').classList.contains('show')) renderCheck(); } } catch {} }
 const CHECKS = [
   { id: 'midi', label: 'MIDI', test: s => !s.parts.some(p => p.midi) && !isTextDoc(s) },   // a MIDI for every song, SFP too

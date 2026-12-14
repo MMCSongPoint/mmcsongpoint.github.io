@@ -17,7 +17,7 @@ var UHEAD = ['Username', 'Name', 'Admin', 'Salt', 'Hash', 'Must change password'
 // own colour and app name (no books picked = no books). The song library itself is shared. Martindale (the home church) looks after the library.
 var SUPER = ['jadon1676'], HOME_CHURCH = 'martindale';
 // beta testers: may use the features still being tried out (Score β) without being the Super Admin
-var BETA = ['tyrell401'], BETA_ACTIONS = ['scoresIndex', 'scoreXml'];
+var BETA = ['tyrell401'], BETA_ACTIONS = [];   // the drawn scores (Score) are for everyone now
 var DEFAULT_CHURCHES = [
   { id: 'martindale', name: 'Martindale Mennonite', appName: 'SongPoint', accent: '', books: null },
   { id: 'cambridge', name: 'Cambridge Mennonite', appName: 'Cambridge SongPoint', accent: '#0071bb', books: null },
@@ -91,7 +91,7 @@ var GUEST_BLOCKED = ['setChurchLogo', 'listLink', 'setPhoto', 'shareSong', 'shar
 // A visitor (joined by QR code, no account) can only follow the performance they joined.
 var VISITOR_OK = ['me', 'perfJoin', 'perfSend', 'perfPoll', 'perfState', 'file', 'slideDeck', 'deckFile', 'slideLive', 'getArrangements', 'slideSections',
   'slidesApproved', 'mp3Approved', 'getKnown', 'getTuneMains', 'getKeyChecks', 'churchChords', 'getTextDocs', 'slideImagesIndex', 'slideChordsIndex', 'slideChordsGet'];
-var SUPER_ONLY = ['slideQueue', 'slideQueueSet', 'slideQueueNotify', 'restoreFiles', 'archiveFiles', 'scoresIndex', 'activityStats', 'activityClear', 'logRecords', 'deleteLog', 'mp3Issues', 'mp3Review', 'mp3IssueDelete', 'getIgnored', 'setIgnored', 'setTextDoc', 'scoreXml'];
+var SUPER_ONLY = ['slideQueue', 'slideQueueSet', 'slideQueueNotify', 'restoreFiles', 'archiveFiles', 'activityStats', 'activityClear', 'logRecords', 'deleteLog', 'mp3Issues', 'mp3Review', 'mp3IssueDelete', 'getIgnored', 'setIgnored', 'setTextDoc'];
 var LIBRARY_ADMIN = ['ssInbox', 'setIgnored', 'setTextDoc', 'setSlidesApproved', 'setSlideSections', 'slideImagesRun', 'slideChordsSave', 'slideImagesIndexBuild',
   'slideImagesShare', 'slideImagesStatus', 'verseCountsBuild', 'slideImagesDedupe', 'mp3Review', 'mp3IssueDelete', 'setTuneMain', 'slideFix', 'slideFixes'];
 var CHORDS_FOLDER = '1ep5r5BFyVg9Wu9tZvkEKQwcZc4Lm2tGQ';   // Chord Pro (one subfolder per book): uploaded chord sheets go here
@@ -413,7 +413,7 @@ function activityStats_() {
 }
 
 // ------------------------------------------------------------------ request handling
-function doGet() { return json_({ ok: true, app: 'MMC SongPoint server', version: 114 }); }
+function doGet() { return json_({ ok: true, app: 'MMC SongPoint server', version: 115 }); }
 
 function doPost(e) {
   var d;
@@ -1956,7 +1956,7 @@ function restoreFiles_(d) {
 // part left out, because of copyright. Kept for 15 minutes.
 // one hymn's score, unzipped (the MusicXML inside the .mxl): for the app's own shape-note music (prototype)
 function scoreXml_(d) {
-  var want = String(d.book || ''), num = String(d.num || '').replace(/^0+/, ''); if (!want || !num) return { ok: false, error: 'No song given.' };
+  var want = String(d.book || ''), num = String(d.num || ''); if (!/^t:/.test(num)) num = num.replace(/^0+/, ''); if (!want || !num) return { ok: false, error: 'No song given.' };
   // kept 6 hours (compressed: a score is too big for the cache as it is), so opening it again skips Drive
   var cache = CacheService.getScriptCache(), ck = 'sx2:' + want + ':' + num, hit = cache.get(ck);
   if (hit) try { return JSON.parse(Utilities.ungzip(Utilities.newBlob(Utilities.base64Decode(hit), 'application/x-gzip')).getDataAsString('UTF-8')); } catch (e) {}
@@ -1964,13 +1964,22 @@ function scoreXml_(d) {
   if (out.ok) try { var z = Utilities.base64Encode(Utilities.gzip(Utilities.newBlob(JSON.stringify(out), 'application/json')).getBytes()); if (z.length < 100000) cache.put(ck, z, 21600); } catch (e) {}
   return out;
 }
+function scoreSquash_(t) { return String(t || '').toLowerCase().replace(/[^a-z0-9]/g, ''); }
 function scoreXmlRead_(want, num) {
-  var BK = { sfp: 'sfp', songsoffaithandpraise: 'sfp', zp: 'zp', zionspraises: 'zp', zionpraises: 'zp', ch: 'ch', christianhymnal: 'ch' };
+  var BK = { sfp: 'sfp', songsoffaithandpraise: 'sfp', zp: 'zp', zionspraises: 'zp', zionpraises: 'zp', ch: 'ch', christianhymnal: 'ch', misc: 'misc' };
   var it = home_().getFoldersByName('Hymnal Scores'); if (!it.hasNext()) return { ok: false, error: 'There\'s no Hymnal Scores folder in SongPoint.' };
   var fi = it.next().getFolders(), re = new RegExp('^0*' + num + '\\b.*\\.mxl$', 'i');
   while (fi.hasNext()) {
     var b = fi.next(); if (BK[b.getName().toLowerCase().replace(/[^a-z]/g, '')] !== want) continue;
     // Drive matches the start of a word: "008 I Will Sing…" is found by "008", not by "8"
+    if (/^t:/.test(num)) {   // a song without a number: its file has its title
+      var hitsT = driveAll_("'" + b.getId() + "' in parents and trashed = false", 'id,name,modifiedTime').filter(function (f) { return /\.mxl$/i.test(f.name) && 't:' + scoreSquash_(f.name.replace(/\.mxl$/i, '')) === num; });
+      if (!hitsT.length) return { ok: false, error: 'No score for that song.' };
+      var ft = DriveApp.getFileById(hitsT[0].id), pt = Utilities.unzip(ft.getBlob().setContentType('application/zip'));
+      var xt = pt.filter(function (q) { return !/^META-INF\//i.test(q.getName()) && /\.(musicxml|xml)$/i.test(q.getName()); })[0];
+      if (!xt) return { ok: false, error: 'That score file has no music in it.' };
+      return { ok: true, name: hitsT[0].name, mod: hitsT[0].modifiedTime, xml: xt.getDataAsString('UTF-8') };
+    }
     var hits = [], tries = [('0000' + num).slice(-Math.max(4, num.length)), ('000' + num).slice(-Math.max(3, num.length)), num].filter(function (t, i, a) { return a.indexOf(t) === i; });   // "0029 …", "029 …" or "29 …"
     for (var t = 0; t < tries.length && !hits.length; t++) hits = driveAll_("'" + b.getId() + "' in parents and trashed = false and name contains '" + tries[t] + "'", 'id,name,modifiedTime').filter(function (f) { return re.test(f.name); });
     if (!hits.length) return { ok: false, error: 'No score for that song.' };
@@ -2018,7 +2027,8 @@ function scoresIndex_(d) {
   driveAll_("'" + root.getId() + "' in parents and " + FOLDER, 'id,name').forEach(function (b) {
     if (/^_/.test(b.name)) return;
     var nums = {};
-    driveAll_("'" + b.id + "' in parents and trashed = false and mimeType != 'application/vnd.google-apps.folder'", 'name').forEach(function (f) { var m = f.name.match(/^0*(\d+)\b/); if (m) nums[m[1]] = 1; });
+    // a numbered hymn ("0029 Title.mxl") by its number; a song without one (Misc: "Alive, Alive.mxl") by its title: "t:alivealive"
+    driveAll_("'" + b.id + "' in parents and trashed = false and mimeType != 'application/vnd.google-apps.folder'", 'name').forEach(function (f) { var m = f.name.match(/^0*(\d+)\b/); if (m) nums[m[1]] = 1; else if (/\.mxl$/i.test(f.name)) nums['t:' + scoreSquash_(f.name.replace(/\.mxl$/i, ''))] = 1; });
     books[b.name] = Object.keys(nums);
   });
   var ti = root.getFoldersByName('_tools');
