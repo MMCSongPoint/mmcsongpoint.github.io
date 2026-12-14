@@ -11169,8 +11169,17 @@ async function addToPresentation(s, setOrder = null, drawn = false) {
     if (keep.length < parts.length) order = keep.map(n => ({ i: parts[n].i, label: parts[n].label }));
   }
   if (pr) return perfRemoteAdd({ cmd: { song: s.key, where: 'end', order, drawn } });   // the presenter on this device
-  const x = await checkMyLive(true);
-  if (!x || !x.presenter) return toast('No slideshow is running. Start one from a song list (Present) or the menu (Present Slides).', 4500);
+  // your own slideshow (on another device); else the one someone else in your church is running (several: pick one)
+  let x = await checkMyLive(true);
+  if (!x || !x.presenter) {
+    let all = []; try { const r = await api('perfChurch'); all = (r.ok && r.sessions || []).filter(v => v.presenter); } catch {}
+    if (!all.length) return toast('No slideshow is running. Start one from a song list (Present) or the menu (Present Slides).', 4500);
+    x = all[0];
+    if (all.length > 1) {
+      const c = await choose('Which slideshow?', `Add “${s.title}” to the end of:`, [...all.map((v, i) => ({ label: `${v.host || 'Slideshow'} · ${v.code}`, value: String(i), primary: !i })), { label: 'Cancel', value: 'cancel' }]);
+      if (c === 'cancel' || c == null || !all[+c]) return; x = all[+c];
+    }
+  }
   const r = await api('perfRemote', { code: x.code, cmd: { t: 'add', song: s.key, where: 'end', order, drawn } }).catch(() => ({}));
   if (r.ended) { myLive = null; return toast('Your slideshow isn\'t running any more'); }
   toast(r.ok ? `Added to the end of the slideshow: ${s.title}` : (r.error || 'Couldn\'t send it. Check your connection.'), 3500);
