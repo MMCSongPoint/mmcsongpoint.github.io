@@ -544,7 +544,7 @@
   .mirror { display: none; position: fixed; left: 0; right: 0; bottom: 0; top: 0; z-index: 62; background: #000; place-items: center; overflow: hidden; }
   .mirror.show { display: grid; } .mirror img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; }
   .mirror .mmsg { color: #aaa; font-size: 16px; padding: 20px; text-align: center; position: relative; }
-  #prBackPill { position: fixed; left: 50%; bottom: calc(18px + env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 57; background: #72173b; color: #fff; border: 0; border-radius: 999px; padding: 12px 20px; font: 600 15px/1 inherit; box-shadow: 0 6px 24px rgba(0,0,0,.45); cursor: pointer; }
+  #prBackPill { position: fixed; left: 50%; bottom: calc(18px + env(safe-area-inset-bottom)); transform: translateX(-50%); z-index: 96; background: #72173b; color: #fff; border: 0; border-radius: 999px; padding: 12px 20px; font: 600 15px/1 inherit; box-shadow: 0 6px 24px rgba(0,0,0,.45); cursor: pointer; }
   #prBackPill[hidden] { display: none; }
   .prcode { color: #cbbcc2; font-size: 14px; } .prcode b { color: #fff; font-size: 18px; letter-spacing: .08em; }
   .prcode .prcodenum { cursor: pointer; border-bottom: 1px dashed rgba(255,255,255,.45); } .prcode .prcodenum:hover { border-bottom-color: #fff; }
@@ -6495,7 +6495,7 @@ function prKey(key, from = 'none') {
 document.addEventListener('keydown', e => {
   if (!pr || e.ctrlKey || e.metaKey || e.altKey || document.querySelector('#choiceBox.show')) return;
   if (e.target.closest && e.target.closest('input, textarea, select')) return;
-  if (!$('#presenter').classList.contains('show') && !/^Page(Up|Down)$/.test(e.key)) return;   // minimized: only the clicker's keys still move the slides
+  if (!$('#presenter').classList.contains('show') && !/^(Page(Up|Down)|Arrow(Left|Right|Up|Down)|b|B|\.)$/.test(e.key)) return;   // minimized: the clicker, arrows and blank (B or .) still work
   if (['ArrowRight', 'ArrowDown', 'PageDown', ' ', 'Enter', 'ArrowLeft', 'ArrowUp', 'PageUp', 'Backspace', 'b', 'B', '.'].includes(e.key)) { e.preventDefault(); e.stopImmediatePropagation(); prKey(e.key); }
 }, true);
 const listArrMap = n => { const m = {}; n.songs.forEach(r => { if (r.arr && r.arr.order && r.arr.order.length && !m[r.key]) m[r.key] = Object.assign({ listTitle: n.title || 'Song list' }, r.arr); }); return Object.keys(m).length ? m : null; };
