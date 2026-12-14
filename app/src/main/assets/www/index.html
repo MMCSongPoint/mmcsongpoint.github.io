@@ -5648,6 +5648,8 @@ function prListSync() {
 }
 async function prRestore() {
   if (!pr) return;
+  // a song list being edited: its changes saved on the way back (the slideshow follows the saved list)
+  if (editing && !noteViewing && $('#notePanel').classList.contains('show') && (editingDirty || editing.isNew) && canEditList(editing)) { try { saveNote(); } catch {} }
   prListSync(); $('#prBackPill').hidden = true;
   $('#presenter').classList.add('show'); deskPresenter();
   if (DESK && DESK.setFull) DESK.setFull(true).catch(() => {});
