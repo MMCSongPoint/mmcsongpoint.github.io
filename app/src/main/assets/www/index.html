@@ -5847,13 +5847,19 @@ function prRender() {
   const sec = deck && deck.sections && deck.sections[pr.slide];
   $('#prPos').textContent = n ? `Slide ${pr.slide + 1} of ${n}${sec ? ' · ' + sec : ''}` : '';
   // next slide (or the next song's first)
-  let nextImg = deck && deck.imgs[pr.slide + 1], nextMsg = '';
+  let nextImg = deck && deck.imgs[pr.slide + 1], nextMsg = '', nextInv = !!nextImg && prInv(s);
   if (!nextImg) {
     const ns = pr.songs[pr.si + 1];
-    if (ns) { const f = prFile(ns), d2 = f && deckCache.get(deckKey(ns)); nextMsg = `Next song: ${ns.title}`; if (d2 && d2.then) d2.then(v => { if (pr && pr.songs[pr.si + 1] === ns && !(pr.deck && pr.deck.imgs[pr.slide + 1])) { $('#prNextImg').src = (v && v.imgs[0]) || ''; $('#prNextImg').style.display = v && v.imgs[0] ? '' : 'none'; if (v && v.imgs[0]) $('#prNextMsg').style.display = 'none'; } }).catch(() => {}); }
+    if (ns) {
+      // the next song's first slide as the wall will show it: drawn (already white on black when that's on), or its
+      // PowerPoint slide (turned white on black like the wall's)
+      const drawn = prEngWanted(ns), f = prFile(ns), d2 = drawn ? prEngDeck(ns) : f && deckCache.get(deckKey(ns)), inv = !drawn && store.get('engDark', false) && !ns.deck && !ns.media;
+      nextMsg = `Next song: ${ns.title}`;
+      if (d2 && d2.then) d2.then(v => { if (pr && pr.songs[pr.si + 1] === ns && !(pr.deck && pr.deck.imgs[pr.slide + 1])) { $('#prNextImg').src = (v && v.imgs[0]) || ''; $('#prNextImg').style.filter = inv ? 'invert(1)' : ''; $('#prNextImg').style.display = v && v.imgs[0] ? '' : 'none'; if (v && v.imgs[0]) $('#prNextMsg').style.display = 'none'; } }).catch(() => {});
+    }
     else nextMsg = pr.endBlank ? 'End of the song list' : 'Black screen (end of the list)';
   }
-  $('#prNextImg').src = nextImg || ''; $('#prNextImg').style.display = nextImg ? '' : 'none';
+  $('#prNextImg').src = nextImg || ''; $('#prNextImg').style.display = nextImg ? '' : 'none'; $('#prNextImg').style.filter = nextInv ? 'invert(1)' : '';
   $('#prNextMsg').textContent = nextMsg; $('#prNextMsg').style.display = nextMsg ? '' : 'none';
   const picSet = pr.songs[pr.si] && pr.songs[pr.si].media === 'pics';   // pictures: a number on each (tap it to move that picture)
   $('#prThumbs').innerHTML = deck ? deck.imgs.map((u, i) => `<div class="prth${i === pr.slide ? ' now' : ''}" data-i="${i}" title="Ctrl+click: this slide with the screen black"><img src="${u}" alt="Slide ${i + 1}" draggable="false">${picSet ? `<button class="prnum" data-pos="${i}" title="Shows ${i + 1}${['st', 'nd', 'rd'][i] || 'th'}. Tap to move it.">${i + 1}</button>` : ''}</div>`).join('') : '';
