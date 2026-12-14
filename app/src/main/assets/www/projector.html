@@ -56,9 +56,10 @@ async function showSlide(src, inv) {   // inv: shown white on black (a song's bl
   const cur = layers[front], f = inv ? 'invert(1)' : '';
   if (want === src && cur.classList.contains('on') && cur.style.filter === f) return;
   want = src;
-  if (cur.getAttribute('src') === src) { cur.style.filter = f; swapTo(cur); return; }
+  // inverted, the slide's black surround is drawn white (so after inverting, the bars beside a 4:3 slide stay black)
+  if (cur.getAttribute('src') === src) { cur.style.filter = f; cur.style.background = inv ? '#fff' : ''; swapTo(cur); return; }
   const next = layers[1 - front];
-  next.src = src; next.style.filter = f;
+  next.src = src; next.style.filter = f; next.style.background = inv ? '#fff' : '';
   try { await next.decode(); } catch (e) {}
   if (want !== src) return;   // another slide came meanwhile
   front = 1 - front; swapTo(next);
