@@ -3287,7 +3287,7 @@ async function stPump() {
   stPumping = true;
   try {
     while (stWant.size) {
-      const batch = [...stWant].slice(0, 8); batch.forEach(k => stWant.delete(k));
+      const batch = [...stWant].slice(0, 18); batch.forEach(k => stWant.delete(k));
       await loadStartNotes(batch.map(key => ({ key })));   // (through the SongPoint server when Google is blocking direct downloads, as opening the song does)
       for (const k of batch) document.querySelectorAll(`.stwait[data-sk="${CSS.escape(k)}"]`).forEach(el => {
         const so = songIndex.get(k), b = so && solButton(so);
@@ -7578,7 +7578,8 @@ let startLoading = false;
 async function loadStartNotes(list, relay = true) {
   if (startLoading) return; startLoading = true; let got = false;
   try {
-    for (const r of list) {
+    // six songs at a time (one after another, a screenful of songs took many seconds: each is its own download)
+    const todo = list.slice(); const one = async () => { for (let r; (r = todo.shift());) {
       const s = songIndex.get(r.key), part = startPart(s); if (!part) continue;
       const id = part.id + '|' + (part.modified || ''); if (startCache[id]) continue;
       try {
@@ -7591,7 +7592,8 @@ async function loadStartNotes(list, relay = true) {
         startCache[id] = { n, t: ks ? ((((ks.sf * 7) % 12) + 12) % 12 + (ks.minor ? 9 : 0)) % 12 : -1, m: !!(ks && ks.minor),
           ts: song.timeSig ? song.timeSig.n + '/' + song.timeSig.d : '', bpm: song.bpm || 0 }; got = true;
       } catch {}
-    }
+    } };
+    await Promise.all([...Array(6)].map(one));
   } finally { startLoading = false; }
   if (got) { store.set('startNotes2', startCache); if (editing && $('#notePanel').classList.contains('show')) renderNoteSongs(); }
 }
