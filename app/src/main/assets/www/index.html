@@ -2844,6 +2844,23 @@ function buildIndex() {
   attach(library.sheets || [], 'sheets');
   attach(library.chords || [], 'chords');
   attach(library.slides || [], 'slides');
+  // a song whose MIDI or slides are named "Title (Other Name)" and another with just "Title" in the same book (its sheet
+  // music, chord sheet): one song, when that's the only "Title (…)" there and they don't both have the same kind of file
+  // ("Sweet by and by (In Aeternum)": MIDI and slides; "Sweet by and By": its PDF and chords). Two "(…)" versions
+  // ("Come Holy Spirit (Gaither)", "(Peterson)") stay apart.
+  {
+    const byBase = new Map();
+    for (const so of songIndex.values()) if (!so.number) { const f = [...so.parts, ...so.sheets, ...so.chords, ...so.slides][0], t = f && f.title || '';
+      if (/\(.+\)\s*$/.test(t)) { const b = so.collection + '|' + normalize(baseTitle(t)); if (b !== so.key) { if (!byBase.has(b)) byBase.set(b, []); byBase.get(b).push(so); } } }
+    for (const [b, list] of byBase) {
+      const plain = songIndex.get(b); if (list.length !== 1 || !plain || plain === list[0] || plain.number) continue;
+      const alt = list[0], kinds = so => ['parts', 'sheets', 'chords', 'slides'].filter(k => so[k].length);
+      if (kinds(alt).some(k => kinds(plain).includes(k))) continue;
+      for (const k of ['parts', 'sheets', 'chords', 'slides']) plain[k].push(...alt[k]);
+      if ((alt.modified || '') > (plain.modified || '')) plain.modified = alt.modified;
+      songIndex.delete(alt.key); aliases.set(alt.key, plain.key);
+    }
+  }
   // the church's own chord sheets (its edits; the shared files are never changed): shown instead of the shared one
   for (const o of (typeof churchChords !== 'undefined' && churchChords) || []) {
     const s = songIndex.get(o.song) || songIndex.get(aliases.get(o.song)); if (!s) continue;
