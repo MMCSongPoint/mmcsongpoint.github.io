@@ -7151,7 +7151,7 @@ function openViewerButtons() {
 // Wide screen: fit each page to the height of the viewer (the whole page shows); narrow screen: fit to the width.
 function fitPages() {
   const body = $('#vBody'), pages = $('#vPages'); if (!body || !pages) return;
-  const wide = body.clientWidth > body.clientHeight * 1.05 && !$('#viewer').classList.contains('chordmode');
+  const wide = body.clientWidth > body.clientHeight * 1.05 && !$('#viewer').classList.contains('chordmode') && vSheet !== 'Score';   // (the drawn music: fit to the width, so it zooms)
   pages.classList.toggle('fit', wide);
   pages.style.setProperty('--fit-h', Math.max(200, body.clientHeight - 8) + 'px');
   pages.style.setProperty('--z', zoom);
@@ -9561,8 +9561,7 @@ async function scoreShow(s) {
   sco.part = scFocusRole();   // my part in the music: the part picked in the player (the one brought forward)
   const kb = scoreBase(s); if (kb != null) { let d = ((songKeyState(s).p - kb) % 12 + 12) % 12; if (d > 6) d -= 12; sco.shift = d; }
   const box = $('#vPages'); $('#vBody').scrollTo(0, 0);
-  box.innerHTML = `<div class="scbar"><button class="pbtn ghost" data-sck="-1" title="Lower">−</button><span id="scKey" style="min-width:64px;text-align:center"></span><button class="pbtn ghost" data-sck="1" title="Higher">＋</button>
-</div><div id="scOut"><div class="vmsg">Loading…</div></div>`;
+  box.innerHTML = `<div id="scOut"><div class="vmsg">Loading…</div></div>`;
   try {
     const [xml, tk] = await Promise.all([scoreXmlFor(s), verovioLib()]); if (sco.wall) await prEngFont();
     if (vSheet !== 'Score' || viewing !== s) return;
@@ -9578,7 +9577,7 @@ function scoreDraw(tk, xml) {
     out.innerHTML = '<div class="vmsg">Loading…</div>';
     engSlides(tk, xml, sco.shift, engFontData, viewing ? engHead(viewing) : null, sco.part).then(d => {
       if (!out.isConnected) return;
-      $('#scKey').textContent = (ShapeMusic.KEYS[engFifths + 7] || '').replace('b', '♭').replace('#', '♯') + (sco.shift ? ` (${sco.shift > 0 ? '+' : ''}${sco.shift})` : '');
+      if ($('#scKey')) $('#scKey').textContent = (ShapeMusic.KEYS[engFifths + 7] || '').replace('b', '♭').replace('#', '♯') + (sco.shift ? ` (${sco.shift > 0 ? '+' : ''}${sco.shift})` : '');
       out.innerHTML = d.imgs.map((u, i) => (d.sections[i] && d.sections[i] !== d.sections[i - 1] ? `<small style="display:block;color:var(--muted);margin:10px 2px 6px;font-weight:600">${esc(d.sections[i])}</small>` : '') + `<div class="scwall"><img src="${u}" alt=""></div>`).join('');
     });
     return;
