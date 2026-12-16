@@ -6895,7 +6895,7 @@ function rvsQueue() {
   const today = new Date().toISOString().slice(0, 10), soon = new Map();
   for (const n of notes) if (n.date && n.date >= today) for (const r of n.songs || []) if (!soon.has(r.key) || soon.get(r.key) > n.date) soon.set(r.key, n.date);
   const order = c => { const i = CFG.collectionOrder.indexOf(c); return i < 0 ? 99 : i; };
-  return songs.filter(s => slidesUnchecked(s) && !rvs.skipped.has(s.key) && (rvsFix(s) || {}).status !== 'waiting' && (!rvs.book || s.collection === rvs.book)).sort((a, b) => {
+  return songs.filter(s => slidesUnchecked(s) && s.collection === 'Worship Team' && !rvs.skipped.has(s.key) && (rvsFix(s) || {}).status !== 'waiting' && (!rvs.book || s.collection === rvs.book)).sort((a, b) => {
     if (rvsFixed(a) !== rvsFixed(b)) return rvsFixed(a) ? -1 : 1;
     const da = soon.get(a.key), db = soon.get(b.key);
     if (!!da !== !!db) return da ? -1 : 1; if (da && db && da !== db) return da < db ? -1 : 1;
@@ -6905,7 +6905,7 @@ function rvsQueue() {
 }
 function openReviewSlides() {
   closeDrawer(); loadSlidesApproved(); loadSlideSecs();
-  const books = [...new Set(songs.filter(s => slidesUnchecked(s)).map(s => s.collection))];
+  const books = []; rvs.book = ''; $('#rvsBook').style.display = 'none';   // Worship Team only: the other books' songs are drawn from their scores
   $('#rvsBook').innerHTML = `<option value="">All books</option>` + books.map(b => `<option${b === rvs.book ? ' selected' : ''}>${esc(b)}</option>`).join('');
   rvsForget(); rvs.queue = rvsQueue(); rvs.i = 0; openPanel('rvsPanel'); rvsShow(); rvsLoadFixes(); rvsRefresh();
 }
