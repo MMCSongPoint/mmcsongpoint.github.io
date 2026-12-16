@@ -504,7 +504,7 @@ function handle_(d) {
   if (a === 'topicsFile') return topicsFile_(d);   // the Topical Index spreadsheet in the SongPoint folder
   if (a === 'tuneFile') return homeXlsx_('Hymn tune index.xlsx', d);   // songs that share a melody (tune groups)
   if (a === 'firstLinesFile') return homeXlsx_('First Lines.xlsx', d);   // the first words of each song (search by words)
-  if (a === 'getSettings') return { ok: true, settings: settings_(me) };   // this church's settings (the CCLI licence number)
+  if (a === 'getSettings') return { ok: true, settings: settings_(me) };   // this church's settings (the CCLI license number)
   // Super Admin: the churches (books, colour, app name) and which church each person belongs to
   if (a === 'listChurches') return me.super ? { ok: true, churches: churches_().map(churchPublic_) } : { ok: false, error: 'Only the Super Admin can do that.' };
   if (a === 'saveChurch') return me.super ? saveChurch_(d) : { ok: false, error: 'Only the Super Admin can do that.' };
@@ -1118,7 +1118,7 @@ function favsSync_(me, d) {
   } finally { lock.releaseLock(); }
 }
 
-/** Church-wide settings, set by an admin in the app: ccli = the CCLI licence number (shown on each song's first slide). */
+/** Church-wide settings, set by an admin in the app: ccli = the CCLI license number (shown on each song's first slide). */
 var SETTING_KEYS = ['ccli'];
 function settings_(me) {
   var c = church_(me.church), out = {};
@@ -2321,7 +2321,7 @@ function shareSlideImages() { var f = folder_(SIMG); f.setSharing(DriveApp.Acces
 // ------------------------------------------------------------------ SongSelect import
 // Files downloaded from SongSelect (the ChordPro chord sheet, the vocal sheet PDF, the lyrics .txt) become a song in the
 // library: the chord sheet goes to Chord Pro › <book>, the PDF to the sheet music folder, and slides are made from the
-// words (one part per slide group, the CCLI song number, copyright and licence number on the first and last slide) and
+// words (one part per slide group, the CCLI song number, copyright and license number on the first and last slide) and
 // saved to Song Slides › <book>, then turned into slide pictures. New slides start unapproved, so an admin checks them
 // before they go on the wall. Files come from the app (ssImport) or are dropped in SongPoint › SongSelect Inbox (a
 // subfolder named after a book files them there), which is checked every 10 minutes. Each import is listed in the

@@ -360,6 +360,7 @@
   /* bottom right, by the thumb: the key and the soprano's starting note over the zoom buttons, all the same size */
   .vfloat { position: absolute; right: 12px; bottom: calc(14px + env(safe-area-inset-bottom)); display: grid; grid-template-columns: 44px 44px; gap: 8px; justify-items: center; z-index: 5; }
   .vfloat .zoom { display: none !important; }   /* pinch to zoom */
+  .viewer.scoremode .vfloat .zoom { display: contents !important; }   /* the drawn music: − and + under the key buttons */
   #vDownload { display: none !important; }   /* saving is in the song's ⋮ menu */
   .vfloat #vKey { display: contents; }
   .vfloat #vKey:empty { display: none; }
@@ -1881,7 +1882,7 @@
     <button class="act" id="checkBtn">Library Check (Missing Files)</button>
     <button class="act" id="midiBtn">MIDI Review (Flag Problems)</button>
   </div>
-  <div class="act" id="ccliRow" style="display:none;align-items:center;gap:10px;justify-content:space-between"><span>CCLI Licence Number</span><span id="ccliIn" class="ccliin" contenteditable="true" role="textbox" aria-label="CCLI Licence Number" inputmode="numeric" spellcheck="false"></span></div>
+  <div class="act" id="ccliRow" style="display:none;align-items:center;gap:10px;justify-content:space-between"><span>CCLI License Number</span><span id="ccliIn" class="ccliin" contenteditable="true" role="textbox" aria-label="CCLI License Number" inputmode="numeric" spellcheck="false"></span></div>
   <label class="act" id="invRow" style="display:flex;align-items:center;gap:10px;justify-content:space-between;cursor:pointer" title="On the projector, songs' slides (their PowerPoint slides and drawn music) show white on black. Pictures, videos and speakers' slides stay as they are."><span>Projector: song slides white on black</span><input type="checkbox" id="engDark" style="width:20px;height:20px"></label>
   <button class="act" id="changePwBtn">Change Password</button>
   <button class="act" id="switchUserBtn" style="display:none">Switch User</button>
@@ -5905,7 +5906,7 @@ function prSend() {
   else if (pr.deck) prChannel.postMessage({ t: 'title', text: s.title, ccli });
   else prChannel.postMessage({ t: 'blank' });
 }
-// the CCLI licence notice: on a song's first slide only (not on speaker slides, pictures or videos); and in the same
+// the CCLI license notice: on a song's first slide only (not on speaker slides, pictures or videos); and in the same
 // spot on a song's last slide, "End" in italics, so everyone can see the song is finishing
 const PR_END = 'End';
 function prCcli() {
@@ -6843,7 +6844,7 @@ const tabName = g => g === 'Sheet Music' || g === 'Score' ? 'Music' : g === 'Sco
 function showSheetGroup(label) {
   document.querySelectorAll('#vTabs .pp').forEach(b => b.classList.toggle('now', b.dataset.g === label));
   if (label === 'Score' || label === 'ScoreSlides') { sco.wall = label === 'ScoreSlides'; label = 'Score'; }   // the drawn music, or its slides
-  vSheet = label; setZoom(1);
+  vSheet = label; $('#viewer').classList.toggle('scoremode', label === 'Score' && !sco.wall); setZoom(1);
   const isChords = /^Chords( \d+)?$/.test(label) && viewing.chords.length, isSlides = label === 'Slides';
   $('#viewer').classList.toggle('chordmode', !!isChords || isSlides);
   $('#viewer').classList.toggle('slidemode', isSlides);
@@ -9548,6 +9549,17 @@ const scoreXmls = new Map(), SC_IV = ['', 'm2', 'M2', 'm3', 'M3', 'P4', 'A4'];
 // the engraver's transposing, spelled so the new key has the fewest sharps or flats (E♭ up a half step is E, not F♭):
 // each step can be named two ways, and each name moves the key signature by so many fifths
 const SC_IVS = [[], [['m2', -5], ['A1', 7]], [['M2', 2], ['d3', -10]], [['m3', -3], ['A2', 9]], [['M3', 4], ['d4', -8]], [['P4', -1], ['A3', 11]], [['A4', 6], ['d5', -6]]];
+// a rest placed on the staff (two voices on one staff: the hymnal puts it in the middle) is moved by the engraver's
+// transposing as a note would be (up a step: off the staff); so it's put that many steps the other way first
+const SC_STEPS = { A1: 0, m2: 1, M2: 1, d3: 2, m3: 2, A2: 1, M3: 2, d4: 3, P4: 3, A3: 2, A4: 3, d5: 4 };
+function scRestsFor(doc, iv) {
+  if (!iv) return; const k = (iv[0] === '-' ? -1 : 1) * (SC_STEPS[iv.replace('-', '')] || 0); if (!k) return;
+  for (const r of doc.getElementsByTagName('rest')) {
+    const st = r.getElementsByTagName('display-step')[0], oc = r.getElementsByTagName('display-octave')[0]; if (!st || !oc) continue;
+    const n = +oc.textContent * 7 + 'CDEFGAB'.indexOf(st.textContent.trim().toUpperCase()) - k;
+    st.textContent = 'CDEFGAB'[((n % 7) + 7) % 7]; oc.textContent = Math.floor(n / 7);
+  }
+}
 function scTranspose(doc, shift) {
   if (!shift) return '';
   const f0 = ShapeMusic.keyFifths(doc), dir = shift < 0 ? -1 : 1, opts = SC_IVS[Math.min(6, Math.abs(shift))];
@@ -9760,6 +9772,7 @@ function scoreRender(tk, xml, verse, nV, out, o) {
   const opts = o.wall ? { ...base, pageWidth: units, pageHeight: Math.round(units * 9 / 16), scale: 50, adjustPageHeight: true }
     : { ...base, pageWidth: units, pageHeight: 60000, scale: Math.max(10, Math.round(W / units * 100)), adjustPageHeight: true };
   opts.transpose = scTranspose(doc, o.shift);   // always set: the engraver keeps the last one otherwise
+  scRestsFor(doc, opts.transpose);
   tk.setOptions(opts);
   if (!tk.loadData(new XMLSerializer().serializeToString(doc))) return '';
   if (!o.wall) scoreEvenLines(tk, doc, opts);   // every line the same width: the measures shared out, no lone measure at the end
@@ -9968,6 +9981,7 @@ function engSvgs(tk, xml, verse, shift, from, to, mine = '', vnum = 0, cut = nul
     }
     ms.forEach((m, i) => { if (i < from || i > to) pt.removeChild(m); });
   }
+  scRestsFor(doc, scTranspose(doc, shift));   // (rests stay on the staff in a new key)
   const data = new XMLSerializer().serializeToString(doc), all = true;
   // a busy line that doesn't fit gets split by the engraver (leaving a short line): then it's drawn again wider
   for (let pw = Math.max(1700, Math.round(1700 * widest / 4)), tries = 0; ; pw = Math.round(pw * 1.2), tries++) {
@@ -13320,17 +13334,17 @@ $('#noteSlides').onclick = async () => {
 
 // ------------------------------------------------------------------ start
 let started = false;
-// Church-wide settings from the server (an admin sets them in Settings): the CCLI licence number, shown at the bottom right
+// Church-wide settings from the server (an admin sets them in Settings): the CCLI license number, shown at the bottom right
 // of the first slide of every song when presenting. A copy is kept on the device for presenting offline.
 let appSettings = (() => { try { return JSON.parse(localStorage.getItem('appSettings') || '{}'); } catch { return {}; } })();
 function applySettings(x) { appSettings = x || {}; try { localStorage.setItem('appSettings', JSON.stringify(appSettings)); } catch {} if (!$('#ccliIn').matches(':focus')) $('#ccliIn').textContent = appSettings.ccli || ''; if (typeof pr !== 'undefined' && pr) { prRender(); } }
 async function loadSettings() { try { const r = await api('getSettings'); if (r.ok) applySettings(r.settings); } catch {} }
-const ccliText = () => appSettings.ccli ? `CCLI Licence # ${appSettings.ccli}` : '';
+const ccliText = () => appSettings.ccli ? `CCLI License # ${appSettings.ccli}` : '';
 // a plain editable box rather than a form field, so password managers leave it alone
 $('#ccliIn').addEventListener('blur', async e => {
   const v = e.target.textContent.replace(/\s+/g, ' ').trim(); e.target.textContent = v;
   if (v === (appSettings.ccli || '')) return;
-  try { const r = await api('setSetting', { key: 'ccli', value: v }); if (!r.ok) return toast(r.error || 'Couldn\'t save that'); applySettings(r.settings); toast(v ? 'CCLI licence number saved' : 'CCLI licence number removed'); }
+  try { const r = await api('setSetting', { key: 'ccli', value: v }); if (!r.ok) return toast(r.error || 'Couldn\'t save that'); applySettings(r.settings); toast(v ? 'CCLI license number saved' : 'CCLI license number removed'); }
   catch { toast('Couldn\'t reach the server. Check your internet connection.'); }
 });
 $('#ccliIn').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); e.target.blur(); } });
