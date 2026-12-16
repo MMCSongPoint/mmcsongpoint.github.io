@@ -9120,12 +9120,16 @@ function vcFunSide(el) {
     const q = (vc.q || '').trim().toLowerCase(), done = store.get('vcStarsBy', {});
     let list = songs.filter(s => (s.parts || []).some(p => p.midi));
     if (q) list = list.filter(s => (s.title || '').toLowerCase().includes(q) || String(s.number || '') === q);
-    else { const tried = new Set(Object.keys(done).map(k => k.split('|')[0])); list = [...list.filter(s => tried.has(s.key)), ...list.filter(s => !tried.has(s.key) && knownBase(s)), ...list.filter(s => !tried.has(s.key) && !knownBase(s))]; }
+    else {   // songs you've sung, then the church's Songs We Know, then the hymnals in number order
+      const tried = new Set(Object.keys(done).map(k => k.split('|')[0])), BO = ['SFP', 'Christian Hymnal', "Zion's Praises"];
+      const rest = list.filter(s => !tried.has(s.key) && !knownBase(s)).sort((a, b) => (BO.indexOf(a.collection) + 9) % 9 - (BO.indexOf(b.collection) + 9) % 9 || (+a.number || 1e6) - (+b.number || 1e6) || a.title.localeCompare(b.title));
+      list = [...list.filter(s => tried.has(s.key)), ...list.filter(s => !tried.has(s.key) && knownBase(s)), ...rest];
+    }
     const best = key => Object.entries(done).filter(([k]) => k.split('|')[0] === key).reduce((a, [, v]) => Math.max(a, v.s), -1);
     el.innerHTML = `${vcRange() ? '' : `<div class="vctip"><b>New here?</b> Find your vocal range first (about 30 seconds): then each song picks your part and a key that fits you. <button class="pbtn" data-vgo="range">Find My Range</button></div>`}
       <p><b style="color:var(--text)">Pick a song to sing.</b> Your part scrolls by as bars, the other parts play along, and you earn up to three stars.</p>
       <input type="search" id="vcQ" placeholder="Find a song (title or number)" value="${esc(vc.q || '')}" style="width:100%;box-sizing:border-box;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--text);font:inherit">
-      <div style="display:grid;gap:4px;max-height:40vh;overflow:auto">${list.slice(0, 40).map(s => { const b = best(s.key); return `<button class="pbtn ghost" data-vsong="${esc(s.key)}" style="display:flex;justify-content:space-between;text-align:left;font-weight:500"><span>${s.number ? `<small style="color:var(--muted)">${esc(bookShort(s.collection))} ${esc(s.number)}</small> ` : ''}${esc(s.title)}</span><span style="color:#f2c94c">${b >= 0 ? vcStarText(b) : ''}</span></button>`; }).join('') || '<p>No songs with music found.</p>'}</div>`;
+      <div style="display:grid;gap:4px;max-height:40vh;overflow:auto">${list.slice(0, 40).map(s => { const b = best(s.key); return `<button class="pbtn ghost" data-vsong="${esc(s.key)}" style="display:flex;justify-content:space-between;text-align:left;font-weight:500"><span>${esc(s.title)} <small style="color:var(--muted);font-weight:400">${esc(s.number ? bookShort(s.collection) + ' ' + s.number : bookShort(s.collection))}</small></span><span style="color:#f2c94c">${b >= 0 ? vcStarText(b) : ''}</span></button>`; }).join('') || '<p>No songs with music found.</p>'}</div>`;
     const qi = $('#vcQ'); qi.oninput = () => { vc.q = qi.value; const at = qi.selectionStart; vcSide(); const n = $('#vcQ'); n.focus(); try { n.setSelectionRange(at, at); } catch {} };
     return;
   }
