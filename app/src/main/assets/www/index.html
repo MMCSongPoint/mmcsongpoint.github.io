@@ -1095,6 +1095,8 @@
   .busybox .spinner { width: 34px; height: 34px; border-radius: 50%; border: 3px solid var(--line); border-top-color: var(--accent-text); margin: 0 auto 12px; animation: spin 1s linear infinite; }
   .sheet-bg { position: fixed; inset: 0; background: var(--scrim); display: none; z-index: 70; }
   .sheet-bg.show { display: block; }
+  /* Settings › Super Admin: the Super Admin's own tools, on a screen of their own in Settings */
+  #saBox { display: none; } #sheet.sa > :not(h3):not(#saBox) { display: none !important; } #sheet.sa #saBox { display: block; }
   .sheet { position: fixed; left: 0; right: 0; bottom: 0; background: var(--panel); border-radius: 18px 18px 0 0; padding: 18px 18px calc(22px + env(safe-area-inset-bottom)); z-index: 71; transform: translateY(110%); transition: transform .2s; max-width: 900px; margin: 0 auto; max-height: calc(100vh - 44px - env(safe-area-inset-top)); max-height: calc(100dvh - 44px - env(safe-area-inset-top)); overflow-y: auto; overscroll-behavior: contain; box-sizing: border-box; }
   .sheet.show { transform: none; }
   .sheet h3 { margin: 0 0 4px; font-size: 18px; }
@@ -1867,14 +1869,18 @@
   <p id="acctLine" style="margin:0 0 4px"></p>
   <button class="act" id="usersBtn">Manage Users</button>
   <button class="act" id="logoBtn" style="display:none">Church Logo</button>
-  <button class="act" id="churchesBtn" style="display:none">Churches (Super Admin)</button>
-  <button class="act" id="appUseBtn">App Usage (Who Uses the App)</button>
-  <button class="act" id="recordsBtn">Usage Records (Delete Entries)</button>
+  <button class="act" id="saBtn" style="display:none">Super Admin ›</button>
   <button class="act" id="ssBtn" style="display:none">Import from SongSelect</button>
   <button class="act" id="sharedBtn" style="display:none">Songs Shared with Me</button>
-  <button class="act" id="sqBtn" style="display:none">Waiting for Claude</button>
-  <button class="act" id="checkBtn">Library Check (Missing Files)</button>
-  <button class="act" id="midiBtn">MIDI Review (Flag Problems)</button>
+  <div id="saBox">
+    <button class="act" id="saBack">‹ Settings</button>
+    <button class="act" id="churchesBtn" style="display:none">Churches</button>
+    <button class="act" id="appUseBtn">App Usage (Who Uses the App)</button>
+    <button class="act" id="recordsBtn">Usage Records (Delete Entries)</button>
+    <button class="act" id="sqBtn" style="display:none">Waiting for Claude</button>
+    <button class="act" id="checkBtn">Library Check (Missing Files)</button>
+    <button class="act" id="midiBtn">MIDI Review (Flag Problems)</button>
+  </div>
   <div class="act" id="ccliRow" style="display:none;align-items:center;gap:10px;justify-content:space-between"><span>CCLI Licence Number</span><span id="ccliIn" class="ccliin" contenteditable="true" role="textbox" aria-label="CCLI Licence Number" inputmode="numeric" spellcheck="false"></span></div>
   <label class="act" id="invRow" style="display:flex;align-items:center;gap:10px;justify-content:space-between;cursor:pointer" title="On the projector, songs' slides (their PowerPoint slides and drawn music) show white on black. Pictures, videos and speakers' slides stay as they are."><span>Projector: song slides white on black</span><input type="checkbox" id="engDark" style="width:20px;height:20px"></label>
   <button class="act" id="changePwBtn">Change Password</button>
@@ -7280,7 +7286,9 @@ $('#engDark').onchange = e => {   // drawn music: white on black, or black on wh
 };
 $('#lidAwake').onchange = e => { if (DESK && DESK.lid) DESK.lid(e.target.checked); toast(e.target.checked ? 'During a slideshow, closing the laptop lid won\'t put it to sleep' : 'Closing the lid works as usual again', 3500); };
 $('#projScreen').onchange = e => { if (DESK) DESK.setProjector(e.target.value); toast(e.target.value ? 'The slideshow opens on that screen' : 'The slideshow opens on the other screen', 2500); };
-function openSheet() { deskSheet(); updateSheet(); $('#sheet').classList.add('show'); $('#sheetBg').classList.add('show'); }
+function openSheet() { deskSheet(); saShow(false); updateSheet(); $('#sheet').classList.add('show'); $('#sheetBg').classList.add('show'); }
+function saShow(on) { $('#sheet').classList.toggle('sa', on); $('#sheet h3').textContent = on ? 'Super Admin' : 'Settings'; if (on) $('#sheet').scrollTop = 0; }
+$('#saBtn').onclick = () => saShow(true); $('#saBack').onclick = () => saShow(false);
 function closeSheet() { $('#sheet').classList.remove('show'); $('#sheetBg').classList.remove('show'); }
 function updateSheet() {
   const mb = N ? (N.downloadedBytes() / 1048576).toFixed(0) : 0;
@@ -8389,7 +8397,7 @@ function renderWelcome() {
   $('#checkBtn').style.display = isSuper() ? '' : 'none';
   $('#dReviewSlides').hidden = !isLibAdmin();
   $('#midiBtn').style.display = isSuper() ? '' : 'none';
-  $('#churchesBtn').style.display = isSuper() ? '' : 'none';
+  $('#churchesBtn').style.display = isSuper() ? '' : 'none'; $('#saBtn').style.display = isSuper() ? '' : 'none';
   $('#vcBtn').hidden = !isSuper();
   $('#logoBtn').style.display = isAdmin() && !signedOut() ? '' : 'none';
   $('#recordsBtn').style.display = isSuper() ? '' : 'none';
@@ -12612,6 +12620,7 @@ const sqWaiting = () => slideQueue.filter(x => x.status === 'waiting');
 function renderSqBtn() {
   const n = isSuper() ? sqWaiting().length + midiPending.length : 0, b = $('#sqBtn');
   if (b) { b.style.display = isSuper() ? '' : 'none'; b.textContent = n ? `Waiting for Claude (${n})` : 'Waiting for Claude'; }
+  const sb = $('#saBtn'); if (sb) sb.textContent = n ? `Super Admin (${n} waiting) ›` : 'Super Admin ›';
   $('#menuBtn').classList.toggle('sqdot', n > 0); $('#whoAv').classList.toggle('sqdot', n > 0);
 }
 function applySlideQueue(list, midi) {
