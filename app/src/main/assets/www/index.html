@@ -12873,9 +12873,10 @@ setTimeout(scoresFresh, 2500);   // the score list for everyone: a song with a s
 async function loadScores(fresh) { try { const r = await api('scoresIndex', fresh ? { fresh: true } : {}); if (r.ok) { applyScores(r); if ($('#checkPanel').classList.contains('show')) renderCheck(); } } catch {} }
 const CHECKS = [
   { id: 'midi', label: 'MIDI', test: s => !s.parts.some(p => p.midi) && !isTextDoc(s) },   // a MIDI for every song, SFP too
-  { id: 'sheet', label: 'Sheet Music', test: s => !s.sheets.length },
+  // a song with a score needs no sheet music or slides: its music and slides are drawn from the score
+  { id: 'sheet', label: 'Sheet Music', test: s => !s.sheets.length && !hasScoreFor(s) },
   { id: 'key', label: 'Key', test: s => !s.musicKey && !isTextDoc(s) },
-  { id: 'ppt', label: 'Slides', test: s => !s.slides.length && !isTextDoc(s) },
+  { id: 'ppt', label: 'Slides', test: s => !s.slides.length && !isTextDoc(s) && !hasScoreFor(s) },
   // the three hymnals only (SFP, Zion's Praises, Christian Hymnal)
   { id: 'score', label: 'Score', test: s => !!scoreSet && !!scoreKey(s) && !scoreSet.has(scoreKey(s)) && !isTextDoc(s) },
 ];
