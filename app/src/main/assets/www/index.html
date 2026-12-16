@@ -79,7 +79,7 @@
   #scOut .scwall { position: relative; }
   #scOut g.note.pt { color: #d32f2f; fill: #d32f2f; }
   #scOut.playing g.note.pt { color: #000; fill: #000; }
-  #scOut.playing g.note.pt.cur { color: #e00000; fill: #e00000; }
+  #scOut.playing g.note.pt.cur, #scOut.playing g.note.on { color: #e00000; fill: #e00000; }
   #scOut .scwall > img { position: absolute; inset: 0; width: 100% !important; height: 100% !important; max-width: none; margin: 0; background: transparent; }
   #scOut { overflow: hidden; }
   /* the words in Tinos: the same letter widths as Times, which Verovio spaces them by (phones have no Times) */
@@ -9019,7 +9019,9 @@ async function vcScoreFor(P) {
   }
   return verses.some(V => V.notes.length) ? { html, verses, nV } : null;
 }
-function vcScoreTimed(sc, midiNotes) {
+// the score's beats matched to the MIDI's (in order, a few extra or missing on either side skipped): which verse each
+// time through the music is, and f(score time) → MIDI time
+function scTimeMap(sc, midiNotes) {
   // the MIDI's beats (any part)
   const mo = []; for (const t of midiNotes.filter(x => x.ch !== 9).map(x => x.t).sort((a, b) => a - b)) if (!mo.length || t - mo[mo.length - 1] > 0.04) mo.push(t);
   const per = sc.verses[0].on.length, passes = Math.max(1, Math.min(12, Math.round(mo.length / Math.max(1, per))));
@@ -9050,6 +9052,10 @@ function vcScoreTimed(sc, midiNotes) {
       return ys[lo] + (x - xs[lo]) / (xs[hi] - xs[lo]) * (ys[hi] - ys[lo]);
     };
   }
+  return { f, runs, passes };
+}
+function vcScoreTimed(sc, midiNotes) {
+  const { f, runs } = scTimeMap(sc, midiNotes);
   const out = [];
   for (const { V, off } of runs) for (const x of V.notes) { const t = f(off + x.t), e = f(off + x.t + x.d); out.push({ t, d: Math.max(0.08, e - t) * 0.96, n: x.n, w: x.w, id: x.id }); }
   return out;
@@ -9584,14 +9590,16 @@ function scoreDraw(tk, xml) {
     return;
   }
   // verse 1 shows straight away; the other verses are drawn after it, one at a time
-  const first = scoreRender(tk, xml, 1, nV, out);
+  scAllV = [];   // each verse's notes and when they sound (score time), for following the music with every part
+  const scO = () => ({ part: sco.part, shift: sco.shift, wall: false, zo: sco.zo || 1, collect: (tk, raws, v) => { try { scAllV[v - 1] = scTimes(tk); } catch {} } });
+  const first = scoreRender(tk, xml, 1, nV, out, scO());
   out.innerHTML = first || '<div class="vmsg">The engraver couldn\'t read this score.</div>';
   if (!first) return;
   const me = scoreDraw.n = (scoreDraw.n || 0) + 1;
   const next = v => {
     if (scoreDraw.n !== me || !out.isConnected) return;
     if (v > nV) return scTrackStart(nV);
-    out.insertAdjacentHTML('beforeend', scoreRender(tk, xml, v, nV, out)); setTimeout(() => next(v + 1), 0);
+    out.insertAdjacentHTML('beforeend', scoreRender(tk, xml, v, nV, out, scO())); setTimeout(() => next(v + 1), 0);
   };
   setTimeout(() => next(2), 0);
 }
@@ -9627,8 +9635,46 @@ function scAlign(midi, notes) {
 // my part drawn last in each measure, so where it sings the same note as the other part on its staff (tenor and bass
 // together), its note is the one seen, not hidden under the other's
 function scOnTop(notes) { const ls = new Set(notes.map(g => g.closest('g.layer')).filter(Boolean)); for (const l of ls) l.parentNode.appendChild(l); }
+// No part picked in the player (all parts): while the MIDI plays, every note sounding is red, and the page keeps it in view
+let scAllV = [], scAll = null;
+function scTimes(tk) {
+  const tm = tk.renderToTimemap(), st = new Map(), notes = []; let len = 0;
+  for (const e of tm) { const t = e.tstamp / 1000; len = Math.max(len, t); (e.on || []).forEach(id => st.set(id, t)); (e.off || []).forEach(id => { if (st.has(id)) notes.push({ id, t: st.get(id), e: t }); }); }
+  return { len, notes: notes.sort((a, b) => a.t - b.t), on: [...new Set(tm.filter(e => e.on && e.on.length).map(e => e.tstamp / 1000))] };
+}
+function scAllStart(nV) {
+  clearInterval(scAll && scAll.timer); scAll = null;
+  const out = $('#scOut'); if (!out || sco.part || !scAllV.length || scAllV.some(V => !V)) return;
+  scAll = { out, nV, mk: null, lists: [], lit: [], timer: setInterval(scAllTick, 80) };
+}
+function scAllTick() {
+  const t = scAll, out = $('#scOut');
+  if (!t || out !== t.out || !out.isConnected) { clearInterval(t && t.timer); scAll = null; return; }
+  const p = audio && audio.isMidi && audio.midi, playing = !!(p && p.song && !p.paused && now && now.song === viewing);
+  out.classList.toggle('playing', playing);
+  const unlit = () => { t.lit.forEach(el => el.classList.remove('on')); t.lit = []; };
+  if (!playing) return unlit();
+  if (t.mk !== p.song) {
+    t.mk = p.song;
+    const { f, runs, passes } = scTimeMap({ verses: scAllV }, p.song.notes);
+    const list = rs => { const L = []; for (const { V, off } of rs) for (const x of V.notes) L.push({ a: f(off + x.t), b: f(off + x.e), id: x.id }); return L.sort((m, n) => m.a - n.a); };
+    // the MIDI played once per verse (repeat): each verse timed alone, the one playing picked by the verse number
+    t.lists = passes > 1 ? [list(runs)] : scAllV.map(V => list([{ V, off: 0 }]));
+    t.maxD = Math.max(1, ...t.lists.flat().map(x => x.b - x.a));
+  }
+  const L = t.lists.length > 1 ? t.lists[Math.min(repeatMode === 'verses' ? verseNo : 1, t.lists.length) - 1] : t.lists[0]; if (!L) return;
+  const pos = p.currentTime + 0.03; let lo = 0, hi = L.length - 1, k = -1;
+  while (lo <= hi) { const m = (lo + hi) >> 1; if (L[m].a <= pos) { k = m; lo = m + 1; } else hi = m - 1; }
+  const ids = []; for (let i = k; i >= 0 && L[i].a > pos - t.maxD; i--) if (L[i].b > pos) ids.push(L[i].id);
+  const els = ids.map(id => out.querySelector(`[id="${id}"]`)).filter(Boolean);
+  if (els.length === t.lit.length && els.every(e => t.lit.includes(e))) return;
+  unlit(); els.forEach(el => el.classList.add('on')); t.lit = els;
+  const el = els[0]; if (!el) return;
+  const body = $('#vBody'), r = el.getBoundingClientRect(), b = body.getBoundingClientRect();
+  if (r.top < b.top + 60 || r.bottom > b.bottom - 90) body.scrollBy({ top: r.top - b.top - b.height * 0.35, behavior: 'smooth' });
+}
 function scTrackStart(nV) {
-  clearInterval(scTrack && scTrack.timer); scTrack = null;
+  clearInterval(scTrack && scTrack.timer); scTrack = null; scAllStart(nV);
   const out = $('#scOut'); if (!out || !sco.part) return;
   const all = [...out.querySelectorAll('g.note[color="#000001"], g.note[color="#000002"]')]; all.forEach(g => g.classList.add('pt'));
   scOnTop(all);
