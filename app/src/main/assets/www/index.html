@@ -9549,16 +9549,11 @@ const scoreXmls = new Map(), SC_IV = ['', 'm2', 'M2', 'm3', 'M3', 'P4', 'A4'];
 // the engraver's transposing, spelled so the new key has the fewest sharps or flats (E♭ up a half step is E, not F♭):
 // each step can be named two ways, and each name moves the key signature by so many fifths
 const SC_IVS = [[], [['m2', -5], ['A1', 7]], [['M2', 2], ['d3', -10]], [['m3', -3], ['A2', 9]], [['M3', 4], ['d4', -8]], [['P4', -1], ['A3', 11]], [['A4', 6], ['d5', -6]]];
-// a rest placed on the staff (two voices on one staff: the hymnal puts it in the middle) is moved by the engraver's
-// transposing as a note would be (up a step: off the staff); so it's put that many steps the other way first
-const SC_STEPS = { A1: 0, m2: 1, M2: 1, d3: 2, m3: 2, A2: 1, M3: 2, d4: 3, P4: 3, A3: 2, A4: 3, d5: 4 };
+// a rest placed on the staff (two voices on one staff: the hymnal puts it in the middle) is moved off the staff by the
+// engraver's transposing (the bass staff's above it): in a new key the rests are left for the engraver to place
 function scRestsFor(doc, iv) {
-  if (!iv) return; const k = (iv[0] === '-' ? -1 : 1) * (SC_STEPS[iv.replace('-', '')] || 0); if (!k) return;
-  for (const r of doc.getElementsByTagName('rest')) {
-    const st = r.getElementsByTagName('display-step')[0], oc = r.getElementsByTagName('display-octave')[0]; if (!st || !oc) continue;
-    const n = +oc.textContent * 7 + 'CDEFGAB'.indexOf(st.textContent.trim().toUpperCase()) - k;
-    st.textContent = 'CDEFGAB'[((n % 7) + 7) % 7]; oc.textContent = Math.floor(n / 7);
-  }
+  if (!iv) return;
+  for (const r of [...doc.getElementsByTagName('rest')]) [...r.children].forEach(c => { if (/^display-(step|octave)$/.test(c.nodeName)) r.removeChild(c); });
 }
 function scTranspose(doc, shift) {
   if (!shift) return '';
