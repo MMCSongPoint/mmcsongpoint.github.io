@@ -9710,7 +9710,7 @@ function scoreRender(tk, xml, verse, nV, out, o) {
   const W = Math.max(280, (out.clientWidth || 360) / (o.zo || 1)), base = { minLastJustification: 0.8, footer: 'none', header: 'none', breaks: 'auto', lyricSize: !o.wall && W < 600 ? 3.6 : 4.2,   // a phone: the words a little smaller, or they run together
     spacingStaff: 6, pageMarginLeft: 20, pageMarginRight: 20, pageMarginTop: 20, pageMarginBottom: 20 };
   // pageWidth is the music's own width (about 250 a measure); scale only sets how big that's drawn
-  const units = o.wall ? 1920 : Math.round(Math.min(2400, Math.max(900, W * 2.2)));
+  const units = o.wall ? 1920 : Math.round(Math.min(2400 / (o.zo || 1), Math.max(900, W * 2.2)));   // (zoomed out: wider, more on a line)
   const opts = o.wall ? { ...base, pageWidth: units, pageHeight: Math.round(units * 9 / 16), scale: 50, adjustPageHeight: true }
     : { ...base, pageWidth: units, pageHeight: 60000, scale: Math.max(10, Math.round(W / units * 100)), adjustPageHeight: true };
   opts.transpose = scTranspose(doc, o.shift);   // always set: the engraver keeps the last one otherwise
