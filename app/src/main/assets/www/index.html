@@ -9140,6 +9140,17 @@ $('#vcSide').addEventListener('click', e => {
     const score = doc.documentElement; if (score.nodeName !== 'score-partwise') return doc;
     const parts = kids(score, 'part'), list = kid(score, 'part-list'), names = {};
     kids(list, 'score-part').forEach(sp => { names[sp.getAttribute('id')] = txt(sp, 'part-name'); });
+    // a sharp, flat or natural already in force in the measure isn't printed again on the next notes of that pitch
+    // (a score with D♯ marked on all four D's of a bar: one ♯, on the first)
+    for (const pt of parts) for (const m of kids(pt, 'measure')) {
+      const seen = new Map();
+      for (const n of kids(m, 'note')) {
+        const pi = kid(n, 'pitch'); if (!pi) continue;
+        const k = txt(pi, 'step') + txt(pi, 'octave'), al = +(txt(pi, 'alter') || 0), acc = kid(n, 'accidental');
+        if (acc && seen.get(k) === al && acc.getAttribute('parentheses') !== 'yes' && acc.getAttribute('cautionary') !== 'yes') n.removeChild(acc);
+        seen.set(k, al);
+      }
+    }
     const role = id => { const n = (names[id] || '').toLowerCase(); return /sop|treble|melody|lead/.test(n) ? 'S' : /alto/.test(n) ? 'A' : /ten/.test(n) ? 'T' : /bass|bari/.test(n) ? 'B' : ''; };
     const by = { S: [], A: [], T: [], B: [] }; parts.forEach(p => { const r = role(p.getAttribute('id')); if (r) by[r].push(p); });
     if (!by.S.length || !(by.A.length || by.T.length || by.B.length)) {   // not SATB (a melody line): as it is, without its part's name or the tempo mark
