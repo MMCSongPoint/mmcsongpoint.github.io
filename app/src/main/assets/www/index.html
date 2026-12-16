@@ -9654,7 +9654,9 @@ function scTrackTick() {
 // The Music tab's lines: as many as the engraver needs, with the measures shared out among them by how much is in each
 // (notes and words), and the last line stretched to the full width like the others.
 function scoreEvenLines(tk, doc, opts) {
-  let lines = 0; for (let i = 1; i <= tk.getPageCount(); i++) lines += (tk.renderToSVG(i).match(/class="system"/g) || []).length;
+  // the engraver's own lines first: how many, and the measures on each (no line may end up fuller than its fullest)
+  const sysM = []; for (let i = 1; i <= tk.getPageCount(); i++) tk.renderToSVG(i).split('class="system"').slice(1).forEach(p => sysM.push((p.match(/class="measure"/g) || []).length));
+  let lines = sysM.length;
   const parts = [...doc.getElementsByTagName('part')], ms = pt => [...pt.children].filter(e => e.nodeName === 'measure');
   const first = parts[0] ? ms(parts[0]) : []; if (lines < 2 || first.length < 3) return;
   const w = first.map((m, i) => {   // how full a measure is: its notes (in any part) and its words
@@ -9662,8 +9664,18 @@ function scoreEvenLines(tk, doc, opts) {
     let n = 0; for (const pt of parts) { const mm = ms(pt)[i]; if (mm) n = Math.max(n, [...mm.getElementsByTagName('note')].filter(x => !x.getElementsByTagName('chord').length && !x.getElementsByTagName('rest').length).length); }
     return 2 + n + m.getElementsByTagName('lyric').length * 0.3;
   });
-  const total = w.reduce((a, b) => a + b, 0), starts = [0]; let acc = 0;
-  for (let i = 0; i < w.length && starts.length < lines; i++) { if (i > starts[starts.length - 1] && acc + w[i] / 2 >= total * starts.length / lines) starts.push(i); acc += w[i]; }
+  const total = w.reduce((a, b) => a + b, 0);
+  const autoW = []; { let k = 0; for (const c of sysM) { let t = 0; for (let j = 0; j < c && k < w.length; j++) t += w[k++]; autoW.push(t); } }
+  const cap = Math.max(...autoW), capN = Math.max(...sysM);
+  const split = L => { const st = [0]; let acc = 0; for (let i = 0; i < w.length && st.length < L; i++) { if (i > st[st.length - 1] && acc + w[i] / 2 >= total * st.length / L) st.push(i); acc += w[i]; } return st; };
+  // shared out evenly, a line mustn't get more than the engraver fitted on one (the words would run together): no more
+  // measures than its fullest line, no more music than its fullest, and the first line (clef, key and time) no more than
+  // its first. One more line if need be; else the engraver's own lines are kept
+  const fits = st => st.every((x, k) => { const e = st[k + 1] ?? w.length, t = w.slice(x, e).reduce((a, b) => a + b, 0);
+    return e - x <= capN && t <= cap * 1.02 && (k > 0 || t <= autoW[0] * 1.02); });
+  let starts = null;
+  for (let L = lines; L <= lines + 2 && L <= first.length; L++) { const st = split(L); if (st.length === L && fits(st)) { starts = st; break; } }
+  if (!starts) return;
   for (const pt of parts) { const list = ms(pt); for (const i of starts.slice(1)) { const m = list[i]; if (!m) continue;
     const pr = doc.createElementNS(m.namespaceURI, 'print'); pr.setAttribute('new-system', 'yes'); m.insertBefore(pr, m.firstChild); } }
   tk.setOptions({ ...opts, breaks: 'encoded', minLastJustification: 0 });
