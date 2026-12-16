@@ -3630,7 +3630,9 @@ $('#playerParts').addEventListener('change', e => {
 });
 $('#playerParts').addEventListener('click', e => {
   const vb = e.target.closest('[data-voice]');
-  if (vb && now) { midiFocus = vb.dataset.voice; store.set('midiFocus', midiFocus); renderPlayerParts(); return; }
+  if (vb && now) { midiFocus = vb.dataset.voice; store.set('midiFocus', midiFocus); renderPlayerParts();
+    if (vSheet === 'Score' && viewing && $('#viewer').classList.contains('show') && scFocusRole() !== sco.part) scoreShow(viewing);   // the music marks the part picked
+    return; }
   const b = e.target.closest('.pp'); if (!b || !now) return;
   const p = now.song.parts.find(x => x.id === b.dataset.id);
   if (listenGuest() && p) { listenPart = p.part; store.set('listenPart', listenPart); toast(`Your part: ${p.part}`, 1500); if (p !== now.part) { audio.pause(); playTrack(now.song, p, false, false); } listenSync(); return; }
@@ -9487,7 +9489,8 @@ $('#vcSide').addEventListener('click', e => {
   }
   // svg: Verovio's SVG text; pitchOf(id) → { pname } ; fifths: the key (after any transposing)
   function shapeSvg(svg, attrOf, fifths) {
-    const doLetter = LETTERS.indexOf(KEYS[fifths + 7][0]);
+    let ff = fifths; while (ff > 7) ff -= 12; while (ff < -7) ff += 12;   // (a key past 7 sharps or flats: its same-sounding key)
+    const doLetter = LETTERS.indexOf(KEYS[ff + 7][0]);
     let out = svg.replace(/<defs>/, '<defs>' + defs());
     // each note: <g id=".." class="note"> … <g class="notehead"><use xlink:href="#E0A4-…" … /></g> … <g class="stem">…<path d="M x y …"/>
     return out.replace(/<g id="([^"]+)" class="note"[^>]*>[\s\S]*?<g class="notehead"[^>]*>\s*<use xlink:href="#(E0A[0-4])-[^"]*"([^>]*)\/>/g, (m, id, glyph, rest) => {
@@ -9535,6 +9538,15 @@ function verovioLib() {
   return vrvP;
 }
 const scoreXmls = new Map(), SC_IV = ['', 'm2', 'M2', 'm3', 'M3', 'P4', 'A4'];
+// the engraver's transposing, spelled so the new key has the fewest sharps or flats (E♭ up a half step is E, not F♭):
+// each step can be named two ways, and each name moves the key signature by so many fifths
+const SC_IVS = [[], [['m2', -5], ['A1', 7]], [['M2', 2], ['d3', -10]], [['m3', -3], ['A2', 9]], [['M3', 4], ['d4', -8]], [['P4', -1], ['A3', 11]], [['A4', 6], ['d5', -6]]];
+function scTranspose(doc, shift) {
+  if (!shift) return '';
+  const f0 = ShapeMusic.keyFifths(doc), dir = shift < 0 ? -1 : 1, opts = SC_IVS[Math.min(6, Math.abs(shift))];
+  const best = opts.map(([n, d]) => ({ n, f: f0 + dir * d })).sort((a, b) => Math.abs(a.f) - Math.abs(b.f) || a.f - b.f)[0];
+  return (dir < 0 ? '-' : '') + best.n;
+}
 let sco = { key: '', part: store.get('scorePart', ''), shift: 0, wall: false, verse: 1 };
 // the score's key is the song's key setting (the key button, the chord sheet's −/＋): the starting note follows it, and
 // a change on any of them shows here; a song with no written key keeps its own shift
@@ -9543,13 +9555,13 @@ function scoreKeySync(s) {
   if (vSheet === 'Score' && viewing === s && $('#viewer').classList.contains('show')) scoreShow(s);
   if (pr && pr.songs[pr.si] === s && isBeta() && scoreKey(s)) prShowSong(pr.si, pr.slide);   // the wall: drawn in the new key, or back to the PowerPoint
 }
+const scFocusRole = () => /^[SATB]$/.test(midiFocus || '') ? midiFocus : SLUR_ROLE(midiFocus || '');
 async function scoreShow(s) {
   if (sco.key !== s.key) sco = { key: s.key, part: store.get('scorePart', ''), shift: 0, wall: sco.wall, verse: 1 };
-  if (sco.part && (/^[SATB]$/.test(midiFocus) ? midiFocus : SLUR_ROLE(midiFocus)) !== sco.part) { midiFocus = sco.part; store.set('midiFocus', midiFocus); renderPlayerParts(); }   // the part picked here plays louder
+  sco.part = scFocusRole();   // my part in the music: the part picked in the player (the one brought forward)
   const kb = scoreBase(s); if (kb != null) { let d = ((songKeyState(s).p - kb) % 12 + 12) % 12; if (d > 6) d -= 12; sco.shift = d; }
   const box = $('#vPages'); $('#vBody').scrollTo(0, 0);
-  box.innerHTML = `<div class="scbar">${['S', 'A', 'T', 'B'].map(p => `<button class="pbtn ghost${sco.part === p ? ' on' : ''}" data-scp="${p}" title="Show my part in colour">${p}</button>`).join('')}
-    <button class="pbtn ghost" data-sck="-1" title="Lower">−</button><span id="scKey" style="min-width:64px;text-align:center"></span><button class="pbtn ghost" data-sck="1" title="Higher">＋</button>
+  box.innerHTML = `<div class="scbar"><button class="pbtn ghost" data-sck="-1" title="Lower">−</button><span id="scKey" style="min-width:64px;text-align:center"></span><button class="pbtn ghost" data-sck="1" title="Higher">＋</button>
 </div><div id="scOut"><div class="vmsg">Loading…</div></div>`;
   try {
     const [xml, tk] = await Promise.all([scoreXmlFor(s), verovioLib()]); if (sco.wall) await prEngFont();
@@ -9701,7 +9713,7 @@ function scoreRender(tk, xml, verse, nV, out, o) {
   const units = o.wall ? 1920 : Math.round(Math.min(2400, Math.max(900, W * 2.2)));
   const opts = o.wall ? { ...base, pageWidth: units, pageHeight: Math.round(units * 9 / 16), scale: 50, adjustPageHeight: true }
     : { ...base, pageWidth: units, pageHeight: 60000, scale: Math.max(10, Math.round(W / units * 100)), adjustPageHeight: true };
-  opts.transpose = o.shift ? (o.shift < 0 ? '-' : '') + SC_IV[Math.abs(o.shift)] : '';   // always set: the engraver keeps the last one otherwise
+  opts.transpose = scTranspose(doc, o.shift);   // always set: the engraver keeps the last one otherwise
   tk.setOptions(opts);
   if (!tk.loadData(new XMLSerializer().serializeToString(doc))) return '';
   if (!o.wall) scoreEvenLines(tk, doc, opts);   // every line the same width: the measures shared out, no lone measure at the end
@@ -9915,7 +9927,7 @@ function engSvgs(tk, xml, verse, shift, from, to, mine = '', vnum = 0, cut = nul
   for (let pw = Math.max(1700, Math.round(1700 * widest / 4)), tries = 0; ; pw = Math.round(pw * 1.2), tries++) {
     // close-set lines and heavier strokes (staff lines, stems, bar lines), like a printed hymnal's slides
     tk.setOptions({ minLastJustification: 0.8, footer: 'none', header: 'none', breaks: 'encoded', lyricSize: 5.6, spacingStaff: 3, spacingSystem: 3, staffLineWidth: 0.25, stemWidth: 0.3, barLineWidth: 0.45, ledgerLineThickness: 0.3, pageMarginLeft: 30, pageMarginRight: 30, pageMarginTop: 30, pageMarginBottom: 30,
-      minLastJustification: 0, pageWidth: pw, pageHeight: 60000, scale: 40, adjustPageHeight: true, transpose: shift ? (shift < 0 ? '-' : '') + SC_IV[Math.abs(shift)] : '' });
+      minLastJustification: 0, pageWidth: pw, pageHeight: 60000, scale: 40, adjustPageHeight: true, transpose: scTranspose(doc, shift) });
     if (!tk.loadData(data)) return '';
     if (!all) { try { tk.select({ measureRange: `${from + 1}-${to + 1}` }); tk.redoLayout(); } catch {} }   // by position (a pickup measure is numbered 0)
     let lines = 0; for (let i = 1; i <= tk.getPageCount(); i++) lines += (tk.renderToSVG(i).match(/class="system"/g) || []).length;
