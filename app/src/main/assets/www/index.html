@@ -4803,7 +4803,7 @@ function deckSmall(i) {
 // the sharp copy of the picture on the main screen (pictures, or a speaker's still slides), for iPads and phones joined
 // directly: sent in pieces beside the state message (a single message that size stops an iPad's updates)
 function slideHi(i) {
-  const d = pr && pr.deck, s = pr && pr.songs[pr.si]; if (!d || !d.imgs[i] || !s || !(s.media === 'pics' || (s.deck && !s.media && !prIsLive(s)))) return null;
+  const d = pr && pr.deck, s = pr && pr.songs[pr.si]; if (!d || !d.imgs[i] || !s || !(s.media === 'pics' || d.eng || (s.deck && !s.media && !prIsLive(s)))) return null;   // (drawn music too: the tablets show the wall's slide)
   d.hiPics = d.hiPics || {}; const have = d.hiPics[i]; if (have && typeof have === 'object' && have.data !== undefined) return have.data ? have : null;
   if (!have) d.hiPics[i] = (async () => {
     let out = '';
@@ -4867,7 +4867,7 @@ function perfState() {
       nextIdx: pr.deck && pr.slide + 1 < pr.deck.imgs.length ? (pr.deck.order ? pr.deck.order[pr.slide + 1] : pr.slide + 1) : -1,
       firstIdx: pr.deck && pr.deck.order ? pr.deck.order[0] : 0,
       deckId: s.deck && !s.media && !s.upP ? prFile(s).id : '', deckSplit: s.split > 1 ? s.split : 0, fresh: pr.fresh ? 1 : 0, rev: pr.rev || 0,
-      pic: pr.blank ? '' : prShotOn(s) ? prShot.small : !pr.deck ? '' : s.media === 'pics' && pr.deck.smalls ? pr.deck.smalls[pr.slide] || '' : s.deck && !s.media && !prIsLive(s) ? deckSmall(pr.slide) : '', deckTitle: s.deck ? s.title : '', liveDeck: prIsLive(s) || s.media || s.upP ? 1 : 0, media: s.media || '',
+      pic: pr.blank ? '' : prShotOn(s) ? prShot.small : !pr.deck ? '' : s.media === 'pics' && pr.deck.smalls ? pr.deck.smalls[pr.slide] || '' : (s.deck && !s.media && !prIsLive(s)) || pr.deck.eng ? deckSmall(pr.slide) : '', deckTitle: s.deck ? s.title : '', liveDeck: prIsLive(s) || s.media || s.upP ? 1 : 0, media: s.media || '',
       view: pr.larrs && pr.larrs[s.key] ? 'list' : 'arranged', larr: pr.larrs && pr.larrs[s.key] ? pr.larrs[s.key] : null, slideNo: pr.slide, slideIdx: pr.deck && pr.deck.order ? pr.deck.order[pr.slide] : pr.slide, blank: pr.blank ? 1 : 0, slideText: pr.blank ? '' : ((pr.deck && pr.deck.texts[pr.slide]) || ''),
       slideSection: pr.blank ? '' : ((pr.deck && pr.deck.sections && pr.deck.sections[pr.slide]) || ''), eng: pr.deck && pr.deck.eng ? 1 : 0,
       // the sharp copy's name, on every route (a follower that has it keeps showing it: no flicking back to the small one)
@@ -6665,7 +6665,7 @@ function perfSlideView(st) {
   if (st.pic) { const img = box.querySelector('img'); img.src = st.pic; img.style.display = ''; box.querySelector('.spmsg').style.display = 'none'; return; }   // pictures / still speaker slides: sent along
   if (st.liveDeck) return msg(st.media ? `${st.media === 'video' ? 'A video' : st.media === 'audio' ? 'Music' : 'Pictures'} on the main screen: ${st.deckTitle || ''}` : `${st.deckTitle || 'The speaker\'s slides'} are on the main screen`);
   if (!s || !prFile(s)) return msg(s ? `No slides for “${s.title}”` : '');
-  if (st.eng) return msg(`The music${st.slideSection ? ' (' + st.slideSection + ')' : ''} is on the main screen, in the new key`);
+  if (st.eng) return msg('Getting the slide…');   // drawn music: its picture follows in a moment
   if (!deckCache.has(deckKey(s))) msg('Getting the slides…');
   prDeck(s).then(d => {
     if (pipKey !== key) return;
@@ -7750,7 +7750,7 @@ function renderNoteSongs() {
   $('#noteChords').style.display = n.songs.some(r => (songIndex.get(r.key) || {}).chords?.length) ? '' : 'none';
   $('#noteHost').style.display = n.songs.some(r => { const x = songIndex.get(r.key); return x && hasMusic(x); }) ? '' : 'none';
   $('#notePresent').style.display = !(window.Native && window.Native.isAndroid) && n.songs.some(r => (songIndex.get(r.key) || {}).slides?.length) ? '' : 'none';
-  $('#notePresentEng').style.display = isBeta() && !(window.Native && window.Native.isAndroid) && n.songs.some(r => hasScoreFor(songIndex.get(r.key))) ? '' : 'none';
+  $('#notePresentEng').style.display = 'none';   // (Present Drawn: what Present does now)
   $('#noteDelete').style.display = n.isNew || isGuest() || !isMine(n) ? 'none' : '';   // only the maker deletes it
   $('#noteEdit').style.display = canEditList(n) ? '' : 'none';
   $('#noteShare').style.display = !n.isNew && !isGuest() && isMine(n) ? '' : 'none';   // only the person who made the list shares or unshares it
@@ -9529,7 +9529,9 @@ const hasScoreFor = s => !!(s && scoreSet && scoreKey(s) && scoreSet.has(scoreKe
 // score but no approved slides (instead of a black wall)
 const prNoPpt = s => !(prFile(s) && slidesOk(prFile(s)));
 // (a song with chords and no approved slides stays chords only, unless it was added from the Closing Songs list)
-const prEngWanted = s => !!(s && !s.deck && !s.media && hasScoreFor(s) && ((prNoPpt(s) && (!prCanCO(s) || (pr && pr.drawnKeys && pr.drawnKeys[s.key]))) || (isBeta() && ((pr && pr.drawn) || prEngShift(s)))));
+// For everyone: every song with a score is drawn on the wall (in its key); songs without one (Worship Team) show their
+// PowerPoint slides
+const prEngWanted = s => !!(s && !s.deck && !s.media && hasScoreFor(s));
 async function prEngFont() {   // the slides' fonts, put inside each slide (a slide is a picture: it can't use the page's fonts)
   const get = f => fetch('fonts/' + f).then(r => r.blob()).then(b => new Promise(res => { const fr = new FileReader(); fr.onload = () => res(fr.result); fr.readAsDataURL(b); })).catch(() => '');
   if (!engFont) engFont = Promise.all(['tinos-700.woff2', 'arimo-400.woff2', 'tinos-400.woff2'].map(get)).then(([bold, sans, serif]) => (engFontData = { bold, sans, serif }));
