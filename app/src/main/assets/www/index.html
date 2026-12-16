@@ -85,7 +85,7 @@
   /* the words in Tinos: the same letter widths as Times, which Verovio spaces them by (phones have no Times) */
   @font-face { font-family: 'Score Text'; src: url(fonts/tinos-400.woff2) format('woff2'); font-weight: 400; }
   @font-face { font-family: 'Score Text'; src: url(fonts/tinos-700.woff2) format('woff2'); font-weight: 700; }
-  #scOut text, #scOut tspan { font-family: 'Score Text', 'Times New Roman', Times, serif !important; }
+  #scOut text, #scOut tspan { font-family: 'Score Text', 'Times New Roman', Times, serif !important; text-rendering: geometricPrecision; }   /* exact letter widths: small words aren't widened */
   .vcmodes { display: flex; gap: 6px; margin-bottom: 10px; overflow-x: auto; scrollbar-width: none; } .vcmodes button { flex: 1 0 auto; white-space: nowrap; padding-left: 14px; padding-right: 14px; }
   #vcPanel.vcplain .vcread, #vcPanel.vcplain #vcCanvas { display: none; }
   .vcmodes button.on { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
@@ -103,7 +103,7 @@
   #vcPanel.vcscore:not(.vcplain) #vcCanvas { height: max(200px, calc(100vh - 400px - 34vh)); }
   #vcScore > svg { width: 100%; height: auto; display: block; }
   #vcScore > small { color: #666 !important; }
-  #vcScore text, #vcScore tspan { font-family: 'Score Text', 'Times New Roman', Times, serif !important; }
+  #vcScore text, #vcScore tspan { font-family: 'Score Text', 'Times New Roman', Times, serif !important; text-rendering: geometricPrecision; }
   #vcScore g.note.pt { color: #8a1c45; fill: #8a1c45; }
   #vcScore g.note.pt.cur { color: #e00000; fill: #e00000; }
   .vcside { margin-top: 10px; display: grid; gap: 8px; } .vcside p { margin: 0; color: var(--muted); font-size: 14px; } .vcside .row { display: flex; gap: 8px; flex-wrap: wrap; } .vcside .row .pbtn { flex: 1; }
@@ -9695,7 +9695,8 @@ function scoreRender(tk, xml, verse, nV, out, o) {
     w.setAttribute('font-weight', 'bold'); w.setAttribute('enclosure', 'rectangle'); w.setAttribute('font-size', '11');
     r.parentNode.replaceChild(w, r); d.setAttribute('placement', 'above');
   }
-  const W = Math.max(280, out.clientWidth || 360), base = { minLastJustification: 0.8, footer: 'none', header: 'none', breaks: 'auto', lyricSize: 4.2, spacingStaff: 6, pageMarginLeft: 20, pageMarginRight: 20, pageMarginTop: 20, pageMarginBottom: 20 };
+  const W = Math.max(280, out.clientWidth || 360), base = { minLastJustification: 0.8, footer: 'none', header: 'none', breaks: 'auto', lyricSize: !o.wall && W < 600 ? 3.6 : 4.2,   // a phone: the words a little smaller, or they run together
+    spacingStaff: 6, pageMarginLeft: 20, pageMarginRight: 20, pageMarginTop: 20, pageMarginBottom: 20 };
   // pageWidth is the music's own width (about 250 a measure); scale only sets how big that's drawn
   const units = o.wall ? 1920 : Math.round(Math.min(2400, Math.max(900, W * 2.2)));
   const opts = o.wall ? { ...base, pageWidth: units, pageHeight: Math.round(units * 9 / 16), scale: 50, adjustPageHeight: true }
