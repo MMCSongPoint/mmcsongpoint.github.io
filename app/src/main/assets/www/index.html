@@ -3312,7 +3312,8 @@ const mp3Unchecked = s => s.parts.some(p => isAiTrack(p, s));
 // slides waiting for approval: only songs with no score (Worship Team); a song with a score is drawn from it, so its
 // PowerPoint slides aren't used and need no review
 const slidesUnchecked = s => { const f = s.slides.length && prFile(s); if (!f || slidesOk(f)) return false; try { return !hasScoreFor(s); } catch { return true; } };
-const fileChips = s => [s.sheets.length && [isTextDoc(s) ? 'Text' : 'Sheet Music'], s.chords && s.chords.length && ['Chords', aiChord(s.chords[0]) && 'AI-generated chords, please check before use'], s.parts.some(p => !p.midi) && ['MP3', s.parts.some(p => !p.midi && isAiTrack(p, s)) && 'MP3s not reviewed yet'], s.slides.length && ['Slides', slidesUnchecked(s) && 'Slides not approved yet']]
+// (no Sheet Music tag on a song with a score: its music is drawn from the score)
+const fileChips = s => [s.sheets.length && (isTextDoc(s) || !(() => { try { return hasScoreFor(s); } catch { return false; } })()) && [isTextDoc(s) ? 'Text' : 'Sheet Music'], s.chords && s.chords.length && ['Chords', aiChord(s.chords[0]) && 'AI-generated chords, please check before use'], s.parts.some(p => !p.midi) && ['MP3', s.parts.some(p => !p.midi && isAiTrack(p, s)) && 'MP3s not reviewed yet'], s.slides.length && ['Slides', slidesUnchecked(s) && 'Slides not approved yet']]
   .filter(Boolean).map(([t, w], i) => `<span class="slidechip${i ? '' : ' first'}${w ? ' warn' : ''}">${t}${w ? INFO_DOT(w) : ''}</span>`).join('');
 // On a narrow screen, tapping a song's name shows everything (title, book, what it has); tapping again folds it back.
 const openRows = new Set();
@@ -12836,6 +12837,7 @@ function applyScores(r, saved) {
   if (was.size && [...scoreMods].some(([k, m]) => was.has(k) && was.get(k) !== m)) { try { engDecks.clear(); } catch {} }
   copyMap = new Map((r.copyright || []).map(x => [scoreBook(x.book) + '|' + x.no, x]));
   try { if ($('#rvsPanel').classList.contains('show')) { rvs.queue = rvsQueue(); rvs.i = 0; rvsShow(); } } catch {}   // Review Slides open: songs that have a score drop off
+  const had = applyScores.had; applyScores.had = scoreSet.size; if (had !== scoreSet.size) setTimeout(() => { try { render(); } catch {} }, 0);   // the song list's tags (no Sheet Music on a song with a score)
 }
 { const k = store.get('scoresIdx', null); if (k) applyScores(Object.assign({}, k, { at: 1 }), true); }   // an old copy from the settings store: used, but got again
 if (window.caches) caches.open('songpoint-scores').then(c => c.match(SCORES_URL)).then(r => r && r.json()).then(k => { if (k && k.books && (k.at || 0) > scoresAt) applyScores(k, true); }).catch(() => {});
