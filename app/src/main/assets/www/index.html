@@ -97,6 +97,15 @@
   .vcbar { flex: 1; height: 10px; border-radius: 5px; background: linear-gradient(90deg, #f85149 0 15%, #d29922 15% 35%, #3fb950 35% 65%, #d29922 65% 85%, #f85149 85%); position: relative; opacity: .85; }
   .vcbar i { position: absolute; top: -5px; width: 4px; height: 20px; border-radius: 2px; background: var(--text); left: 50%; transform: translateX(-50%); transition: left .08s; }
   #vcCanvas { width: 100%; height: max(260px, calc(100vh - 380px)); display: block; border-radius: 12px; background: #0d0d0f; touch-action: none; }
+  /* singing a song with a score: its music and words above the note grid, my part in colour, the note being sung in red */
+  #vcScore { display: none; max-height: 34vh; overflow-y: auto; background: #fff; border-radius: 12px; padding: 2px 6px; margin-bottom: 8px; scrollbar-width: thin; }
+  #vcPanel.vcscore:not(.vcplain) #vcScore { display: block; }
+  #vcPanel.vcscore:not(.vcplain) #vcCanvas { height: max(200px, calc(100vh - 400px - 34vh)); }
+  #vcScore > svg { width: 100%; height: auto; display: block; }
+  #vcScore > small { color: #666 !important; }
+  #vcScore text, #vcScore tspan { font-family: 'Score Text', 'Times New Roman', Times, serif !important; }
+  #vcScore g.note.pt { color: #8a1c45; fill: #8a1c45; }
+  #vcScore g.note.pt.cur { color: #e00000; fill: #e00000; }
   .vcside { margin-top: 10px; display: grid; gap: 8px; } .vcside p { margin: 0; color: var(--muted); font-size: 14px; } .vcside .row { display: flex; gap: 8px; flex-wrap: wrap; } .vcside .row .pbtn { flex: 1; }
   .vcbig { font-size: 20px; font-weight: 700; color: var(--text) !important; }
   #brandIcon.haslogo { background: transparent center / contain no-repeat; color: transparent; }
@@ -1457,6 +1466,7 @@
   <div class="pbody">
     <div class="vcmodes"><button class="pbtn ghost on" data-vm="sing">🎵 Sing</button><button class="pbtn ghost" data-vm="warm">Warm-Up</button><button class="pbtn ghost" data-vm="games">Games</button><button class="pbtn ghost" data-vm="me">Progress</button><button class="pbtn ghost" data-vm="tools">Tools</button></div>
     <div class="vcread"><div class="vcnote" id="vcNote">–</div><div style="flex:1"><div class="vcbar"><i id="vcNeedle"></i></div><small id="vcCents" style="color:var(--muted)">Start the microphone and sing</small></div></div>
+    <div id="vcScore"></div>
     <canvas id="vcCanvas"></canvas>
     <div class="vcside" id="vcSide"></div>
   </div>
@@ -3299,7 +3309,9 @@ let limit = LIMIT_STEP;
 // a red ⓘ on the pill: MP3s not reviewed yet (AI-generated), slides not approved yet
 const INFO_DOT = t => `<i class="chipwarn" title="${t}" aria-label="${t}">i</i>`;
 const mp3Unchecked = s => s.parts.some(p => isAiTrack(p, s));
-const slidesUnchecked = s => { const f = s.slides.length && prFile(s); return !!f && !slidesOk(f); };
+// slides waiting for approval: only songs with no score (Worship Team); a song with a score is drawn from it, so its
+// PowerPoint slides aren't used and need no review
+const slidesUnchecked = s => { const f = s.slides.length && prFile(s); if (!f || slidesOk(f)) return false; try { return !hasScoreFor(s); } catch { return true; } };
 const fileChips = s => [s.sheets.length && [isTextDoc(s) ? 'Text' : 'Sheet Music'], s.chords && s.chords.length && ['Chords', aiChord(s.chords[0]) && 'AI-generated chords, please check before use'], s.parts.some(p => !p.midi) && ['MP3', s.parts.some(p => !p.midi && isAiTrack(p, s)) && 'MP3s not reviewed yet'], s.slides.length && ['Slides', slidesUnchecked(s) && 'Slides not approved yet']]
   .filter(Boolean).map(([t, w], i) => `<span class="slidechip${i ? '' : ' first'}${w ? ' warn' : ''}">${t}${w ? INFO_DOT(w) : ''}</span>`).join('');
 // On a narrow screen, tapping a song's name shows everything (title, book, what it has); tapping again folds it back.
@@ -8740,6 +8752,7 @@ function vcSide() {
   // the note grid only while there's something to sing or see (choosing a song, Progress, the Tools list: just the choices)
   const m0 = vc.mode, busy = !!(vc.sing || vc.game);
   $('#vcPanel').classList.toggle('vcplain', m0 === 'me' || m0 === 'tools' || m0 === 'cal' || (['sing', 'warm', 'games'].includes(m0) && !busy));
+  $('#vcPanel').classList.toggle('vcscore', !!(vc.sing && vc.sing.score));
   vcSideIn(); vcDraw();
   if (VC_TOOLS.includes(m0) && !$('#vcSide [data-vm-back]')) $('#vcSide').insertAdjacentHTML('afterbegin', '<button class="pbtn ghost" data-vm-back style="justify-self:start;padding:6px 12px">‹ Tools</button>');
 }
@@ -8895,6 +8908,15 @@ function vcSingDraw() {
     const on = st >= x.t && st < x.t + x.d;
     g.fillStyle = x.q != null ? (x.q >= 0.65 ? 'rgba(63,185,80,.55)' : x.q >= 0.45 ? 'rgba(210,153,34,.55)' : 'rgba(248,81,73,.45)') : on ? 'rgba(255,255,255,.85)' : 'rgba(255,255,255,.32)';
     vcRR(g, x1, Y(x.n) - row * 0.38, x2 - x1, row * 0.76, 6); g.fill();
+    if (x.w) { g.font = `${on ? 700 : 500} 14px system-ui, sans-serif`; g.textAlign = 'left'; g.textBaseline = 'top'; g.fillStyle = on ? '#fff' : 'rgba(255,255,255,.7)'; g.fillText(x.w, x1 + 2, Y(x.n) + row * 0.42 + 2); g.textBaseline = 'middle'; }
+  }
+  if (S.score) {   // the score above: the note being sung in red, kept in view
+    const cur = S.notes.find(x => x.el && st >= x.t - 0.05 && st < x.t + x.d) || null;
+    if (cur && cur.el !== S.curEl) {
+      if (S.curEl) S.curEl.classList.remove('cur'); S.curEl = cur.el; cur.el.classList.add('cur');
+      const box = $('#vcScore'), r = cur.el.getBoundingClientRect(), b = box.getBoundingClientRect();
+      if (r.top < b.top + 10 || r.bottom > b.bottom - 30) box.scrollTo({ top: box.scrollTop + r.top - b.top - b.height * 0.25, behavior: 'smooth' });
+    }
   }
   g.strokeStyle = 'rgba(255,255,255,.5)'; g.lineWidth = 2; g.beginPath(); g.moveTo(nowX, 0); g.lineTo(nowX, H); g.stroke();
   g.lineWidth = 4; g.lineCap = 'round';
@@ -8955,18 +8977,92 @@ function vcFitShift(P) {   // the key change that puts this part best inside you
   const r = vcRange(); if (!r) return 0; const ns = P.song.notes.filter(x => x.vo === P.part).map(x => x.n);
   let best = 0, bs = -1; for (let k = -7; k <= 7; k++) { const sc = ns.filter(n => n + k >= r.lo && n + k <= r.hi).length - Math.abs(k) * 0.01; if (sc > bs) { bs = sc; best = k; } } return best;
 }
+// ---- singing a song that has a score: my part's notes and words come from the score (not the MIDI's voices, which
+// can be mislabelled), shown above the grid; the score's beats are matched to the MIDI's, so they're timed as it plays
+async function vcScoreFor(P) {
+  const s = P.s; if (!hasScoreFor(s)) return null;
+  const [xml, tk] = await Promise.all([scoreXmlFor(s), verovioLib()]);
+  const nV = Math.max(1, ...[...xml.matchAll(/<lyric[^>]*\bnumber="(\d+)"/g)].map(m => +m[1]));
+  let ds = ((P.shift % 12) + 12) % 12; if (ds > 6) ds -= 12; const oct = P.shift - ds;   // drawn in the key sung (within a 4th)
+  const role = SLUR_ROLE(P.part) || 'S', W = { clientWidth: Math.max(320, ($('#vcSide') || {}).clientWidth || $('#vcPanel').clientWidth - 40) };
+  const verses = []; let html = '';
+  for (let v = 1; v <= nV; v++) {
+    html += scoreRender(tk, xml, v, nV, W, { part: role, shift: ds, wall: false, collect: (tk, raws) => {
+      const all = raws.join(''), d = new DOMParser().parseFromString(all, 'text/html'), tm = tk.renderToTimemap();
+      const onAt = new Map(), offAt = new Map(); let len = 0;   // when each note starts and ends (a tied note: the whole tie)
+      for (const e of tm) { (e.on || []).forEach(id => onAt.set(id, e.tstamp / 1000)); (e.off || []).forEach(id => offAt.set(id, e.tstamp / 1000)); len = Math.max(len, e.tstamp / 1000); }
+      const pitch = id => { try { return tk.getMIDIValuesForElement(id).pitch; } catch { return null; } };
+      const sylOf = g => { const y = g && g.querySelector('g.syl'); if (!y) return ''; let w = y.textContent.trim(); if (!w) return '';
+        try { const a = tk.getElementAttr(y.id); if (a.wordpos === 'i' || a.wordpos === 'm') w += '-'; } catch {} return w; };
+      const words = new Map();   // the words by beat (in the hymnal a word is written once, on one part's note)
+      for (const g of d.querySelectorAll('g.note')) { const t = onAt.get(g.id), w = t != null && sylOf(g); if (w && !words.has(t)) words.set(t, w); }
+      let ns = [...all.matchAll(/<g id="([^"]+)" class="note" color="#000001"/g)].map(m => m[1]).filter(id => onAt.has(id));
+      if (!ns.length) {   // a melody-only score (no parts to mark): the top note at each beat
+        const by = new Map(); for (const g of d.querySelectorAll('g.note')) { const t = onAt.get(g.id); if (t == null) continue; const p = pitch(g.id), o = by.get(t); if (p != null && (!o || p > o.p)) by.set(t, { id: g.id, p }); }
+        ns = [...by.values()].map(x => x.id);
+      }
+      const notes = ns.map(id => { const t = onAt.get(id), n = pitch(id); return n == null ? null : { id, t, d: Math.max(0.05, (offAt.get(id) || t + 0.5) - t), n: n + oct, w: sylOf(d.getElementById(id)) || words.get(t) || '' }; }).filter(Boolean).sort((a, b) => a.t - b.t);
+      verses.push({ v, len, notes, on: [...new Set(tm.filter(e => e.on && e.on.length).map(e => e.tstamp / 1000))] });
+    } });
+  }
+  return verses.some(V => V.notes.length) ? { html, verses, nV } : null;
+}
+function vcScoreTimed(sc, midiNotes) {
+  // the MIDI's beats (any part)
+  const mo = []; for (const t of midiNotes.filter(x => x.ch !== 9).map(x => x.t).sort((a, b) => a - b)) if (!mo.length || t - mo[mo.length - 1] > 0.04) mo.push(t);
+  const per = sc.verses[0].on.length, passes = Math.max(1, Math.min(12, Math.round(mo.length / Math.max(1, per))));
+  // the score's beats, played through as many times as the MIDI plays the music (verse 1, verse 2…)
+  const E = [], runs = []; let off = 0;
+  for (let p = 0; p < passes; p++) { const V = sc.verses[Math.min(p, sc.verses.length - 1)]; runs.push({ V, off }); V.on.forEach(t => E.push(off + t)); off += V.len; }
+  let f;
+  if (!mo.length || E.length < 2) f = x => x;
+  else {
+    // matched in order (a few extra or missing beats on either side are skipped), then timed between matched beats
+    const g = (mo[mo.length - 1] - mo[0]) / Math.max(0.1, E[E.length - 1] - E[0]), a = mo[0] - E[0] * g, n = E.length, m = mo.length;
+    const D = new Float32Array((n + 1) * (m + 1)).fill(Infinity), W = m + 1; D[0] = 0;
+    for (let i = 1; i <= n; i++) for (let j = 1; j <= m; j++) {
+      const c = Math.abs(mo[j - 1] - (a + g * E[i - 1]));
+      D[i * W + j] = c + Math.min(D[(i - 1) * W + j - 1], D[(i - 1) * W + j] + 0.3, D[i * W + j - 1] + 0.3);
+    }
+    const pairs = []; let i = n, j = m;
+    while (i > 0 && j > 0) {
+      const dg = D[(i - 1) * W + j - 1], up = D[(i - 1) * W + j] + 0.3, lf = D[i * W + j - 1] + 0.3;
+      if (dg <= up && dg <= lf) { pairs.push([E[i - 1], mo[j - 1]]); i--; j--; } else if (up <= lf) i--; else j--;
+    }
+    pairs.reverse(); const xs = [], ys = [];
+    for (const [x, y] of pairs) if (!xs.length || (x > xs[xs.length - 1] && y > ys[ys.length - 1])) { xs.push(x); ys.push(y); }
+    f = x => {
+      if (xs.length < 2) return a + g * x;
+      if (x <= xs[0]) return ys[0] + (x - xs[0]) * g; if (x >= xs[xs.length - 1]) return ys[ys.length - 1] + (x - xs[xs.length - 1]) * g;
+      let lo = 0, hi = xs.length - 1; while (hi - lo > 1) { const md = (lo + hi) >> 1; if (xs[md] <= x) lo = md; else hi = md; }
+      return ys[lo] + (x - xs[lo]) / (xs[hi] - xs[lo]) * (ys[hi] - ys[lo]);
+    };
+  }
+  const out = [];
+  for (const { V, off } of runs) for (const x of V.notes) { const t = f(off + x.t), e = f(off + x.t + x.d); out.push({ t, d: Math.max(0.08, e - t) * 0.96, n: x.n, w: x.w, id: x.id }); }
+  return out;
+}
 async function vcSongGo() {
   const P = vc.pick; if (!P || !P.song) return;
+  let sc = null;
+  if (hasScoreFor(P.s)) {
+    const b = $('#vcSide [data-vf="go"]'); if (b) { b.disabled = true; b.textContent = 'Loading the music…'; }
+    try { sc = await vcScoreFor(P); } catch {}
+    if (b) { b.disabled = false; b.textContent = '▶ Start Singing'; }
+  }
   if (!(await vcStart(true))) return;
   try { if (audio && !audio.paused) audio.pause(); } catch {}
   store.set('vcPart', P.part); store.set('vcGuide', P.guide);
   const mp = new MidiPlayer(), key = 'vc:' + P.s.key + ':' + Date.now(); midiPrefetch.set(key, Promise.resolve(P.ab));
   mp.transpose = P.shift; mp.vgain = { [P.part]: P.guide ? 0.9 : 0, '*': P.guide ? 0.45 : 0.7 }; mp.forSong = P.s; mp.load(key);
-  const notes = P.song.notes.filter(x => x.vo === P.part && x.ch !== 9).map(x => ({ t: x.t, d: x.d, n: x.n + P.shift }));
+  let notes = sc ? vcScoreTimed(sc, P.song.notes) : [];
+  if (!notes.length) { sc = null; notes = P.song.notes.filter(x => x.vo === P.part && x.ch !== 9).map(x => ({ t: x.t, d: x.d, n: x.n + P.shift })); }
   const t0 = performance.now() / 1000 + 3.2;
-  const S = { kind: 'song', title: P.s.title, part: P.part, label: vcPartName(P.part) + (P.shift ? ` · key ${P.shift > 0 ? '+' : ''}${P.shift}` : ''), notes, dur: P.song.duration, mp, ci: 0, save: P.s.key + '|' + P.part,
+  const S = { kind: 'song', title: P.s.title, part: P.part, label: vcPartName(P.part) + (P.shift ? ` · key ${P.shift > 0 ? '+' : ''}${P.shift}` : ''), notes, dur: P.song.duration, mp, ci: 0, save: P.s.key + '|' + P.part, score: !!sc,
     clock: () => { const w = performance.now() / 1000; return w < t0 ? w - t0 : mp.currentTime; } };
   mp.addEventListener('ended', () => { if (vc.sing === S) vcSingEnd(); });
+  const box = $('#vcScore'); box.innerHTML = sc ? sc.html : ''; box.scrollTop = 0;
+  if (sc) for (const x of notes) { x.el = box.querySelector(`[id="${x.id}"]`); if (x.el) x.el.classList.add('pt'); }
   vcSingBegin(S);
   setTimeout(() => { if (vc.sing === S) mp.play(); }, 3200);
 }
@@ -9564,9 +9660,10 @@ function scoreEvenLines(tk, doc, opts) {
   tk.setOptions({ ...opts, breaks: 'encoded', minLastJustification: 0 });
   tk.loadData(new XMLSerializer().serializeToString(doc));
 }
-function scoreRender(tk, xml, verse, nV, out) {
+function scoreRender(tk, xml, verse, nV, out, o) {
+  o = o || { part: sco.part, shift: sco.shift, wall: sco.wall };   // the Music tab's settings, or the Vocal Coach's own
   const label = nV > 1 ? `<small style="display:block;color:var(--muted);margin:10px 2px 6px;font-weight:600">Verse ${verse}</small>` : '';
-  const doc = ShapeMusic.hymnal(new DOMParser().parseFromString(xml, 'text/xml'), { mine: sco.part, color: '#000001', tieColor: '#000002', verse });   // marked, coloured below
+  const doc = ShapeMusic.hymnal(new DOMParser().parseFromString(xml, 'text/xml'), { mine: o.part, color: '#000001', tieColor: '#000002', verse });   // marked, coloured below
   // a section mark ("Refrain") in the middle of a measure: drawn where it is (a rehearsal mark is drawn at the measure's
   // start), as bold words in a box over the note it's before
   for (const r of [...doc.getElementsByTagName('rehearsal')]) {
@@ -9579,18 +9676,19 @@ function scoreRender(tk, xml, verse, nV, out) {
   }
   const W = Math.max(280, out.clientWidth || 360), base = { minLastJustification: 0.8, footer: 'none', header: 'none', breaks: 'auto', lyricSize: 4.2, spacingStaff: 6, pageMarginLeft: 20, pageMarginRight: 20, pageMarginTop: 20, pageMarginBottom: 20 };
   // pageWidth is the music's own width (about 250 a measure); scale only sets how big that's drawn
-  const units = sco.wall ? 1920 : Math.round(Math.min(2400, Math.max(900, W * 2.2)));
-  const opts = sco.wall ? { ...base, pageWidth: units, pageHeight: Math.round(units * 9 / 16), scale: 50, adjustPageHeight: true }
+  const units = o.wall ? 1920 : Math.round(Math.min(2400, Math.max(900, W * 2.2)));
+  const opts = o.wall ? { ...base, pageWidth: units, pageHeight: Math.round(units * 9 / 16), scale: 50, adjustPageHeight: true }
     : { ...base, pageWidth: units, pageHeight: 60000, scale: Math.max(10, Math.round(W / units * 100)), adjustPageHeight: true };
-  opts.transpose = sco.shift ? (sco.shift < 0 ? '-' : '') + SC_IV[Math.abs(sco.shift)] : '';   // always set: the engraver keeps the last one otherwise
+  opts.transpose = o.shift ? (o.shift < 0 ? '-' : '') + SC_IV[Math.abs(o.shift)] : '';   // always set: the engraver keeps the last one otherwise
   tk.setOptions(opts);
   if (!tk.loadData(new XMLSerializer().serializeToString(doc))) return '';
-  if (!sco.wall) scoreEvenLines(tk, doc, opts);   // every line the same width: the measures shared out, no lone measure at the end
+  if (!o.wall) scoreEvenLines(tk, doc, opts);   // every line the same width: the measures shared out, no lone measure at the end
   const fifths = ShapeMusic.meiFifths(tk.getMEI()), pages = tk.getPageCount(), attr = id => tk.getElementAttr(id);
-  $('#scKey').textContent = (ShapeMusic.KEYS[fifths + 7] || '').replace('b', '♭').replace('#', '♯') + (sco.shift ? ` (${sco.shift > 0 ? '+' : ''}${sco.shift})` : '');
-  let html = '';
+  const ke = !o.collect && $('#scKey'); if (ke) ke.textContent = (ShapeMusic.KEYS[fifths + 7] || '').replace('b', '♭').replace('#', '♯') + (o.shift ? ` (${o.shift > 0 ? '+' : ''}${o.shift})` : '');
+  let html = ''; const raws = [];
   const fit = svg => svg.replace(/<svg([^>]*?)\swidth="([\d.]+)px"\s+height="([\d.]+)px"/, (m, a, w, h) => `<svg${a} viewBox="0 0 ${w} ${h}" data-w="${w}"`);   // scalable: a viewBox, no fixed size
-  for (let i = 1; i <= pages; i++) { const raw = tk.renderToSVG(i); scPitchOf(raw, attr); const svg = fit(ShapeMusic.shapeSvg(raw, attr, fifths)); html += sco.wall ? `<div class="scwall">${svg}</div>` : svg; }
+  for (let i = 1; i <= pages; i++) { const raw = tk.renderToSVG(i); scPitchOf(raw, attr); raws.push(raw); const svg = fit(ShapeMusic.shapeSvg(raw, attr, fifths)); html += o.wall ? `<div class="scwall">${svg}</div>` : svg; }
+  if (o.collect) o.collect(tk, raws, verse);
   return (nV > 1 ? `<small style="display:block;color:var(--muted);margin:10px 2px 6px;font-weight:600">Verse ${verse}</small>` : '') + html;
 }
 $('#vPages').addEventListener('click', e => {
@@ -12737,6 +12835,7 @@ function applyScores(r, saved) {
   const was = scoreMods; scoreMods = new Map(); for (const [b, md] of Object.entries(r.mods || {})) { const k = scoreBook(b); if (k) for (const [n, m] of Object.entries(md)) scoreMods.set(k + '|' + n, m); }
   if (was.size && [...scoreMods].some(([k, m]) => was.has(k) && was.get(k) !== m)) { try { engDecks.clear(); } catch {} }
   copyMap = new Map((r.copyright || []).map(x => [scoreBook(x.book) + '|' + x.no, x]));
+  try { if ($('#rvsPanel').classList.contains('show')) { rvs.queue = rvsQueue(); rvs.i = 0; rvsShow(); } } catch {}   // Review Slides open: songs that have a score drop off
 }
 { const k = store.get('scoresIdx', null); if (k) applyScores(Object.assign({}, k, { at: 1 }), true); }   // an old copy from the settings store: used, but got again
 if (window.caches) caches.open('songpoint-scores').then(c => c.match(SCORES_URL)).then(r => r && r.json()).then(k => { if (k && k.books && (k.at || 0) > scoresAt) applyScores(k, true); }).catch(() => {});
