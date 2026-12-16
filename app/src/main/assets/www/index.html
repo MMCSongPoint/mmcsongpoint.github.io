@@ -8994,7 +8994,7 @@ function vcVoice(ctx, n, s, d, oscs, gain = 0.2, syl = 'm') {   // a sung syllab
     vowel.forEach(([fq, lv], i) => {   // each formant: a resonance that slides open from the consonant into the vowel
       const bp = ctx.createBiquadFilter(), bg = ctx.createGain(); bp.type = 'bandpass'; bp.Q.value = fq / (i ? 110 : 80);
       bp.frequency.setValueAtTime(i ? fq * 1.15 : 260, s); bp.frequency.linearRampToValueAtTime(fq, open + 0.05);
-      bg.gain.value = lv * 3.2; o.connect(bp).connect(bg).connect(vg);
+      bg.gain.value = lv * (syl[1] === 'u' ? 5 : 9.5); o.connect(bp).connect(bg).connect(vg);
     });
     vg.connect(out);
     ng.gain.setValueAtTime(1, s); ng.gain.setValueAtTime(1, open - 0.02); ng.gain.linearRampToValueAtTime(0.12, open + 0.04);
