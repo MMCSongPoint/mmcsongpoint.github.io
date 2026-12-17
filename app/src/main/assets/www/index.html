@@ -13870,8 +13870,19 @@ $('#aiPanel').addEventListener('click', async e => {
   } else if (!j) return;
   else if (b.dataset.x === 'prev') aiPreview(j);
   else if (b.dataset.x === 'midi') aiPlayMidi(j, b);
-  else if (b.dataset.x === 'ok') { if (await go('aiScoreApprove', { id: j.id }, 'Approved: the score and MIDI are in with the others')) { $('#aiPrev').innerHTML = ''; loadScores(true); aiLoad(); } }
-  else if (b.dataset.x === 'drop') { if (!confirm(`Throw away the draft of ${j.title}?`)) return; if (await go('aiScoreDiscard', { id: j.id })) { $('#aiPrev').innerHTML = ''; aiLoad(); } }
+  // approve / discard: shown straight away (the server moves the files meanwhile); put back if it can't
+  else if (b.dataset.x === 'ok' || b.dataset.x === 'drop') {
+    const ok = b.dataset.x === 'ok';
+    if (!ok && !confirm(`Throw away the draft of ${j.title}?`)) return;
+    const was = { status: j.status, done: j.done }, i = aiS.jobs.indexOf(j);
+    if (ok) { j.status = 'approved'; j.done = j.done || Date.now(); } else aiS.jobs.splice(i, 1);
+    if (aiPlay.id === j.id) aiStopMidi();
+    $('#aiPrev').innerHTML = ''; aiRender();
+    let r; try { r = await api(ok ? 'aiScoreApprove' : 'aiScoreDiscard', { id: j.id }); } catch {}
+    if (!r || !r.ok) { Object.assign(j, was); if (!ok) aiS.jobs.splice(i, 0, j); aiRender(); toast((r && r.error) || 'Couldn\'t do that', 4500); return; }
+    if (ok) { toast('Approved: the score and MIDI are in with the others', 3000); loadScores(true).then(() => aiRender()); }
+    aiLoad(true);
+  }
   else if (b.dataset.x === 'again') { b.disabled = true; b.textContent = 'Reading the PDF…'; let r; try { r = await aiStartScore({ fileId: j.pdf, title: j.title, book: j.book }); } catch {}
     if (r && r.ok) { toast('Started again', 3000); await api('aiScoreDiscard', { id: j.id }).catch(() => {}); aiLoad(); } else { toast((r && r.error) || 'Couldn\'t start it', 4500); aiRender(); } }
 });
