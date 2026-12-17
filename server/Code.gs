@@ -413,7 +413,7 @@ function activityStats_() {
 }
 
 // ------------------------------------------------------------------ request handling
-function doGet() { return json_({ ok: true, app: 'MMC SongPoint server', version: 126 }); }
+function doGet() { return json_({ ok: true, app: 'MMC SongPoint server', version: 127 }); }
 
 function doPost(e) {
   var d;
@@ -2354,7 +2354,7 @@ function shareSlideImages() { var f = folder_(SIMG); f.setSharing(DriveApp.Acces
 // saved as a draft (Hymnal Scores › _Drafts › <book>, which the app doesn't use) with a MIDI made from it (beside it: the
 // app's library would show it under Hymnal MIDI), until the Super Admin checks it and approves it (moved beside the other scores). The API key is in
 // the script's properties (ANTHROPIC_API_KEY), set from the app; never sent back.
-var AIS = 'AI Scores', AISHEAD = ['When', 'By', 'Title', 'Book', 'PDF', 'Batch', 'Status', 'Score draft', 'MIDI draft', 'Note', 'Done', 'Church', 'Tokens'];
+var AIS = 'AI Scores', AISHEAD = ['When', 'By', 'Title', 'Book', 'PDF', 'Batch', 'Status', 'Score draft', 'MIDI draft', 'Note', 'Done', 'Church', 'Tokens', 'Stage', 'Progress', 'Plan'];
 var AI_MODEL_DEFAULT = 'claude-opus-5-5';
 // each church its own key (and its own Anthropic bill): a score is made with the key of the church that started it
 function aiKey_(church) {
@@ -2378,49 +2378,84 @@ function aiApi_(church, path, method, body) {
   if (code >= 300) { var msg = text; try { msg = JSON.parse(text).error.message; } catch (e) {} throw new Error('Claude: ' + msg); }
   return text;
 }
-var AI_PROMPT = [   // the house rules: Hymnal Scores › _tools › Score creation guide.md (sections 7-8) and SongPoint › Score-making context.md
-  'Transcribe this sheet music into one MusicXML 3.1 score-partwise document. Read every bar from the page; never copy a bar because it looks like an earlier one, and never fill in the "usual" harmony. Copy exactly what is printed.',
-  '',
+// A score is made in two steps, so its progress can be followed: a first look over the whole song (its parts, key, how many
+// lines of music there are and how many measures each has, and the order it's sung in), then each line of music read on its
+// own (all at once, in one batch: the batch says how many are done). The server joins the lines and writes the song out in
+// the order it's sung (aiJoin_).
+var AI_RULES = [   // the house rules: Hymnal Scores › _tools › Score creation guide.md (sections 7-8) and SongPoint › Score-making context.md
   'Parts (only the parts the page prints):',
-  '- Two staves of four voices (treble staff: upper voice stems up, lower voice stems down; bass staff the same): four parts named exactly "Soprano", "Alto", "Tenor", "Bass" (part-name), each on one staff with one voice. Soprano and Alto in treble clef, Tenor and Bass in bass clef. Where the two voices of a staff share one notehead (stems both ways), both parts sing it. Where only one voice is printed on a staff for a passage, both parts of that staff sing it.',
+  '- Two staves of four voices (treble staff: upper voice stems up, lower voice stems down; bass staff the same): four parts named exactly "Soprano", "Alto", "Tenor", "Bass", each on one staff with one voice. Soprano and Alto in treble clef, Tenor and Bass in bass clef. Where the two voices of a staff share one notehead (stems both ways), both parts sing it. Where only one voice is printed on a staff for a passage, both parts of that staff sing it.',
   '- Fewer printed voices (for example S/A on the treble staff and one bass line): only the printed parts. A melody-only lead sheet: one part named "Soprano" (never "Melody"). Melody with a piano bass line: "Soprano" and "Bass".',
   '- Each part: one note at a time (no <chord/>). Where a part divides, keep the upper note in Soprano and Tenor and the lower note in Alto and Bass.',
-  '- Notes printed only for the accompaniment (piano-only staves, small cue notes, unworded fills) are not sung: rests instead, keeping the bar length. A SOLO passage: only the solo part sings, the others rest. Where a voice is silent, give it rests so every part has every measure.',
-  '',
-  'Reading the notes:',
+  '- Notes printed only for the accompaniment (piano-only staves, small cue notes, unworded fills) are not sung: rests instead, keeping the bar length. A SOLO passage: only the solo part sings, the others rest. Where a voice is silent, give it rests so every part has every measure.'
+];
+var AI_READ = [
+  'Reading the notes: read every bar from the page; never copy a bar because it looks like an earlier one, and never fill in the "usual" harmony.',
   '- Place every notehead against the staff lines and ledger lines, one by one; below the treble staff the first ledger line is middle C (C4), above the bass staff it is C4 too. Where two voices share a stem as a stacked pair, the upper head is the higher part and the lower head the lower part.',
   '- A curve joining two notes of different pitch is a slur (the notes are both sung, on one syllable): never turn it into a tie. Only a curve joining two notes of the same pitch is a tie.',
   '- Read each note fresh, also in a phrase that looks like one already read: the same words can start on different notes.',
-  '- Before answering, go through the song again bar by bar and check each part\'s notes against the page.',
+  '- Before answering, go through the line again measure by measure and check each part\'s notes against the page.',
   '',
   'Music:',
-  '- <divisions>12</divisions> in the first measure of every part. Every measure of every part adds up exactly to its time signature (a pickup measure: implicit="yes", and the last measure may be short to match).',
-  '- Key signature, clefs and every time signature change as printed. Accidentals as printed (<alter> plus <accidental>). Dots, triplets (<time-modification>), rests, fermatas (normal length).',
-  '- A tie holds one sound (<tie> and <tied>); a slur joins different notes (<slur>). The same pitch printed twice under one syllable is tied; it is struck again only for a new syllable.',
-  '- The printed tempo: a <direction> with <metronome> and <sound tempo="..."/> in the first measure of the first part. If none is printed, choose a fitting one.',
+  '- Every measure of every part adds up exactly to its time signature (a pickup measure: implicit="yes"; the last measure may be short to match it).',
+  '- Accidentals as printed (<alter> plus <accidental>). Dots, triplets (<time-modification>), rests, fermatas (normal length).',
+  '- A tie holds one sound (<tie> and <tied>); a slur joins different notes (<slur>). The same pitch printed twice under one syllable is tied; it is struck again only for a new syllable. A tie or slur running on from the line before, or on to the next line, is marked (its stop, or its start) on this line\'s note.',
+  '- A printed tempo: a <direction> with <metronome> and <sound tempo="..."/> where it stands, in the first part.',
   '- Chord symbols over the music: <harmony> (root, kind, bass) in the first part at the right beat.',
-  '- Section names printed in boxes (VERSE, CHORUS, BRIDGE, TAG, …): a <direction placement="above"> with <rehearsal> giving the name capitalized like "Verse", "Chorus", "Bridge", in the first part where the section starts; on each written-out pass too.',
-  '',
-  'Route: write the song out in the order it is sung, once through, as one pass. Repeats, first and second endings, D.C., D.S., To Coda and Coda are followed as printed and written out in full; the second time through, skip every bar under the "1." bracket. "Sing 3 times" is written out three times. When a repeated passage starts with a pickup, the pickup fills the rest at the end of the bar before it. No repeat signs, endings, segno or coda signs are left in the result. Leave out a separate closing Amen and segue directions.',
+  '- Section names printed in boxes (VERSE, CHORUS, BRIDGE, TAG, …): a <direction placement="above"> with <rehearsal> giving the name capitalized like "Verse", "Chorus", "Bridge", in the first part where the section starts.',
+  '- Repeat signs, first and second endings, segno and coda signs and D.S./D.C./To Coda/Fine words: as printed (<barline> with <repeat> and <ending>, <direction> with <segno>, <coda> or <words>).',
   '',
   'Words:',
-  '- Each written-out pass carries the words sung on that pass, as <lyric number="1">, with <syllabic> (single, begin, middle, end) and <text>; <extend/> for a held word. Where several lines of words stand under music that is not repeated (stacked verses with no repeat sign), keep them as <lyric number="1">, <lyric number="2">… on the same notes.',
+  '- Every line of words printed under this line of music, numbered as in the whole song: the top line of words is <lyric number="1">, the next <lyric number="2">, and so on; where only one line of words is printed, it is number 1. Each with <syllabic> (single, begin, middle, end) and <text>; <extend/> for a held word.',
   '- Put the words on every part that sings them: where the parts move together, each part gets the same words on its own notes. A part with its own rhythm or an echo gets the words printed for it; never leave a singing part wordless or borrowing another part\'s syllables unless the page prints no words for it.',
-  '- Two printed words on one note stay together on that note. Words in parentheses that are an instruction, not sung, are left out.',
-  '',
-  'Credits: <work><work-title> with the song title; <identification> with <creator type="composer"> and <creator type="lyricist"> as printed, and <rights> with the printed copyright line followed by " · Private practice copy". No layout or page information (no <print>, <defaults>, <credit>).',
-  'Answer with the MusicXML only, starting with <?xml and ending with </score-partwise>. No comments, no explanation.'
-].join('\n');
+  '- Two printed words on one note stay together on that note. Words in parentheses that are an instruction, not sung, are left out.'
+];
+var AI_PLAN = [
+  'Look over this sheet music and describe how it is laid out. Do not write out the notes.',
+  'Answer with JSON only, in this form:',
+  '{"parts":["Soprano","Alto","Tenor","Bass"],"clefs":["G","G","F","F"],"fifths":3,"mode":"major","time":"4/4","tempo":66,"pickup":false,',
+  ' "lines":[{"page":1,"line":1,"measures":4},{"page":1,"line":2,"measures":5}],',
+  ' "verses":2,"route":[{"from":1,"to":12,"words":1},{"from":5,"to":10,"words":2}],',
+  ' "composer":"…","lyricist":"…","rights":"…"}',
+  '- parts and clefs: the sung parts, by the rules below (clefs "G", "G8" for a tenor\'s treble clef with an 8, or "F"). fifths: the key signature (sharps positive, flats negative). time: the first time signature. tempo: the printed beats per minute, or a fitting one if none is printed.',
+  '- lines: every line of music (a system: all its staves together), in order, page by page and from the top of each page down, with how many measures it holds. Count a measure cut by a line\'s end once, in the line where it starts.',
+  '- pickup: true if the song starts with a pickup (an incomplete first measure): it is measure 0 and the next one is 1. Otherwise the first measure is 1. The measures are numbered straight on through every line.',
+  '- verses: the most lines of words that stand under the music anywhere.',
+  '- route: the order the song is sung, as runs of measure numbers: repeats, first and second endings (the second time through, skip the measures under the "1." bracket), D.C., D.S., To Coda and Coda followed as printed; "sing 3 times" listed three times. "words": which line of words is sung on that run (1 = the top line). Use 0 when the lines of words are stacked verses under music written once with no repeat sign (a plain hymn): then the whole song is one run and every verse stays under it. Leave out a separate closing Amen and segue directions.',
+  '- composer, lyricist and rights (the copyright line) as printed; "" if none.'
+];
+function aiLinePrompt_(plan, k) {
+  var L = plan.lines[k];
+  return ['Transcribe ONE line of music from this sheet music into a MusicXML 3.1 score-partwise document: line ' + L.line + ' on page ' + L.page +
+    ' (counting the lines of music from the top of that page), which holds measures ' + L.from + ' to ' + L.to + ' of the song. Only that line: nothing before or after it.',
+    'The song as a whole (from a first look over it): ' + JSON.stringify({ parts: plan.parts, clefs: plan.clefs, fifths: plan.fifths, mode: plan.mode, time: plan.time, verses: plan.verses }) + '.',
+    'Use exactly those parts, in that order: <score-part id="P1"> with <part-name>' + plan.parts[0] + '</part-name>, and so on. Number the measures ' + L.from + ' to ' + L.to + ' (the measure number attribute)' + (L.from === 0 ? '; measure 0 is the pickup (implicit="yes")' : '') + '.',
+    'In each part\'s first measure: <attributes> with <divisions>12</divisions>, the key and time signature in force on this line, and the part\'s clef.',
+    ''].concat(AI_RULES, [''], AI_READ, ['',
+    'No <work>, <identification>, <print>, <defaults> or <credit>.',
+    'Answer with the MusicXML only, starting with <?xml and ending with </score-partwise>. No comments, no explanation.']).join('\n');
+}
+function aiReq_(id, pdf, text, max) {
+  return { custom_id: id, params: { model: aiModel_(), max_tokens: max, messages: [{ role: 'user', content: [
+    { type: 'document', source: { type: 'base64', media_type: 'application/pdf', data: pdf } }, { type: 'text', text: text }] }] } };
+}
+function aiBatch_(church, requests) { return JSON.parse(aiApi_(church, '/v1/messages/batches', 'post', { requests: requests })).id; }
+function aiText_(res) { return (res.message.content || []).filter(function (c) { return c.type === 'text'; }).map(function (c) { return c.text; }).join(''); }
+function aiXmlOf_(text) {
+  var a = text.indexOf('<?xml'), z = text.lastIndexOf('</score-partwise>'); if (a < 0) a = text.indexOf('<score-partwise');
+  if (a < 0 || z < 0) throw new Error('the answer wasn\'t a score');
+  var xml = text.slice(a, z + '</score-partwise>'.length); XmlService.parse(xml); return xml;
+}
 function aiRows_() {
   var sh = tab_(AIS, AISHEAD), n = sh.getLastRow() - 1; if (n < 1) return [];
   return sh.getRange(2, 1, n, AISHEAD.length).getValues().map(function (r, i) {
     return { row: i + 2, when: r[0] ? new Date(r[0]).getTime() : 0, by: String(r[1]), title: String(r[2]), book: String(r[3]), pdf: String(r[4]), batch: String(r[5]),
-      status: String(r[6]), draft: String(r[7]), midi: String(r[8]), note: String(r[9]), done: r[10] ? new Date(r[10]).getTime() : 0, church: String(r[11] || HOME_CHURCH), tokens: String(r[12] || '') };
+      status: String(r[6]), draft: String(r[7]), midi: String(r[8]), note: String(r[9]), done: r[10] ? new Date(r[10]).getTime() : 0, church: String(r[11] || HOME_CHURCH), tokens: String(r[12] || ''), stage: String(r[13] || ''), progress: String(r[14] || ''), plan: String(r[15] || '') };
   });
 }
 function aiSet_(x, o) {
   var sh = tab_(AIS, AISHEAD); Object.keys(o).forEach(function (k) { x[k] = o[k]; });
-  sh.getRange(x.row, 6, 1, 6).setValues([[x.batch, x.status, x.draft, x.midi, x.note, x.done ? new Date(x.done) : '']]);
+  sh.getRange(x.row, 6, 1, 11).setValues([[x.batch, x.status, x.draft, x.midi, x.note, x.done ? new Date(x.done) : '', x.church || HOME_CHURCH, x.tokens || '', x.stage || '', x.progress || '', x.plan || '']]);
 }
 /** Starts a score: { fileId (the PDF), title, book }. */
 function aiScoreStart_(me, d) {
@@ -2431,13 +2466,10 @@ function aiScoreStart_(me, d) {
   var title = ssSafe_(d.title || f.getName().replace(/[-_]+(vocal|lead|piano|choral|satb)\b.*$/i, '').replace(/\.pdf$/i, '')), book = ssSafe_(d.book || SS_DEFAULT_BOOK) || SS_DEFAULT_BOOK;
   var open = aiRows_().filter(function (x) { return x.title === title && x.book === book && /^(waiting|ready)$/.test(x.status); })[0];
   if (open) return { ok: true, job: aiOut_(open), already: true };
-  var body = { requests: [{ custom_id: 's' + Date.now().toString(36), params: { model: aiModel_(), max_tokens: aiModel_() === AI_MODEL_DEFAULT ? 300000 : 64000,   // Opus 5.5 thinks first (always on), and that counts too: up to 300K in a batch (beta)
-     messages: [{ role: 'user', content: [
-    { type: 'document', source: { type: 'base64', media_type: 'application/pdf', data: Utilities.base64Encode(f.getBlob().getBytes()) } },
-    { type: 'text', text: AI_PROMPT + '\n\nThe song: ' + title } ] }] } }] };
-  var b = JSON.parse(aiApi_(church, '/v1/messages/batches', 'post', body));
-  var sh = tab_(AIS, AISHEAD); sh.appendRow([new Date(), me.name || me.username, title, book, f.getId(), b.id, 'waiting', '', '', '', '', church]);
-  return { ok: true, job: aiOut_({ row: sh.getLastRow(), when: Date.now(), by: me.name || me.username, title: title, book: book, pdf: f.getId(), batch: b.id, status: 'waiting', draft: '', midi: '', note: '', done: 0, church: church }) };
+  // step 1: the first look over the song (Opus 5.5 thinks first, always, and that counts toward max_tokens)
+  var id = aiBatch_(church, [aiReq_('plan', Utilities.base64Encode(f.getBlob().getBytes()), AI_PLAN.concat([''], AI_RULES, ['', 'The song: ' + title]).join('\n'), 64000)]);
+  var sh = tab_(AIS, AISHEAD); sh.appendRow([new Date(), me.name || me.username, title, book, f.getId(), id, 'waiting', '', '', '', '', church, '', 'plan', '', '']);
+  return { ok: true, job: aiOut_({ row: sh.getLastRow(), when: Date.now(), by: me.name || me.username, title: title, book: book, pdf: f.getId(), batch: id, status: 'waiting', draft: '', midi: '', note: '', done: 0, church: church, stage: 'plan', progress: '' }) };
 }
 // what a score cost, from the tokens Claude used (input/output; thinking counts as output). Batch prices (half the usual),
 // per million tokens; a model not listed shows its tokens only.
@@ -2449,10 +2481,10 @@ function aiCost_(x) {
 function aiTokens_(x, res) {
   var u = res && res.message && res.message.usage; if (!u) return;
   var inp = (u.input_tokens || 0) + (u.cache_read_input_tokens || 0) + (u.cache_creation_input_tokens || 0);
-  x.tokens = inp + '/' + (u.output_tokens || 0) + '/' + (res.message.model || aiModel_());
-  tab_(AIS, AISHEAD).getRange(x.row, 13).setValue(x.tokens);
+  var m = String(x.tokens || '').match(/^(\d+)\/(\d+)/), a = m ? +m[1] : 0, b = m ? +m[2] : 0;
+  x.tokens = (a + inp) + '/' + (b + (u.output_tokens || 0)) + '/' + (res.message.model || aiModel_());
 }
-function aiOut_(x) { return { id: x.row, when: x.when, by: x.by, title: x.title, book: x.book, pdf: x.pdf, status: x.status, draft: x.draft, midi: x.midi, note: x.note, done: x.done, church: x.church, tokens: x.tokens, cost: aiCost_(x) }; }
+function aiOut_(x) { return { id: x.row, when: x.when, by: x.by, title: x.title, book: x.book, pdf: x.pdf, status: x.status, draft: x.draft, midi: x.midi, note: x.note, done: x.done, church: x.church, tokens: x.tokens, cost: aiCost_(x), stage: x.stage || '', progress: x.progress || '' }; }
 function aiSub_(top, path) { var f = folder_(top); path.forEach(function (n) { var it = f.getFoldersByName(n); f = it.hasNext() ? it.next() : f.createFolder(n); }); return f; }
 /** Collects finished scores: each becomes a draft score (.mxl) and a draft MIDI. */
 function aiScoresPoll_() {
@@ -2461,31 +2493,161 @@ function aiScoresPoll_() {
   aiRows_().filter(function (x) { return x.status === 'waiting' && x.batch; }).forEach(function (x) {
     try {
       var b = JSON.parse(aiApi_(x.church, '/v1/messages/batches/' + x.batch));
-      if (b.processing_status !== 'ended') { if (Date.now() - x.when > 26 * 3600 * 1000) aiSet_(x, { status: 'problem', note: 'Claude didn\'t finish it in a day.' }); return; }
-      var line = aiApi_(x.church, b.results_url).split('\n').filter(String)[0], res = JSON.parse(line).result;
-      try { aiTokens_(x, res); } catch (e) {}
+      if (b.processing_status !== 'ended') {
+        var c = b.request_counts;   // the lines done so far
+        if (x.stage === 'lines' && c) { var tot = c.processing + c.succeeded + c.errored + c.canceled + c.expired, pg = (tot - c.processing) + '/' + tot; if (pg !== x.progress) aiSet_(x, { progress: pg }); }
+        if (Date.now() - x.when > 26 * 3600 * 1000) aiSet_(x, { status: 'problem', note: 'Claude didn\'t finish it in a day.' });
+        return;
+      }
+      var results = aiApi_(x.church, b.results_url).split('\n').filter(String).map(function (l) { return JSON.parse(l); });
+      results.forEach(function (r) { try { aiTokens_(x, r.result); } catch (e) {} });
+      if (x.stage === 'plan') return aiPlanDone_(x, results[0] && results[0].result);
+      if (x.stage === 'lines') { if (aiLinesDone_(x, results)) n++; return; }
+      // made in one go (before the two steps)
+      var res = results[0] && results[0].result;
       if (!res || res.type !== 'succeeded') return aiSet_(x, { status: 'problem', note: 'Claude couldn\'t do it' + (res && res.error ? ': ' + (res.error.message || res.error.type || '') : '.') });
-      var text = (res.message.content || []).filter(function (c) { return c.type === 'text'; }).map(function (c) { return c.text; }).join('');
       if (res.message.stop_reason === 'max_tokens') return aiSet_(x, { status: 'problem', note: 'The score was too long for one answer.' });
-      var a = text.indexOf('<?xml'), z = text.lastIndexOf('</score-partwise>'); if (a < 0) a = text.indexOf('<score-partwise');
-      if (a < 0 || z < 0) return aiSet_(x, { status: 'problem', note: 'Claude\'s answer wasn\'t a score.' });
-      var xml = text.slice(a, z + '</score-partwise>'.length);
-      try { XmlService.parse(xml); } catch (e) { return aiSet_(x, { status: 'problem', note: 'The score Claude wrote isn\'t valid MusicXML: ' + String(e.message || e).slice(0, 120) }); }
-      var mxl = aiMxl_(xml, x.title);
-      var sf = aiSub_('Hymnal Scores', ['_Drafts', x.book]), old = sf.getFilesByName(x.title + '.mxl'); while (old.hasNext()) old.next().setTrashed(true);
-      var sfile = sf.createFile(mxl.setName(x.title + '.mxl')), mid = '', note = '';
-      try {
-        var mf = sf, mname = x.title + ' - All parts.mid', om = mf.getFilesByName(mname); while (om.hasNext()) om.next().setTrashed(true);
-        mid = mf.createFile(Utilities.newBlob(musicXmlMidi_(xml), 'audio/midi', mname)).getId();
-      } catch (e) { note = 'No MIDI: ' + String(e.message || e).slice(0, 120); }
-      aiSet_(x, { status: 'ready', draft: sfile.getId(), midi: mid, note: note, done: Date.now() }); n++;
+      var xml; try { xml = aiXmlOf_(aiText_(res)); } catch (e) { return aiSet_(x, { status: 'problem', note: 'Claude\'s answer: ' + String(e.message || e).slice(0, 120) }); }
+      aiFinish_(x, xml); n++;
     } catch (e) { aiSet_(x, { note: String(e.message || e).slice(0, 200) }); }
   });
   return n;
 }
+/** Step 1 done: the lines of music, each read on its own (one batch). */
+function aiPlanDone_(x, res) {
+  if (!res || res.type !== 'succeeded') return aiSet_(x, { status: 'problem', note: 'Claude couldn\'t look over the song' + (res && res.error ? ': ' + (res.error.message || res.error.type || '') : '.') });
+  var plan; try { var t = aiText_(res); plan = JSON.parse(t.slice(t.indexOf('{'), t.lastIndexOf('}') + 1)); } catch (e) { return aiSet_(x, { status: 'problem', note: 'Claude\'s look over the song wasn\'t readable.' }); }
+  if (!plan.lines || !plan.lines.length || !plan.parts || !plan.parts.length) return aiSet_(x, { status: 'problem', note: 'Claude found no lines of music.' });
+  var at = plan.pickup ? 0 : 1;
+  plan.lines.forEach(function (L) { L.from = at; L.to = at + Math.max(1, +L.measures || 1) - 1; at = L.to + 1; });
+  var pdf = Utilities.base64Encode(DriveApp.getFileById(x.pdf).getBlob().getBytes());
+  var id = aiBatch_(x.church, plan.lines.map(function (L, k) { return aiReq_('L' + k, pdf, aiLinePrompt_(plan, k) + '\n\nThe song: ' + x.title, 64000); }));
+  aiSet_(x, { batch: id, stage: 'lines', progress: '0/' + plan.lines.length, plan: JSON.stringify(plan) });
+}
+/** Step 2 done: the lines joined into the song (true when there's a draft). */
+function aiLinesDone_(x, results) {
+  var plan = JSON.parse(x.plan), by = {}, bad = [], xmls = [];
+  results.forEach(function (r) { by[r.custom_id] = r.result; });
+  plan.lines.forEach(function (L, k) {
+    var res = by['L' + k];
+    try { if (!res || res.type !== 'succeeded') throw new Error(); xmls.push(aiXmlOf_(aiText_(res))); } catch (e) { bad.push(k + 1); }
+  });
+  if (bad.length) { aiSet_(x, { status: 'problem', note: 'Claude couldn\'t read line' + (bad.length > 1 ? 's ' : ' ') + bad.join(', ') + ' of ' + plan.lines.length + '.' }); return false; }
+  var xml; try { xml = aiJoin_(xmls, plan, x.title); } catch (e) { aiSet_(x, { status: 'problem', note: 'Couldn\'t join the lines: ' + String(e.message || e).slice(0, 150) }); return false; }
+  aiFinish_(x, xml); return true;
+}
+/** A finished score: saved as a draft with its MIDI. */
+function aiFinish_(x, xml) {
+  var mxl = aiMxl_(xml, x.title);
+  var sf = aiSub_('Hymnal Scores', ['_Drafts', x.book]), old = sf.getFilesByName(x.title + '.mxl'); while (old.hasNext()) old.next().setTrashed(true);
+  var sfile = sf.createFile(mxl.setName(x.title + '.mxl')), mid = '', note = '';
+  try {
+    var mname = x.title + ' - All parts.mid', om = sf.getFilesByName(mname); while (om.hasNext()) om.next().setTrashed(true);
+    mid = sf.createFile(Utilities.newBlob(musicXmlMidi_(xml), 'audio/midi', mname)).getId();
+  } catch (e) { note = 'No MIDI: ' + String(e.message || e).slice(0, 120); }
+  if (x.plan) try { var pl = JSON.parse(x.plan); if (pl.warn) note = (note ? note + ' · ' : '') + pl.warn; } catch (e) {}
+  aiSet_(x, { status: 'ready', draft: sfile.getId(), midi: mid, note: note, done: Date.now(), progress: '' });
+}
+/** The lines of music joined into one score, then written out in the order the song is sung (the plan's route): each pass
+ *  keeps the words sung on it; repeat signs, endings, segno and coda signs go. */
+function aiJoin_(xmls, plan, title) {
+  var docs = xmls.map(function (t) { return XmlService.parse(t); }), base = docs[0], root = base.getRootElement(), ns = root.getNamespace();
+  var nP = root.getChildren('part', ns).length, cols = [], nums = [];
+  for (var p = 0; p < nP; p++) cols.push([]);
+  docs.forEach(function (d, k) {
+    var r = d.getRootElement(), ps = r.getChildren('part', r.getNamespace());
+    if (ps.length !== nP) throw new Error('line ' + (k + 1) + ' has ' + ps.length + ' parts, not ' + nP);
+    var ms0 = ps[0].getChildren('measure', r.getNamespace());
+    ps.forEach(function (pt, pi) {
+      var ms = pt.getChildren('measure', r.getNamespace());
+      if (ms.length !== ms0.length) throw new Error('line ' + (k + 1) + ': the parts have different numbers of measures');
+      ms.forEach(function (m) { cols[pi].push(m.clone()); });
+    });
+    ms0.forEach(function (m, i) { var a = m.getAttribute('number'), v = a ? parseInt(a.getValue(), 10) : NaN; nums.push(isNaN(v) ? null : v); });
+  });
+  // the measure numbers: as the lines numbered them, if they run straight on; otherwise counted
+  var first = plan.pickup ? 0 : 1, ok = nums.every(function (v, i) { return v === first + i; });
+  if (!ok) { nums = nums.map(function (v, i) { return first + i; }); plan.warn = 'The lines\' measures didn\'t number straight on: the order sung may be off, check it'; }
+  var at = {}; nums.forEach(function (v, i) { at[v] = i; });
+  var last = nums[nums.length - 1], route = (plan.route || []).filter(function (r) { return r && r.from != null && r.to != null; });
+  if (!route.length) route = [{ from: first, to: last, words: 0 }];
+  var kids = function (e, n) { return e.getChildren(n, ns); }, kid = function (e, n) { return e.getChild(n, ns); };
+  var lyricNo = function (l) { var a = l.getAttribute('number'); return a ? parseInt(a.getValue(), 10) || 1 : 1; };
+  var notesOf = function (m) { return kids(m, 'note'); };
+  // the route, measure by measure
+  var seq = [];
+  route.forEach(function (r) { for (var v = Math.max(first, +r.from); v <= Math.min(last, +r.to); v++) if (at[v] != null) seq.push({ i: at[v], v: v, w: +r.words || 0 }); });
+  if (!seq.length) throw new Error('the order sung has no measures');
+  var outParts = root.getChildren('part', ns);
+  for (var pi = 0; pi < nP; pi++) {
+    var part = outParts[pi]; kids(part, 'measure').forEach(function (m) { part.removeContent(m); });
+    var lastKey = '', lastTime = '', lastClef = '';
+    seq.forEach(function (q, si) {
+      var m = cols[pi][q.i].clone(), notes = notesOf(m);
+      m.setAttribute('number', String(seq[0].v === 0 ? si : si + 1));
+      if (q.v !== 0) m.removeAttribute('implicit');
+      // words: the line sung on this pass (a measure with only one line of words keeps it)
+      if (q.w > 0) {
+        var higher = notes.some(function (n) { return kids(n, 'lyric').some(function (l) { return lyricNo(l) > 1; }); });
+        notes.forEach(function (n) { kids(n, 'lyric').forEach(function (l) {
+          var no = lyricNo(l); if (no === q.w || (!higher && no === 1)) l.setAttribute('number', '1'); else n.removeContent(l);
+        }); });
+      }
+      // repeat signs, endings, segno, coda, D.S. and the like: gone (the song is written out)
+      kids(m, 'barline').forEach(function (b) { if (kid(b, 'repeat') || kid(b, 'ending') || kid(b, 'segno') || kid(b, 'coda')) m.removeContent(b); });
+      kids(m, 'direction').forEach(function (d) {
+        var types = kids(d, 'direction-type'), jump = types.some(function (t) { return kid(t, 'segno') || kid(t, 'coda') || kids(t, 'words').some(function (w) { return /\b(d\.?\s?[sc]\.?|dal segno|da capo|to coda|coda|fine)\b/i.test(w.getText()); }); });
+        var snd = kid(d, 'sound'); if (snd) ['dalsegno', 'dacapo', 'tocoda', 'coda', 'segno', 'fine'].forEach(function (a) { snd.removeAttribute(a); });
+        if (jump) m.removeContent(d);
+      });
+      kids(m, 'sound').forEach(function (snd) { if (['dalsegno', 'dacapo', 'tocoda', 'coda', 'segno', 'fine'].some(function (a) { return snd.getAttribute(a); })) m.removeContent(snd); });
+      // a tie can't run on across a jump in the music
+      var prev = seq[si - 1], next = seq[si + 1];
+      var cut = function (n, type) { kids(n, 'tie').forEach(function (t) { if (t.getAttribute('type').getValue() === type) n.removeContent(t); });
+        var no = kid(n, 'notations'); if (no) kids(no, 'tied').forEach(function (t) { if (t.getAttribute('type').getValue() === type) no.removeContent(t); }); };
+      if (!next || next.v !== q.v + 1) { var pn = notes.filter(function (n) { return kid(n, 'pitch'); }); if (pn.length) cut(pn[pn.length - 1], 'start'); }
+      if (!prev || prev.v !== q.v - 1) { var fn = notes.filter(function (n) { return kid(n, 'pitch'); }); if (fn.length) cut(fn[0], 'stop'); }
+      // key, time and clef only where they change
+      kids(m, 'attributes').forEach(function (a) {
+        var k = kid(a, 'key'), t = kid(a, 'time'), c = kid(a, 'clef'), dv = kid(a, 'divisions');
+        var ks = k ? XmlService.getRawFormat().format(k) : '', ts = t ? XmlService.getRawFormat().format(t) : '', cs = c ? XmlService.getRawFormat().format(c) : '';
+        if (si > 0) {
+          if (k && ks === lastKey) a.removeContent(k);
+          if (t && ts === lastTime) a.removeContent(t);
+          if (c && cs === lastClef) a.removeContent(c);
+          if (dv && dv.getText() === '12') a.removeContent(dv);
+        }
+        if (k) lastKey = ks; if (t) lastTime = ts; if (c) lastClef = cs;
+        if (!a.getChildren().length) m.removeContent(a);
+      });
+      part.addContent(m);
+    });
+    // the end
+    var ms = kids(part, 'measure'), lm = ms[ms.length - 1];
+    kids(lm, 'barline').forEach(function (b) { lm.removeContent(b); });
+    lm.addContent(XmlService.createElement('barline', ns).setAttribute('location', 'right').addContent(XmlService.createElement('bar-style', ns).setText('light-heavy')));
+  }
+  // title, credits, and the tempo if no line had it
+  ['work', 'movement-title', 'identification', 'defaults', 'credit'].forEach(function (n) { kids(root, n).forEach(function (e) { root.removeContent(e); }); });
+  var idn = XmlService.createElement('identification', ns);
+  if (plan.composer) idn.addContent(XmlService.createElement('creator', ns).setAttribute('type', 'composer').setText(String(plan.composer)));
+  if (plan.lyricist) idn.addContent(XmlService.createElement('creator', ns).setAttribute('type', 'lyricist').setText(String(plan.lyricist)));
+  idn.addContent(XmlService.createElement('rights', ns).setText((plan.rights ? plan.rights + ' · ' : '') + 'Private practice copy'));
+  root.addContent(0, idn);
+  root.addContent(0, XmlService.createElement('work', ns).addContent(XmlService.createElement('work-title', ns).setText(title)));
+  var hasTempo = XmlService.getRawFormat().format(base).indexOf('tempo=') >= 0;
+  if (!hasTempo && plan.tempo) {
+    var m1 = kids(outParts[0], 'measure')[0], dir = XmlService.createElement('direction', ns).setAttribute('placement', 'above');
+    dir.addContent(XmlService.createElement('direction-type', ns).addContent(XmlService.createElement('metronome', ns)
+      .addContent(XmlService.createElement('beat-unit', ns).setText('quarter')).addContent(XmlService.createElement('per-minute', ns).setText(String(plan.tempo)))));
+    dir.addContent(XmlService.createElement('sound', ns).setAttribute('tempo', String(plan.tempo)));
+    var at0 = kid(m1, 'attributes'); m1.addContent(at0 ? m1.indexOf(at0) + 1 : 0, dir);
+  }
+  return XmlService.getRawFormat().format(base);
+}
 function aiScores_(me, d) {
   var got = 0; try { got = aiScoresPoll_(); } catch (e) {}
-  try { aiRows_().filter(function (x) { return !x.tokens && x.batch && /ready|approved|problem/.test(x.status) && aiKey_(x.church); }).slice(0, 5).forEach(function (x) {
+  try { aiRows_().filter(function (x) { return !x.tokens && !x.stage && x.batch && /ready|approved|problem/.test(x.status) && aiKey_(x.church); }).slice(0, 5).forEach(function (x) {
     var b = JSON.parse(aiApi_(x.church, '/v1/messages/batches/' + x.batch)); if (!b.results_url) return;
     aiTokens_(x, JSON.parse(aiApi_(x.church, b.results_url).split('\n').filter(String)[0]).result);
   }); } catch (e) {}

@@ -1114,6 +1114,8 @@
   .aiprog i { position: absolute; top: 0; bottom: 0; width: 35%; border-radius: 3px; background: var(--accent, #c33); animation: aiprog 1.6s ease-in-out infinite; }
   .aiprog b { position: absolute; top: 0; bottom: 0; left: 0; border-radius: 3px; background: var(--accent, #c33); transition: width 1s linear; }
   @keyframes aiprog { 0% { left: -35%; } 100% { left: 100%; } }
+  table.aidone { width: 100%; border-collapse: collapse; font-size: 14px; margin-bottom: 8px; } table.aidone th { text-align: left; font-weight: 600; color: var(--muted); font-size: 12px; padding: 4px 8px; }
+  table.aidone td { padding: 6px 8px; border-top: 1px solid var(--line, rgba(127,127,127,.25)); } table.aidone td:nth-child(n+2), table.aidone th:nth-child(n+2) { text-align: right; white-space: nowrap; }
   #saBox { display: none; } #sheet.sa > :not(h3):not(#saBox) { display: none !important; } #sheet.sa #saBox { display: block; }
   .sheet { position: fixed; left: 0; right: 0; bottom: 0; background: var(--panel); border-radius: 18px 18px 0 0; padding: 18px 18px calc(22px + env(safe-area-inset-bottom)); z-index: 71; transform: translateY(110%); transition: transform .2s; max-width: 900px; margin: 0 auto; max-height: calc(100vh - 44px - env(safe-area-inset-top)); max-height: calc(100dvh - 44px - env(safe-area-inset-top)); overflow-y: auto; overscroll-behavior: contain; box-sizing: border-box; }
   .sheet.show { transform: none; }
@@ -12958,14 +12960,22 @@ function aiRender() {
   const st = { sending: 'Starting…', waiting: 'Claude is writing it…', ready: aiS.lib ? 'Ready to check' : 'Ready: waiting for Martindale to approve it', problem: 'Problem', approved: 'Approved' };
   const row = j => `<div class="ssres" data-id="${j.id}"><b>${esc(j.title)}</b> <small>${esc(bookLabel(j.book))} · ${esc(st[j.status] || j.status)}${aiS.lib && j.church && j.church !== (auth.user && auth.user.church) ? ' · ' + esc(j.church) : ''}</small>
     ${j.status === 'waiting' || j.status === 'sending' ? (j.status === 'sending' ? `<div class="aiprog"><i></i></div><div><small>Sending the sheet music to Claude…</small></div>`
-      : (() => { const e = aiExpect(), p = aiPct(Date.now() - j.when, e.ms); return `<div class="aiprog"><b style="width:${p}%"></b></div><div><small><b>About ${p}%</b> · working for ${aiAgo(j.when)} · ${e.n ? `earlier scores took about ${aiAgo(Date.now() - e.ms)}` : 'a first guess until a score has finished'}; this page checks by itself</small></div>`; })()) : ''}
+      : (() => {
+        // two steps: Claude looks over the song (up to 10%), then reads its lines of music (the batch says how many are done)
+        const g = /^(\d+)\/(\d+)$/.exec(j.progress || ''), e = aiExpect();
+        let p, what;
+        if (j.stage === 'lines' && g) { const d = +g[1], t = +g[2]; p = Math.round(10 + 88 * d / t); what = `Step 2 of 2: ${d} of ${t} lines of music read`; }
+        else if (j.stage === 'plan') { p = Math.max(1, Math.round(aiPct(Date.now() - j.when, 4 * 60000) / 10)); what = 'Step 1 of 2: Claude is looking over the song'; }
+        else { p = aiPct(Date.now() - j.when, e.ms); what = e.n ? `earlier scores took about ${aiAgo(Date.now() - e.ms)}` : 'a first guess until a score has finished'; }
+        return `<div class="aiprog"><b style="width:${p}%"></b></div><div><small><b>${p}%</b> · ${what} · working for ${aiAgo(j.when)}; this page checks by itself</small></div>`;
+      })()) : ''}
     ${j.status === 'sending' ? '' : `<div><small>Started by ${esc(j.by)} · ${esc(aiWhen(j.when))}${j.done ? ' · done ' + esc(aiWhen(j.done)) : ''}${j.cost != null ? ` · cost about $${j.cost.toFixed(2)}` : j.tokens ? ' · ' + esc(j.tokens.split('/').slice(0, 2).map(Number).map(n => n.toLocaleString()).join(' in / ')) + ' out tokens' : ''}${j.note ? ' · ' + esc(j.note) : ''}</small></div>`}
     ${j.status === 'sending' ? '' : `<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">${j.status === 'ready' ? '<button class="pbtn ghost" data-x="prev">Preview</button>' + (j.midi ? `<button class="pbtn ghost" data-x="midi">${aiPlay.id === j.id ? '■ Stop' : '▶ Play MIDI'}</button>` : '') + (aiS.lib ? '<button class="pbtn" data-x="ok">Approve</button>' : '') : ''}
       ${j.pdf ? `<a class="pbtn ghost" href="https://drive.google.com/file/d/${esc(j.pdf)}/view" target="_blank" rel="noopener">Sheet Music</a>` : ''}
       ${j.status === 'problem' ? '<button class="pbtn ghost" data-x="again">Try Again</button>' : ''}${j.status !== 'approved' ? '<button class="pbtn ghost" data-x="drop">Discard</button>' : ''}</div>`}</div>`;
   const live = aiS.jobs.filter(j => j.status !== 'approved'), done = aiS.jobs.filter(j => j.status === 'approved').slice(0, 10), c = aiCandidates();
   $('#aiList').innerHTML = '<h3 class="sshead" style="margin-top:4px">Drafts</h3>' + (live.length ? live.map(row).join('') : '<div class="vmsg" style="padding:12px">No drafts right now.</div>')
-    + (done.length ? '<h3 class="sshead">Approved Lately</h3>' + done.map(row).join('') : '')
+    + (done.length ? '<h3 class="sshead">Approved Lately</h3><table class="aidone"><tr><th>Song</th><th>Time to make</th><th>Cost</th></tr>' + done.map(j => `<tr><td>${esc(j.title)} <small>${esc(bookLabel(j.book))}</small></td><td>${j.done && j.when ? esc(aiAgo(Date.now() - (j.done - j.when))) : ''}</td><td>${j.cost != null ? '$' + j.cost.toFixed(2) : ''}</td></tr>`).join('') + '</table>' : '')
     + `<h3 class="sshead">Songs with Sheet Music and No Score (${c.length})</h3>` + (c.length ? c.slice(0, 200).map(s => `<div class="ssres" data-song="${esc(s.key)}"><b>${esc(s.title)}</b> <small>${esc(bookLabel(s.collection))} · ${esc(aiSheet(s).name)}</small>
       <div style="margin-top:6px"><button class="pbtn ghost" data-x="make"${aiS.hasKey ? '' : ' disabled'}>Make Score</button></div></div>`).join('') : '<div class="vmsg" style="padding:12px">Every song with sheet music has a score.</div>');
 }
@@ -13003,7 +13013,7 @@ setInterval(() => {
   if (!$('#aiPanel').classList.contains('show') || document.visibilityState !== 'visible') return;
   const busy = aiS.jobs.some(j => j.status === 'waiting');
   aiTick.n = (aiTick.n || 0) + 1;
-  if (busy && aiTick.n % 3 === 0 && !aiLoad.busy) { aiLoad.busy = true; aiLoad(true).finally(() => { aiLoad.busy = false; }); }
+  if (busy && aiTick.n % 2 === 0 && !aiLoad.busy) { aiLoad.busy = true; aiLoad(true).finally(() => { aiLoad.busy = false; }); }
   else if (aiS.jobs.some(j => j.status === 'waiting' || j.status === 'sending')) aiRender();
 }, 20000);
 function aiTick() {}
