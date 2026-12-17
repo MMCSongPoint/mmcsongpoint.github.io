@@ -77,7 +77,7 @@
   #scOut .scwall { aspect-ratio: 16 / 9; background: #fff; border-radius: 6px; margin-bottom: 10px; display: flex; align-items: center; justify-content: center; overflow: hidden; }
   #scOut .scwall > svg { width: 100%; height: 100%; margin: 0; display: block; background: transparent; }
   #scOut .scwall { position: relative; }
-  #scOut g.note.pt, #scOut.onepart g.syl { color: #d32f2f; fill: #d32f2f; }
+  #scOut g.note.pt { color: #d32f2f; fill: #d32f2f; }
   g.note[color="#000003"] g.dots, g.note[color="#000003"] g.notehead, g.note[color="#000003"] g.stem, g.note[color="#000003"] g.flag { display: none; }   /* a word's carrier: nothing but its word */   /* (one part's words only: all of them its colour, wherever they sit) */
   #scOut.playing g.note.pt { color: #000; fill: #000; }
   #scOut.playing g.note.pt.cur, #scOut.playing g.note.on { color: #e00000; fill: #e00000; }
@@ -358,9 +358,6 @@
   }
   .vline { padding: 2px 14px 10px; border-bottom: 1px solid var(--line); background: var(--panel); min-width: 0; display: flex; align-items: center; gap: 10px; }
   .vline .info { flex: 1; min-width: 0; }
-  /* the Music tab: the part you sing (its notes in colour, only its words), the same part the player brings forward */
-  .vpart { display: none; flex: none; height: 34px; border-radius: 10px; border: 1px solid var(--line); background: var(--bg); color: var(--accent-text); font: inherit; font-size: 14px; font-weight: 700; padding: 0 8px; }
-  .viewer.scoremode .vpart { display: block; }
   .vline .info .title { white-space: normal; font-size: 18px; font-weight: 600; line-height: 1.3; }
   .vline .vnum { color: var(--muted); font-size: 14px; font-weight: 500; margin-left: 8px; white-space: nowrap; }
   /* bottom right, by the thumb: the key and the soprano's starting note over the zoom buttons, all the same size */
@@ -1232,7 +1229,6 @@
   </div>
   <div class="vline">
     <div class="info"><div class="title"><span id="vTitle"></span><span class="vnum" id="vSub"></span></div></div>
-    <select id="vPart" class="vpart" aria-label="Your part: its notes in colour and only its words"><option value="">All parts</option><option value="S">Soprano</option><option value="A">Alto</option><option value="T">Tenor</option><option value="B">Bass</option></select>
   </div>
   <div class="perfbar" id="perfBar"></div>
   <div class="slidepip" id="slidePip"><img alt="Current slide"><div class="spmsg"></div><button class="spfull" id="spFull" aria-label="Full screen" title="Full screen (tap the slide to show this again)"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button></div>
@@ -9688,17 +9684,13 @@ function scoreKeySync(s) {
   if (pr && pr.songs[pr.si] === s && isBeta() && scoreKey(s)) prShowSong(pr.si, pr.slide);   // the wall: drawn in the new key, or back to the PowerPoint
 }
 const scFocusRole = () => /^[SATB]$/.test(midiFocus || '') ? midiFocus : SLUR_ROLE(midiFocus || '');
-$('#vPart').addEventListener('change', e => {
-  midiFocus = e.target.value; store.set('midiFocus', midiFocus); renderPlayerParts(); e.target.blur();
-  if (vSheet === 'Score' && viewing) scoreShow(viewing);
-});
+
 async function scoreShow(s) {
   if (sco.key !== s.key) sco = { key: s.key, part: store.get('scorePart', ''), shift: 0, wall: sco.wall, verse: 1, zo: Math.min(1, zoom) };
   sco.part = scFocusRole();   // my part in the music: the part picked in the player (the one brought forward)
-  $('#vPart').value = sco.part || '';
   const kb = scoreBase(s); if (kb != null) { let d = ((songKeyState(s).p - kb) % 12 + 12) % 12; if (d > 6) d -= 12; sco.shift = d; }
   const box = $('#vPages'); $('#vBody').scrollTo(0, 0);
-  box.innerHTML = `<div id="scOut"${sco.part && !sco.wall ? ' class="onepart"' : ''}><div class="vmsg">Loading…</div></div>`;
+  box.innerHTML = `<div id="scOut"><div class="vmsg">Loading…</div></div>`;
   try {
     const [xml, tk] = await Promise.all([scoreXmlFor(s), verovioLib()]); if (sco.wall) await prEngFont();
     if (vSheet !== 'Score' || viewing !== s) return;
@@ -9780,7 +9772,7 @@ function scAllStart(nV) {
 function scAllTick() {
   const t = scAll, out = $('#scOut');
   if (!t || out !== t.out || !out.isConnected) { clearInterval(t && t.timer); scAll = null; return; }
-  const p = audio && audio.isMidi && audio.midi, playing = !!(p && p.song && !p.paused && now && now.song === viewing);
+  const p = audio && audio.isMidi && audio.midi, playing = !!(p && p.song && !p.paused && now && now.song && viewing && now.song.key === viewing.key);   // (the same song, even as another copy of it)
   out.classList.toggle('playing', playing);
   const unlit = () => { t.lit.forEach(el => el.classList.remove('on')); t.lit = []; };
   if (!playing) return unlit();
@@ -9819,7 +9811,7 @@ function scTrackNotes(song) {   // the MIDI's notes of my part, in order (the fi
 function scTrackTick() {
   const t = scTrack, out = $('#scOut');
   if (!t || !out || !out.contains(t.notes[0])) { clearInterval(t && t.timer); scTrack = null; return; }
-  const p = audio && audio.isMidi && audio.midi, playing = !!(p && p.song && !p.paused && now && now.song === viewing);
+  const p = audio && audio.isMidi && audio.midi, playing = !!(p && p.song && !p.paused && now && now.song && viewing && now.song.key === viewing.key);   // (the same song, even as another copy of it)
   out.classList.toggle('playing', playing);
   if (!playing) { if (t.cur) { t.cur.classList.remove('cur'); t.cur = null; } return; }
   if (t.mk !== p.song) {
@@ -9892,7 +9884,7 @@ function scSylAlign(raw, onAt) {
 function scoreRender(tk, xml, verse, nV, out, o) {
   o = o || { part: sco.part, shift: sco.shift, wall: sco.wall, zo: sco.zo || 1 };   // the Music tab's settings, or the Vocal Coach's own
   const label = nV > 1 ? `<small style="display:block;color:var(--muted);margin:10px 2px 6px;font-weight:600">Verse ${verse}</small>` : '';
-  const doc = ShapeMusic.hymnal(new DOMParser().parseFromString(xml, 'text/xml'), { mine: o.part, color: '#000001', tieColor: '#000002', verse, wordsOf: o.wall ? '' : o.part });   // marked, coloured below
+  const doc = ShapeMusic.hymnal(new DOMParser().parseFromString(xml, 'text/xml'), { mine: o.part, color: '#000001', tieColor: '#000002', verse, wordsOf: o.words || '' });   // (every part's words; one part's only if asked)   // marked, coloured below
   // a section mark ("Refrain") in the middle of a measure: drawn where it is (a rehearsal mark is drawn at the measure's
   // start), as bold words in a box over the note it's before
   for (const r of [...doc.getElementsByTagName('rehearsal')]) {
