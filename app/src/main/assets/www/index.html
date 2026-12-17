@@ -9493,6 +9493,25 @@ $('#vcSide').addEventListener('click', e => {
     const pe = doc.createElement('part-group'); pe.setAttribute('type', 'stop'); pe.setAttribute('number', '1'); list.appendChild(pe);
     parts.forEach(p => score.removeChild(p)); score.appendChild(P1); score.appendChild(P2);
     // the tenor's treble-8 clef has gone; the octave mark too
+    // fermatas as a hymnal prints them: over the top staff and under the bottom one, never between (a hold in any part)
+    {
+      const notesOf = m => { const out = []; let t = 0, last = 0;   // each note's start in the measure
+        for (const c of [...m.children]) {
+          if (c.nodeName === 'backup') t -= +txt(c, 'duration') || 0; else if (c.nodeName === 'forward') t += +txt(c, 'duration') || 0;
+          else if (c.nodeName === 'note') { const ch = !!kid(c, 'chord'), gr = !!kid(c, 'grace'); const at = ch ? last : t; out.push({ n: c, at, v: +(txt(c, 'voice') || 1), rest: !!kid(c, 'rest') }); if (!ch && !gr) { last = t; t += +txt(c, 'duration') || 0; } }
+        } return out; };
+      const m1 = kids(P1, 'measure'), m2 = kids(P2, 'measure');
+      m1.forEach((m, i) => {
+        const a = notesOf(m), b = m2[i] ? notesOf(m2[i]) : [], at = new Set();
+        for (const x of [...a, ...b]) for (const f of [...x.n.getElementsByTagName('fermata')]) { at.add(x.at); f.parentNode.removeChild(f); }
+        for (const t of at) for (const [list, up] of [[a, true], [b, false]]) {
+          const here = list.filter(x => x.at === t && !x.rest); if (!here.length) continue;
+          const v = up ? Math.min(...here.map(x => x.v)) : Math.max(...here.map(x => x.v)), x = here.find(y => y.v === v);
+          let no = kid(x.n, 'notations'); if (!no) { no = doc.createElement('notations'); x.n.insertBefore(no, kid(x.n, 'lyric')); }
+          const f = doc.createElement('fermata'); f.setAttribute('type', up ? 'upright' : 'inverted'); f.setAttribute('placement', up ? 'above' : 'below'); no.appendChild(f);
+        }
+      });
+    }
     return doc;
   }
   function keyFifths(doc) { const f = doc.getElementsByTagName('fifths')[0]; return f ? +f.textContent || 0 : 0; }
