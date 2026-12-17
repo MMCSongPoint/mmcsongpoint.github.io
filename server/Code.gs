@@ -413,7 +413,7 @@ function activityStats_() {
 }
 
 // ------------------------------------------------------------------ request handling
-function doGet() { return json_({ ok: true, app: 'MMC SongPoint server', version: 125 }); }
+function doGet() { return json_({ ok: true, app: 'MMC SongPoint server', version: 126 }); }
 
 function doPost(e) {
   var d;
@@ -563,6 +563,7 @@ function handle_(d) {
   if (a === 'aiScores') return aiScores_(me, d);
   if (a === 'aiScoreStart') { try { return aiScoreStart_(me, d); } catch (e) { return { ok: false, error: String(e.message || e) }; } }
   if (a === 'aiScoreDraft') return aiScoreDraft_(me, d);
+  if (a === 'aiScoreSave') return aiScoreSave_(me, d);
   if (a === 'aiScoreMidi') { var xm = aiJob_(d, me); if (!xm || !xm.midi) return { ok: false, error: 'No MIDI for that.' }; return { ok: true, data: Utilities.base64Encode(DriveApp.getFileById(xm.midi).getBlob().getBytes()) }; }
   if (a === 'aiScoreApprove') return aiScoreApprove_(me, d);
   if (a === 'aiScoreDiscard') return aiScoreDiscard_(me, d);
@@ -2386,6 +2387,12 @@ var AI_PROMPT = [   // the house rules: Hymnal Scores › _tools › Score creat
   '- Each part: one note at a time (no <chord/>). Where a part divides, keep the upper note in Soprano and Tenor and the lower note in Alto and Bass.',
   '- Notes printed only for the accompaniment (piano-only staves, small cue notes, unworded fills) are not sung: rests instead, keeping the bar length. A SOLO passage: only the solo part sings, the others rest. Where a voice is silent, give it rests so every part has every measure.',
   '',
+  'Reading the notes:',
+  '- Place every notehead against the staff lines and ledger lines, one by one; below the treble staff the first ledger line is middle C (C4), above the bass staff it is C4 too. Where two voices share a stem as a stacked pair, the upper head is the higher part and the lower head the lower part.',
+  '- A curve joining two notes of different pitch is a slur (the notes are both sung, on one syllable): never turn it into a tie. Only a curve joining two notes of the same pitch is a tie.',
+  '- Read each note fresh, also in a phrase that looks like one already read: the same words can start on different notes.',
+  '- Before answering, go through the song again bar by bar and check each part\'s notes against the page.',
+  '',
   'Music:',
   '- <divisions>12</divisions> in the first measure of every part. Every measure of every part adds up exactly to its time signature (a pickup measure: implicit="yes", and the last measure may be short to match).',
   '- Key signature, clefs and every time signature change as printed. Accidentals as printed (<alter> plus <accidental>). Dots, triplets (<time-modification>), rests, fermatas (normal length).',
@@ -2464,9 +2471,7 @@ function aiScoresPoll_() {
       if (a < 0 || z < 0) return aiSet_(x, { status: 'problem', note: 'Claude\'s answer wasn\'t a score.' });
       var xml = text.slice(a, z + '</score-partwise>'.length);
       try { XmlService.parse(xml); } catch (e) { return aiSet_(x, { status: 'problem', note: 'The score Claude wrote isn\'t valid MusicXML: ' + String(e.message || e).slice(0, 120) }); }
-      var container = '<?xml version="1.0" encoding="UTF-8"?><container><rootfiles><rootfile full-path="score.musicxml" media-type="application/vnd.recordare.musicxml+xml"/></rootfiles></container>';
-      var mxl = Utilities.zip([Utilities.newBlob('application/vnd.recordare.musicxml', 'text/plain', 'mimetype'), Utilities.newBlob(container, 'text/xml', 'META-INF/container.xml'),
-        Utilities.newBlob(xml, 'application/xml', 'score.musicxml')], x.title + '.mxl');
+      var mxl = aiMxl_(xml, x.title);
       var sf = aiSub_('Hymnal Scores', ['_Drafts', x.book]), old = sf.getFilesByName(x.title + '.mxl'); while (old.hasNext()) old.next().setTrashed(true);
       var sfile = sf.createFile(mxl.setName(x.title + '.mxl')), mid = '', note = '';
       try {
@@ -2489,6 +2494,22 @@ function aiScores_(me, d) {
     jobs: aiRows_().filter(function (x) { return x.status !== 'discarded' && (lib || x.church === mine); }).reverse().slice(0, 100).map(aiOut_) };
 }
 function aiJob_(d, me) { var id = Number(d.id); return aiRows_().filter(function (x) { return x.row === id && (!me || AI_LIB(me) || x.church === (me.church || HOME_CHURCH)); })[0]; }
+function aiMxl_(xml, title) {
+  var container = '<?xml version="1.0" encoding="UTF-8"?><container><rootfiles><rootfile full-path="score.musicxml" media-type="application/vnd.recordare.musicxml+xml"/></rootfiles></container>';
+  return Utilities.zip([Utilities.newBlob('application/vnd.recordare.musicxml', 'text/plain', 'mimetype'), Utilities.newBlob(container, 'text/xml', 'META-INF/container.xml'),
+    Utilities.newBlob(xml, 'application/xml', 'score.musicxml')], title + '.mxl');
+}
+/** A corrected draft: its score replaced and its MIDI made again. */
+function aiScoreSave_(me, d) {
+  var x = aiJob_(d, me); if (!x || x.status !== 'ready' || !x.draft) return { ok: false, error: 'Only a draft that\'s ready can be corrected.' };
+  var xml = String(d.xml || ''); try { XmlService.parse(xml); } catch (e) { return { ok: false, error: 'That isn\'t valid MusicXML.' }; }
+  var f = DriveApp.getFileById(x.draft), folder = f.getParents().next();
+  var nf = folder.createFile(aiMxl_(xml, x.title).setName(x.title + '.mxl')); f.setTrashed(true);
+  var mid = x.midi;
+  try { var mname = x.title + ' - All parts.mid', nm = folder.createFile(Utilities.newBlob(musicXmlMidi_(xml), 'audio/midi', mname)); if (x.midi) try { DriveApp.getFileById(x.midi).setTrashed(true); } catch (e) {} mid = nm.getId(); } catch (e) {}
+  aiSet_(x, { draft: nf.getId(), midi: mid, note: (x.note ? x.note + ' · ' : '') + 'corrected by ' + (me.name || me.username) });
+  return { ok: true, job: aiOut_(x) };
+}
 function aiScoreDraft_(me, d) {
   var x = aiJob_(d, me); if (!x || !x.draft) return { ok: false, error: 'No draft for that.' };
   var parts = Utilities.unzip(DriveApp.getFileById(x.draft).getBlob().setContentType('application/zip'));
