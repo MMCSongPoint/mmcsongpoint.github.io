@@ -413,7 +413,7 @@ function activityStats_() {
 }
 
 // ------------------------------------------------------------------ request handling
-function doGet() { return json_({ ok: true, app: 'MMC SongPoint server', version: 130 }); }
+function doGet() { return json_({ ok: true, app: 'MMC SongPoint server', version: 131 }); }
 
 function doPost(e) {
   var d;
@@ -2755,7 +2755,8 @@ function aiJoin_(xmls, plan, title) {
     dir.addContent(XmlService.createElement('direction-type', ns).addContent(XmlService.createElement('metronome', ns)
       .addContent(XmlService.createElement('beat-unit', ns).setText('quarter')).addContent(XmlService.createElement('per-minute', ns).setText(String(plan.tempo)))));
     dir.addContent(XmlService.createElement('sound', ns).setAttribute('tempo', String(plan.tempo)));
-    var at0 = kid(m1, 'attributes'); m1.addContent(at0 ? m1.indexOf(at0) + 1 : 0, dir);
+    // first in the measure, after its attributes (Apps Script's elements have no indexOf: the attributes are put back in front)
+    var at0 = kid(m1, 'attributes'); m1.addContent(0, dir); if (at0) { at0.detach(); m1.addContent(0, at0); }
   }
   return XmlService.getRawFormat().format(base);
 }
