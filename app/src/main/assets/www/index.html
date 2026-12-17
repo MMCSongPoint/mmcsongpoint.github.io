@@ -13694,7 +13694,8 @@ function renderSlideQueue() {
       <span style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px"><button class="pbtn ghost" id="sqTest">Send a Test</button><button class="pbtn ghost" id="sqOff">Turn Off</button></span>` : 'off. <button class="pbtn ghost" id="sqOn">Turn On</button>'}</p>`;
 }
 // ---- scores from sheet music (Claude): drafts to check, approve or throw away (Super Admin)
-let aiS = { jobs: [], hasKey: false, model: '' };
+// the last answer is kept on the device, so the screen doesn't ask for keys that are already set while it checks again
+let aiS = Object.assign({ jobs: [], hasKey: false, model: '', loaded: false }, (() => { const k = store.get('aiKeys', null); return k ? { hasKey: !!k.hasKey, hasGh: !!k.hasGh, model: k.model || '', loaded: true } : {}; })());
 // how far along a score is: estimated from how long the finished ones took (the API doesn't say). Up to 90% by the usual
 // time, then creeping towards 99% until it's done.
 function aiExpect() {
@@ -13709,12 +13710,13 @@ const aiCandidates = () => songs.filter(s => s.sheets && s.sheets.length && scor
   .sort((a, b) => String(a.collection).localeCompare(b.collection) || String(a.title).localeCompare(b.title));
 const aiSheet = s => s.sheets.find(f => /vocal|choral|satb/i.test(f.name)) || s.sheets.find(f => /lead/i.test(f.name)) || s.sheets[0];
 function aiRender() {
-  $('#aiKeyBox').innerHTML = aiS.hasKey
+  if (!aiS.loaded) $('#aiKeyBox').innerHTML = '<p class="m">Checking…</p>';
+  else $('#aiKeyBox').innerHTML = aiS.hasKey
     ? `<p class="m">Your church's Claude API key: <b>set</b> · model ${esc(aiS.model)} <button class="pbtn ghost" id="aiKeyChange">Change</button> <button class="pbtn ghost" id="aiKeyClear">Remove</button></p>`
     : `<div class="ssres"><b>Add your church's Claude API key</b><div><small>Each church uses its own key, so the scores your church starts are billed to your church's Anthropic account. From <a href="https://console.anthropic.com/settings/keys" target="_blank" rel="noopener">console.anthropic.com</a> › API Keys. It's kept on the server and never shown again. Each score uses API credits, billed by Anthropic separately from any Claude subscription (see Billing in the console).</small></div>
        <div style="display:flex;gap:6px;margin-top:8px"><input id="aiKeyIn" type="password" autocomplete="off" placeholder="sk-ant-…" style="flex:1;min-width:0"><button class="pbtn" id="aiKeySave">Save</button></div></div>`;
   // pictures of sheet music (PNG/JPG) are read by Audiveris on GitHub: the Super Admin's GitHub key starts it
-  if (isSuper()) $('#aiKeyBox').innerHTML += aiS.hasGh && !aiS.ghEdit
+  if (isSuper() && aiS.loaded) $('#aiKeyBox').innerHTML += aiS.hasGh && !aiS.ghEdit
     ? `<p class="m">GitHub key (reads pictures of sheet music): <b>set</b> <button class="pbtn ghost" id="aiGhChange">Change</button> <button class="pbtn ghost" id="aiGhClear">Remove</button></p>`
     : `<div class="ssres"><b>GitHub key, for pictures of sheet music</b><div><small>PNG and JPG sheet music is read by Audiveris (a free music reader) on GitHub, at no cost. Make a fine-grained token at <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">github.com › Settings › Developer settings</a> for the <b>MMCSongPoint/mmcsongpoint.github.io</b> repository only, with <b>Actions: Read and write</b>. Audiveris doesn't understand shape notes.</small></div>
        <div style="display:flex;gap:6px;margin-top:8px"><input id="aiGhIn" type="password" autocomplete="off" placeholder="github_pat_…" style="flex:1;min-width:0"><button class="pbtn" id="aiGhSave">Save</button></div></div>`;
@@ -13746,7 +13748,7 @@ function aiRender() {
       <div style="margin-top:6px"><button class="pbtn ghost" data-x="make"${aiS.hasKey ? '' : ' disabled'}>Make Score</button></div></div>`).join('') : '<div class="vmsg" style="padding:12px">Every song with sheet music has a score.</div>');
 }
 async function aiLoad(quiet) {
-  try { const r = await api('aiScores', {}); if (r && r.ok) { const sending = aiS.jobs.filter(j => j.status === 'sending'); aiS = r; aiS.jobs = sending.concat(r.jobs || []); if (r.got) { toast(`${r.got} new score${r.got === 1 ? '' : 's'} to check`); } } else if (!quiet) toast((r && r.error) || 'Couldn\'t check'); } catch { if (!quiet) toast('Connect to the internet to see the scores.'); }
+  try { const r = await api('aiScores', {}); if (r && r.ok) { const sending = aiS.jobs.filter(j => j.status === 'sending'); aiS = Object.assign(r, { loaded: true }); aiS.jobs = sending.concat(r.jobs || []); store.set('aiKeys', { hasKey: !!r.hasKey, hasGh: !!r.hasGh, model: r.model || '' }); if (r.got) { toast(`${r.got} new score${r.got === 1 ? '' : 's'} to check`); } } else if (!quiet) toast((r && r.error) || 'Couldn\'t check'); } catch { if (!quiet) toast('Connect to the internet to see the scores.'); }
   aiRender();
 }
 // a draft's MIDI, played here (the app's own player, as the Vocal Coach uses it)
