@@ -1,0 +1,91 @@
+name: Read sheet music picture
+
+# Reads a picture of sheet music (PNG/JPG, or a PDF page turned into one) with Audiveris, the open-source music reader,
+# and turns what it reads into SongPoint's parts (Soprano, Alto, Tenor, Bass). Started by the SongPoint server (Scores
+# from Sheet Music) for songs whose sheet music is a picture; the server collects the result (an artifact) and has
+# Claude work out the order the song is sung, as it does for SongSelect PDFs. Audiveris doesn't know shape notes.
+run-name: omr ${{ inputs.job }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      job:
+        description: 'Job id (the server''s row)'
+        required: true
+      fileId:
+        description: 'Google Drive id of the picture (or PDF)'
+        required: true
+      page:
+        description: 'For a PDF: which page (blank: all pages)'
+        required: false
+        default: ''
+
+permissions:
+  contents: read
+
+concurrency:
+  group: omr-${{ inputs.job }}
+  cancel-in-progress: true
+
+jobs:
+  read:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          sparse-checkout: tools/omr
+      - name: Install Audiveris
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -e
+          tag=$(gh release list -R Audiveris/audiveris --exclude-pre-releases -L 1 --json tagName -q '.[0].tagName')
+          echo "Audiveris $tag"
+          gh release download "$tag" -R Audiveris/audiveris -p '*ubuntu24.04*x86_64*.deb' -D /tmp/aud || gh release download "$tag" -R Audiveris/audiveris -p '*.deb' -D /tmp/aud
+          ls /tmp/aud
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq /tmp/aud/*.deb poppler-utils xvfb >/dev/null
+          dpkg -L $(dpkg-deb -f /tmp/aud/*.deb Package) | grep -iE 'bin/|\.sh$' | head -20
+      - name: Get the sheet music
+        env:
+          KEY: ${{ vars.DRIVE_KEY || 'AIzaSyAmVMlKYs-RSB0bIEzrULMdrm_ORRpai2U' }}
+        run: |
+          set -e
+          mkdir -p in out
+          meta=$(curl -sf "https://www.googleapis.com/drive/v3/files/${{ inputs.fileId }}?fields=name,mimeType&supportsAllDrives=true&key=$KEY")
+          echo "$meta"
+          curl -sfL "https://www.googleapis.com/drive/v3/files/${{ inputs.fileId }}?alt=media&supportsAllDrives=true&key=$KEY" -o in/src
+          case "$(file -b --mime-type in/src)" in
+            application/pdf)
+              if [ -n "${{ inputs.page }}" ]; then pdftoppm -r 300 -gray -png -f ${{ inputs.page }} -l ${{ inputs.page }} in/src in/page; else pdftoppm -r 300 -gray -png in/src in/page; fi
+              rm in/src ;;
+            image/png) mv in/src in/page-1.png ;;
+            image/jpeg) mv in/src in/page-1.jpg ;;
+            *) echo "Not a picture or PDF"; exit 1 ;;
+          esac
+          ls -la in
+      - name: Read it with Audiveris
+        run: |
+          set -e
+          AUD=$(ls /opt/audiveris/bin/[Aa]udiveris 2>/dev/null | head -1 || true)
+          [ -n "$AUD" ] || AUD=$(command -v audiveris || command -v Audiveris)
+          echo "using $AUD"
+          for f in in/*; do
+            xvfb-run -a "$AUD" -batch -export -output out "$f" 2>&1 | tail -40 || true
+          done
+          find out -type f | head -50
+      - name: Turn it into SongPoint's parts
+        run: |
+          pip install -q music21 >/dev/null 2>&1 || true
+          python3 tools/omr/satb.py out result || true
+          ls -la result || true
+      - uses: actions/upload-artifact@v4
+        with:
+          name: omr-${{ inputs.job }}
+          path: |
+            result/
+            out/**/*.mxl
+            out/**/*.log
+          if-no-files-found: warn
+          retention-days: 7
