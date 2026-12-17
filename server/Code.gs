@@ -413,7 +413,7 @@ function activityStats_() {
 }
 
 // ------------------------------------------------------------------ request handling
-function doGet() { return json_({ ok: true, app: 'MMC SongPoint server', version: 124 }); }
+function doGet() { return json_({ ok: true, app: 'MMC SongPoint server', version: 125 }); }
 
 function doPost(e) {
   var d;
@@ -563,6 +563,7 @@ function handle_(d) {
   if (a === 'aiScores') return aiScores_(me, d);
   if (a === 'aiScoreStart') { try { return aiScoreStart_(me, d); } catch (e) { return { ok: false, error: String(e.message || e) }; } }
   if (a === 'aiScoreDraft') return aiScoreDraft_(me, d);
+  if (a === 'aiScoreMidi') { var xm = aiJob_(d, me); if (!xm || !xm.midi) return { ok: false, error: 'No MIDI for that.' }; return { ok: true, data: Utilities.base64Encode(DriveApp.getFileById(xm.midi).getBlob().getBytes()) }; }
   if (a === 'aiScoreApprove') return aiScoreApprove_(me, d);
   if (a === 'aiScoreDiscard') return aiScoreDiscard_(me, d);
   if (a === 'ssImport') return ssImport_(me, d);   // SongSelect downloads -> chord sheet, sheet music and slides

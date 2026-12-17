@@ -12960,7 +12960,7 @@ function aiRender() {
     ${j.status === 'waiting' || j.status === 'sending' ? (j.status === 'sending' ? `<div class="aiprog"><i></i></div><div><small>Sending the sheet music to Claude…</small></div>`
       : (() => { const e = aiExpect(), p = aiPct(Date.now() - j.when, e.ms); return `<div class="aiprog"><b style="width:${p}%"></b></div><div><small><b>About ${p}%</b> · working for ${aiAgo(j.when)} · ${e.n ? `earlier scores took about ${aiAgo(Date.now() - e.ms)}` : 'a first guess until a score has finished'}; this page checks by itself</small></div>`; })()) : ''}
     ${j.status === 'sending' ? '' : `<div><small>Started by ${esc(j.by)} · ${esc(aiWhen(j.when))}${j.done ? ' · done ' + esc(aiWhen(j.done)) : ''}${j.cost != null ? ` · cost about $${j.cost.toFixed(2)}` : j.tokens ? ' · ' + esc(j.tokens.split('/').slice(0, 2).map(Number).map(n => n.toLocaleString()).join(' in / ')) + ' out tokens' : ''}${j.note ? ' · ' + esc(j.note) : ''}</small></div>`}
-    ${j.status === 'sending' ? '' : `<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">${j.status === 'ready' ? '<button class="pbtn ghost" data-x="prev">Preview</button>' + (j.midi ? `<a class="pbtn ghost" href="https://drive.google.com/file/d/${esc(j.midi)}/view" target="_blank" rel="noopener">MIDI</a>` : '') + (aiS.lib ? '<button class="pbtn" data-x="ok">Approve</button>' : '') : ''}
+    ${j.status === 'sending' ? '' : `<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">${j.status === 'ready' ? '<button class="pbtn ghost" data-x="prev">Preview</button>' + (j.midi ? `<button class="pbtn ghost" data-x="midi">${aiPlay.id === j.id ? '■ Stop' : '▶ Play MIDI'}</button>` : '') + (aiS.lib ? '<button class="pbtn" data-x="ok">Approve</button>' : '') : ''}
       ${j.pdf ? `<a class="pbtn ghost" href="https://drive.google.com/file/d/${esc(j.pdf)}/view" target="_blank" rel="noopener">Sheet Music</a>` : ''}
       ${j.status === 'problem' ? '<button class="pbtn ghost" data-x="again">Try Again</button>' : ''}${j.status !== 'approved' ? '<button class="pbtn ghost" data-x="drop">Discard</button>' : ''}</div>`}</div>`;
   const live = aiS.jobs.filter(j => j.status !== 'approved'), done = aiS.jobs.filter(j => j.status === 'approved').slice(0, 10), c = aiCandidates();
@@ -12972,6 +12972,21 @@ function aiRender() {
 async function aiLoad(quiet) {
   try { const r = await api('aiScores', {}); if (r && r.ok) { const sending = aiS.jobs.filter(j => j.status === 'sending'); aiS = r; aiS.jobs = sending.concat(r.jobs || []); if (r.got) { toast(`${r.got} new score${r.got === 1 ? '' : 's'} to check`); } } else if (!quiet) toast((r && r.error) || 'Couldn\'t check'); } catch { if (!quiet) toast('Connect to the internet to see the scores.'); }
   aiRender();
+}
+// a draft's MIDI, played here (the app's own player, as the Vocal Coach uses it)
+const aiPlay = { id: null, mp: null };
+function aiStopMidi() { try { aiPlay.mp && aiPlay.mp.pause(); } catch {} aiPlay.mp = null; aiPlay.id = null; }
+async function aiPlayMidi(j, b) {
+  if (aiPlay.id === j.id) { aiStopMidi(); aiRender(); return; }
+  aiStopMidi(); try { if (audio && !audio.paused) audio.pause(); } catch {}
+  b.disabled = true; b.textContent = 'Loading…';
+  let r; try { r = await api('aiScoreMidi', { id: j.id }); } catch {}
+  if (!r || !r.ok) { b.disabled = false; b.textContent = '▶ Play MIDI'; toast((r && r.error) || 'Couldn\'t get the MIDI', 4000); return; }
+  const bin = atob(r.data), ab = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) ab[i] = bin.charCodeAt(i);
+  const mp = new MidiPlayer(), key = 'ai:' + j.id + ':' + Date.now(); midiPrefetch.set(key, Promise.resolve(ab.buffer));
+  mp.forSong = { key, title: j.title, collection: j.book, parts: [] };
+  mp.addEventListener('ended', () => { if (aiPlay.mp === mp) { aiStopMidi(); aiRender(); } });
+  aiPlay.mp = mp; aiPlay.id = j.id; mp.load(key); mp.play(); aiRender();
 }
 async function aiPreview(j) {
   const box = $('#aiPrev'); box.innerHTML = `<div class="ssres"><b>${esc(j.title)}</b> <small>draft</small> <button class="pbtn ghost" id="aiPrevClose" style="float:right">Close</button><div id="aiPrevOut" style="margin-top:8px"><div class="vmsg">Loading…</div></div></div>`;
@@ -12994,6 +13009,7 @@ setInterval(() => {
 function aiTick() {}
 $('#aiBtn').onclick = () => { closeSheet(); openPanel('aiPanel'); $('#aiPrev').innerHTML = ''; aiRender(); aiLoad(); };
 $('#aiReload').onclick = () => aiLoad();
+new MutationObserver(() => { if (aiPlay.mp && !$('#aiPanel').classList.contains('show')) aiStopMidi(); }).observe($('#aiPanel'), { attributes: true, attributeFilter: ['class'] });
 $('#aiPanel').addEventListener('click', async e => {
   const t = e.target;
   if (t.id === 'aiPrevClose') { $('#aiPrev').innerHTML = ''; return; }
@@ -13018,6 +13034,7 @@ $('#aiPanel').addEventListener('click', async e => {
     aiRender();
   } else if (!j) return;
   else if (b.dataset.x === 'prev') aiPreview(j);
+  else if (b.dataset.x === 'midi') aiPlayMidi(j, b);
   else if (b.dataset.x === 'ok') { if (await go('aiScoreApprove', { id: j.id }, 'Approved: the score and MIDI are in with the others')) { $('#aiPrev').innerHTML = ''; loadScores(true); aiLoad(); } }
   else if (b.dataset.x === 'drop') { if (!confirm(`Throw away the draft of ${j.title}?`)) return; if (await go('aiScoreDiscard', { id: j.id })) { $('#aiPrev').innerHTML = ''; aiLoad(); } }
   else if (b.dataset.x === 'again') { if (await go('aiScoreStart', { fileId: j.pdf, title: j.title, book: j.book }, 'Started again')) { await api('aiScoreDiscard', { id: j.id }).catch(() => {}); aiLoad(); } }
