@@ -413,7 +413,7 @@ function activityStats_() {
 }
 
 // ------------------------------------------------------------------ request handling
-function doGet() { return json_({ ok: true, app: 'MMC SongPoint server', version: 119 }); }
+function doGet() { return json_({ ok: true, app: 'MMC SongPoint server', version: 120 }); }
 
 function doPost(e) {
   var d;
@@ -2347,7 +2347,7 @@ function shareSlideImages() { var f = folder_(SIMG); f.setSharing(DriveApp.Acces
 
 // ------------------------------------------------------------------ scores from sheet music (Claude)
 // A song's sheet music PDF (a SongSelect vocal sheet) becomes a score: Claude reads the printed music and writes it as
-// MusicXML. It goes through Anthropic's Message Batches API (no time limit, half price), so it takes a few minutes: the
+// MusicXML, route written out (so the MIDI made from it plays the song once through, as the house MIDIs do). It goes through Anthropic's Message Batches API (no time limit, half price), so it takes a few minutes: the
 // SongSelect timer (every 10 minutes) and the app's "Scores from Sheet Music" screen collect what's done. Each score is
 // saved as a draft (Hymnal Scores › _Drafts › <book>, which the app doesn't use) with a MIDI made from it (beside it: the
 // app's library would show it under Hymnal MIDI), until the Super Admin checks it and approves it (moved beside the other scores). The API key is in
@@ -2370,29 +2370,31 @@ function aiApi_(path, method, body) {
   if (code >= 300) { var msg = text; try { msg = JSON.parse(text).error.message; } catch (e) {} throw new Error('Claude: ' + msg); }
   return text;
 }
-var AI_PROMPT = [
-  'Transcribe this sheet music into one MusicXML 3.1 score-partwise document. Copy exactly what is printed; do not invent or simplify notes.',
+var AI_PROMPT = [   // the house rules: Hymnal Scores › _tools › Score creation guide.md (sections 7-8) and SongPoint › Score-making context.md
+  'Transcribe this sheet music into one MusicXML 3.1 score-partwise document. Read every bar from the page; never copy a bar because it looks like an earlier one, and never fill in the "usual" harmony. Copy exactly what is printed.',
   '',
-  'Parts:',
-  '- A vocal sheet with two staves of four voices (treble staff: upper voice stems up, lower voice stems down; bass staff the same): four parts named exactly "Soprano", "Alto", "Tenor", "Bass" (part-name), each on one staff with one voice. Soprano and Alto in treble clef; Tenor and Bass in bass clef.',
-  '- Where a staff has only one voice in a passage (both parts singing the same notes), give each of the two parts the same notes. Where a voice drops out, give it rests.',
-  '- A sheet with only a melody: one part named "Melody" in treble clef.',
-  '- Each part: one note at a time (no <chord/>). If a part divides, keep its upper note (lower parts: its lower note).',
+  'Parts (only the parts the page prints):',
+  '- Two staves of four voices (treble staff: upper voice stems up, lower voice stems down; bass staff the same): four parts named exactly "Soprano", "Alto", "Tenor", "Bass" (part-name), each on one staff with one voice. Soprano and Alto in treble clef, Tenor and Bass in bass clef. Where the two voices of a staff share one notehead (stems both ways), both parts sing it. Where only one voice is printed on a staff for a passage, both parts of that staff sing it.',
+  '- Fewer printed voices (for example S/A on the treble staff and one bass line): only the printed parts. A melody-only lead sheet: one part named "Soprano" (never "Melody"). Melody with a piano bass line: "Soprano" and "Bass".',
+  '- Each part: one note at a time (no <chord/>). Where a part divides, keep the upper note in Soprano and Tenor and the lower note in Alto and Bass.',
+  '- Notes printed only for the accompaniment (piano-only staves, small cue notes, unworded fills) are not sung: rests instead, keeping the bar length. A SOLO passage: only the solo part sings, the others rest. Where a voice is silent, give it rests so every part has every measure.',
   '',
   'Music:',
-  '- <divisions>12</divisions> in the first measure of every part. Every measure of every part must add up exactly to its time signature (a pickup measure: implicit="yes", and the last measure may be short to match).',
-  '- Key signature, clefs, and every time signature change, as printed. Ties as <tie> plus <tied> in <notations>; slurs as <slur>. Accidentals as printed (<alter> and <accidental>). Dots, triplets (<time-modification>), rests, fermatas.',
-  '- The tempo: a <direction> with <metronome> and <sound tempo="..."/> in the first measure of the Soprano (or Melody) part.',
-  '- Chord symbols over the music: <harmony> elements (root, kind, bass) in the Soprano (or Melody) part at the right beat.',
-  '- Section names printed in boxes (VERSE, CHORUS, BRIDGE, TAG, …): a <direction placement="above"> with <rehearsal> giving the name, capitalized like "Verse", "Chorus", "Bridge", in the Soprano (or Melody) part where the section starts.',
-  '- Repeats, first and second endings, D.S., Coda, "To Coda": as printed (<barline> with <repeat>/<ending>, <direction> with <segno>/<coda>/<words>, <sound dalsegno/tocoda/coda>). Do not write repeats out.',
+  '- <divisions>12</divisions> in the first measure of every part. Every measure of every part adds up exactly to its time signature (a pickup measure: implicit="yes", and the last measure may be short to match).',
+  '- Key signature, clefs and every time signature change as printed. Accidentals as printed (<alter> plus <accidental>). Dots, triplets (<time-modification>), rests, fermatas (normal length).',
+  '- A tie holds one sound (<tie> and <tied>); a slur joins different notes (<slur>). The same pitch printed twice under one syllable is tied; it is struck again only for a new syllable.',
+  '- The printed tempo: a <direction> with <metronome> and <sound tempo="..."/> in the first measure of the first part. If none is printed, choose a fitting one.',
+  '- Chord symbols over the music: <harmony> (root, kind, bass) in the first part at the right beat.',
+  '- Section names printed in boxes (VERSE, CHORUS, BRIDGE, TAG, …): a <direction placement="above"> with <rehearsal> giving the name capitalized like "Verse", "Chorus", "Bridge", in the first part where the section starts; on each written-out pass too.',
+  '',
+  'Route: write the song out in the order it is sung, once through, as one pass. Repeats, first and second endings, D.C., D.S., To Coda and Coda are followed as printed and written out in full; the second time through, skip every bar under the "1." bracket. "Sing 3 times" is written out three times. When a repeated passage starts with a pickup, the pickup fills the rest at the end of the bar before it. No repeat signs, endings, segno or coda signs are left in the result. Leave out a separate closing Amen and segue directions.',
   '',
   'Words:',
-  '- Every line of words under a staff is a verse: <lyric number="1">, <lyric number="2">… with <syllabic> (single, begin, middle, end) and <text>; <extend/> for a held word. Where a line has words only in some sections, number it by its line (the top line is 1).',
-  '- Put the words on every part that sings them (when the parts move together, each part gets the same words on its notes). A part that sings different words (an echo) gets its own.',
-  '- Leave out the words in parentheses only if they are clearly an instruction, not sung.',
+  '- Each written-out pass carries the words sung on that pass, as <lyric number="1">, with <syllabic> (single, begin, middle, end) and <text>; <extend/> for a held word. Where several lines of words stand under music that is not repeated (stacked verses with no repeat sign), keep them as <lyric number="1">, <lyric number="2">… on the same notes.',
+  '- Put the words on every part that sings them: where the parts move together, each part gets the same words on its own notes. A part with its own rhythm or an echo gets the words printed for it; never leave a singing part wordless or borrowing another part\'s syllables unless the page prints no words for it.',
+  '- Two printed words on one note stay together on that note. Words in parentheses that are an instruction, not sung, are left out.',
   '',
-  'Title: <work><work-title> with the song title. No credits, no layout or page information (no <print>, <defaults>, <credit>).',
+  'Credits: <work><work-title> with the song title; <identification> with <creator type="composer"> and <creator type="lyricist"> as printed, and <rights> with the printed copyright line followed by " · Private practice copy". No layout or page information (no <print>, <defaults>, <credit>).',
   'Answer with the MusicXML only, starting with <?xml and ending with </score-partwise>. No comments, no explanation.'
 ].join('\n');
 function aiRows_() {
@@ -2480,7 +2482,7 @@ function aiScoreDiscard_(me, d) {
   aiSet_(x, { status: 'discarded' });
   return { ok: true };
 }
-/** A MIDI file from MusicXML: one track a part (named as the part), notes as written (repeats not played twice). */
+/** A MIDI file from MusicXML: one track a part (named as the part), notes as written (Claude writes the route out). */
 function musicXmlMidi_(xml) {
   var root = XmlService.parse(xml).getRootElement(), ns = root.getNamespace(), PPQ = 480, names = {}, tempo = 0, tracks = [];
   var list = root.getChild('part-list', ns); if (list) list.getChildren('score-part', ns).forEach(function (sp) { names[sp.getAttribute('id').getValue()] = (sp.getChildText('part-name', ns) || '').trim(); });
