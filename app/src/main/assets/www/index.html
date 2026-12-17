@@ -4710,6 +4710,9 @@ function perfKeyChanged(s) {
   if (!perf || !s) return;
   const keyP = keyOverrides.has(s.key) ? keyOverrides.get(s.key) : null;
   if (perf.role === 'host') return perfSync();
+  // saved to the song list being presented, for next time (practice, then Sunday): by the presenter if it can (it gets this
+  // change below), else here, if this musician can edit the list
+  const hl = perf.hostList; if (hl && !hl.saves) { const n = notes.find(x => x.id === hl.id); if (n && canEditList(n)) setListKey(n, s.key, keyP); }
   const msg = { t: 'key', type: 'key', song: s.key, keyP, from: perf.peer };
   if (perf.connected && perf.dc && perf.dc.readyState === 'open') { try { perf.dc.send(JSON.stringify(msg)); return; } catch {} }
   api('perfSend', { code: perf.code, to: perf.hostPeer, msg }).catch(() => {});
@@ -4893,6 +4896,9 @@ function perfState() {
   const st = { t: 'state', seq: ++perf.seq, host: userName(), beat: Date.now() };
   if (perf.listen) return Object.assign(st, { listen: 1, song: now ? now.song.key : '', list: queue.map(x => x.key).slice(0, 60) }, perf.ls || {});
   if (pr) st.prayer = (prayers || []).slice(-40);
+  // the song list being presented, and whether this presenter can save its keys to it (a musician's key change is saved
+  // by the presenter if it can; else by the musician's own device, if they can edit the list)
+  if (pr && pr.noteId) { const n = notes.find(x => x.id === pr.noteId); st.noteId = pr.noteId; st.listSaves = n && canEditList(n) ? 1 : 0; }
   if (pr) {   // presenting: musicians follow the song (and the words on the projector); their key and scrolling stay their own
     const s = pr.songs[pr.si], co = prCO(s);
     if (co) return Object.assign(st, { presenter: 1, song: s.key, list: pr.songs.map(x => x.key), group: 'Chords', mode: 'chords', chordsOnly: 1, canChords: 1,
@@ -5110,6 +5116,7 @@ function perfShow(st) {
     perfSlideView(st);   // View Slides: their slide changes as the presenter moves on
     return;
   }
+  perf.hostList = st.noteId ? { id: st.noteId, saves: !!st.listSaves } : null;
   perfPrefetch(st);
   perfSlideView(st); setTimeout(() => { if (perf && perf.last === st) perfSlideView(st); }, 0);
   const s = songIndex.get(st.song);
