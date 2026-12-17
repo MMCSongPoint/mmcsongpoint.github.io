@@ -10007,15 +10007,18 @@ function engCut(svgText) {
       // the words are drawn in a sans (wider than the serif the engraver spaces them for): a little smaller, to fit its room
       svg.querySelectorAll('g.syl tspan[font-size]').forEach(t => t.setAttribute('font-size', Math.round(parseFloat(t.getAttribute('font-size')) * 0.86) + 'px'));
       const top = svg.getBoundingClientRect().top;
-      const sys = [...svg.querySelectorAll('g.system')].map(g => { const r = g.getBoundingClientRect(); return { y0: r.top - top, y1: r.bottom - top }; }).filter(r => r.y1 > r.y0);
-      const inner = svg.outerHTML.replace(/<svg([^>]*?)\swidth="[\d.]+px"\s+height="[\d.]+px"/, '<svg$1').replace(/^<svg([^>]*?)\sstyle="[^"]*"/, '<svg$1')
-        .replace(/^<svg([^>]*?)\soverflow="visible"/, '<svg$1')   // cut to its two lines (the engraver lets it spill over)
+      const sys = [...svg.querySelectorAll('g.system')].map((g, k) => { const r = g.getBoundingClientRect(); return { y0: r.top - top, y1: r.bottom - top, k }; }).filter(r => r.y1 > r.y0);
+      const mk = el => el.outerHTML.replace(/<svg([^>]*?)\swidth="[\d.]+px"\s+height="[\d.]+px"/, '<svg$1').replace(/^<svg([^>]*?)\sstyle="[^"]*"/, '<svg$1')
+        .replace(/^<svg([^>]*?)\soverflow="visible"/, '<svg$1')   // cut to its line (the engraver lets it spill over)
         .replace('class="definition-scale"', `class="definition-scale" width="${w}" height="${h}"`);   // its own size, not the cut's
+      // each line drawn from a copy holding only that line: the lines overlap on the engraver's page (low stems, dots and
+      // word dashes of one reach into the next), and cut out by height those bits showed between the lines of a slide
+      const only = i => { const c = svg.cloneNode(true); c.querySelectorAll('g.system').forEach((g, j) => { if (j !== sys[i].k) g.remove(); }); return mk(c); };
+      const inner = mk(svg), pad = 12;
       for (let i = 0; i < sys.length; i += 2) {
-        // each of the two lines with a little room, but nothing of the lines before or after (no stray stem ends)
-        const a = sys[i], b = sys[i + 1], pv = sys[i - 1], nx = sys[i + 2], pad = 12;
-        const ca = { y0: Math.max(0, a.y0 - pad, pv ? pv.y1 + 1 : 0), y1: Math.min(h, a.y1 + pad, b ? b.y0 - 1 : nx ? nx.y0 - 1 : h) };
-        const cb = b ? { y0: Math.max(ca.y1, b.y0 - pad), y1: Math.min(h, b.y1 + pad, nx ? nx.y0 - 1 : h) } : null;
+        const a = sys[i], b = sys[i + 1];
+        const ca = { y0: Math.max(0, a.y0 - pad), y1: Math.min(h, a.y1 + pad), inner: only(i) };
+        const cb = b ? { y0: Math.max(0, b.y0 - pad), y1: Math.min(h, b.y1 + pad), inner: only(i + 1) } : null;
         out.push({ inner, w, lines: cb ? [ca, cb] : [ca], y0: ca.y0, ch: (cb || ca).y1 - ca.y0 });
       }
     }
@@ -10039,7 +10042,7 @@ function engPages(pieces, font, head = null) {
     const top = topOf(i), dw = p.w * k, rh = rowH * k, y0 = top + (H - top - BOT - blockU * k) / 2;
     // each line in its row, centred in it (a line with few words or no low notes doesn't sit higher than the others)
     const one = p.lines.map((l, j) => { const lh = (l.y1 - l.y0) * k, y = y0 + j * (rh + gapU * k) + (rh - lh) / 2;
-      return p.inner.replace(/^<svg/, `<svg overflow="hidden"${dark ? ' style="filter:invert(1)"' : ''} x="${((W - dw) / 2).toFixed(1)}" y="${y.toFixed(1)}" width="${dw.toFixed(1)}" height="${lh.toFixed(1)}" viewBox="0 ${l.y0.toFixed(1)} ${p.w} ${(l.y1 - l.y0).toFixed(1)}"`); }).join('');
+      return (l.inner || p.inner).replace(/^<svg/, `<svg overflow="hidden"${dark ? ' style="filter:invert(1)"' : ''} x="${((W - dw) / 2).toFixed(1)}" y="${y.toFixed(1)}" width="${dw.toFixed(1)}" height="${lh.toFixed(1)}" viewBox="0 ${l.y0.toFixed(1)} ${p.w} ${(l.y1 - l.y0).toFixed(1)}"`); }).join('');
     let words = '';
     if (i === 0 && head) words += `<text x="60" y="88" font-size="58" font-weight="700" fill="${ink}">${esc(head.title || '')}</text>`
       + (head.book ? `<text x="${W - 60}" y="88" font-size="40" fill="${ink2}" text-anchor="end">${esc([head.book, head.num].filter(Boolean).join(' '))}</text>` : '');
