@@ -64,10 +64,17 @@ def read_measure(m, divs, staff_of_part):
 
 def main(src, dst):
     files = sorted(glob.glob(os.path.join(src, '**', '*.mxl'), recursive=True))
-    if not files:
-        print('NO MUSICXML from Audiveris'); sys.exit(0)
     os.makedirs(dst, exist_ok=True)
     problems = []
+    # Audiveris's own complaints (a picture too small, no staves found…)
+    for lg in glob.glob(os.path.join(src, '**', '*.log'), recursive=True):
+        for line in open(lg, errors='ignore'):
+            if 'WARN' in line and any(w in line.lower() for w in ('interline', 'no staff', 'no system', 'too low', 'resolution', 'not a music')):
+                msg = line.split('|', 1)[-1].strip()
+                if msg not in problems: problems.append('Audiveris: ' + msg[:160])
+    if not files:
+        json.dump(dict(lines=[], pickup=False, parts=[], problems=problems or ['Audiveris found no music in the picture'], tempo=0, reader='audiveris'), open(os.path.join(dst, 'layout.json'), 'w'))
+        print('NO MUSICXML from Audiveris', problems); sys.exit(0)
     # every page in turn (Audiveris writes one file per picture)
     pages = []
     for f in files:
@@ -128,9 +135,11 @@ def main(src, dst):
             t = at.find('time')
             if t is not None and pi == 0: tm = t
         L = (int(tm.findtext('beats')) * 4 / int(tm.findtext('beat-type'))) if tm is not None else 4.0
-        if rec['implicit']:
-            continue
         keys = [k for k in staffs if k in rec['staves']]
+        if rec['implicit']:
+            # Audiveris calls a measure a pickup when it comes out short: if a staff fills the bar, it isn't one
+            if any(abs(tot(rec['staves'][k]) - L) < 1e-6 for k in keys): rec['implicit'] = False
+            else: continue
         for k in keys:
             evs = sorted(rec['staves'][k], key=lambda e: e['q_on'])
             if not one_voice(evs) or abs(tot(evs) - L) < 1e-6:

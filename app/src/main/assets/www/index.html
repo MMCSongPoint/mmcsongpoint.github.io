@@ -1412,7 +1412,7 @@
   </div>
   <div class="pbody">
     <p class="m" style="margin-top:0">On <a href="https://songselect.ccli.com/" target="_blank" rel="noopener">SongSelect</a>, find the song and download its <b>ChordPro</b> chord sheet, the <b>Vocal Sheet</b> PDF and the <b>Lyrics</b>. Drop the files here (several songs at once is fine). The chord sheet and sheet music are filed, and the song appears in the app. Its slides are made afterwards (the music, a verse at a time, like the Worship Team slides) and show up once they're ready; they start <b>not approved</b>, so check them before they go on the wall.</p>
-    <label class="ssdrop" id="ssDrop"><input type="file" id="ssFiles" multiple accept=".txt,.cho,.chordpro,.chopro,.pro,.pdf" hidden><b>Drop SongSelect files here</b><small>or tap to choose them</small></label>
+    <label class="ssdrop" id="ssDrop"><input type="file" id="ssFiles" multiple accept=".txt,.cho,.chordpro,.chopro,.pro,.pdf,.png,.jpg,.jpeg" hidden><b>Drop SongSelect files here</b><small>or tap to choose them (sheet music may also be a PNG or JPG picture)</small></label>
     <div id="ssList"></div>
     <div class="ssopts">
       <label>Import into <select id="ssBook"></select></label>
@@ -13472,7 +13472,7 @@ $('#appUseBtn').onclick = () => { closeSheet(); openPanel('appUsePanel'); loadUs
 // then the slide pictures (ssImages); the app then refreshes the library. The Drive Inbox does the same on a timer.
 let ssPending = [];
 const SS_CUT_MUSIC = false;   // slides from SongSelect imports are made by Claude (the Slides Queue); ssMusicSystems is kept for later
-const SS_OK = /\.(txt|cho|chordpro|chopro|pro|pdf)$/i;
+const SS_OK = /\.(txt|cho|chordpro|chopro|pro|pdf|png|jpe?g)$/i;   // sheet music may be a picture (read by Audiveris on GitHub)
 function ssKind(n) { return /\.pdf$/i.test(n) ? (/lead/i.test(n) ? 'Lead sheet' : /chord/i.test(n) ? 'Chord chart PDF' : 'Vocal sheet') : /lyric/i.test(n) ? 'Lyrics' : /chord|\.(cho|chordpro|chopro|pro)$/i.test(n) ? 'Chord sheet' : 'Text'; }
 function ssRender() {
   $('#ssList').innerHTML = ssPending.map((f, i) => `<div class="ssfile"><span>${esc(f.name)}</span><small>${ssKind(f.name)} · ${Math.max(1, Math.round(f.size / 1024))} KB</small><button data-i="${i}" aria-label="Remove">✕</button></div>`).join('');
@@ -13542,10 +13542,17 @@ $('#ssGo').onclick = async () => {
   store.set('ssBook', book);
   if (!(await serverUp())) return toast('Can\'t reach the SongPoint server right now. Try again in a minute.', 4500);
   busy(true, 'Importing…', 'Filing the files and making the slides. This can take a minute.');
-  let r;
+  let r; const picNotes = [];
   try {
     const files = [], noMusic = [];
     for (const f of ssPending) {
+      // a picture of the sheet music: sharp enough for the music reader? (shape notes it doesn't understand)
+      if (/\.(png|jpe?g)$/i.test(f.name)) {
+        const q = await picStaffGap(await f.arrayBuffer());
+        if (q && q.gap < PIC_MIN_GAP) { picNotes.push(`${f.name} is too small to read the music from (staff lines ${q.gap} pixels apart; at least ${PIC_MIN_GAP} needed): scan it at 300 dpi. It wasn't imported.`); continue; }
+        if (q && q.gap < PIC_GOOD_GAP) picNotes.push(`${f.name} is a little small (staff lines ${q.gap} pixels apart; about 20 reads best): its score may need more checking.`);
+        if (/^(sfp|zp)$/.test(scoreBook(book))) picNotes.push(`${f.name}: the picture reader doesn't understand shape notes, so its score may come out wrong.`);
+      }
       const item = { name: f.name, data: await ssB64(f) };
       // sheet music: cut into its lines of music for the slides (the server uses the vocal sheet's, if there's one)
       if (SS_CUT_MUSIC && /\.pdf$/i.test(f.name)) {
@@ -13561,7 +13568,7 @@ $('#ssGo').onclick = async () => {
     r = await api('ssImport', { files, book, known, replace });
   } catch { busy(false); return toast('Couldn\'t import. Check the internet connection.', 4500); }
   if (!r || !r.ok) { busy(false); return toast((r && r.error) || 'Couldn\'t import', 4500); }
-  $('#ssOut').innerHTML = (r.songs || []).map(ssResultHtml).join('') + (r.problems || []).map(p => `<div class="ssres"><span class="warn">${esc(p)}</span></div>`).join('');
+  $('#ssOut').innerHTML = (r.songs || []).map(ssResultHtml).join('') + [...(r.problems || []), ...picNotes].map(p => `<div class="ssres"><span class="warn">${esc(p)}</span></div>`).join('');
   if (noMusic.length) $('#ssOut').innerHTML += `<div class="ssres"><small>Couldn't find the music in ${esc(noMusic.join(', '))}, so ${noMusic.length === 1 ? 'it was' : 'they were'} filed as sheet music only.</small></div>`;
   ssPending = []; ssRender();
   await ssFinish(r.decks, known && !isPrivateBook(book));
@@ -13584,7 +13591,7 @@ window.addEventListener('drop', e => {
   if (!ssDragFiles(e)) return;
   const files = [...e.dataTransfer.files].filter(f => SS_OK.test(f.name));
   e.preventDefault();
-  if (!files.length) return toast('Drop the ChordPro, PDF or Lyrics files from SongSelect');
+  if (!files.length) return toast('Drop the ChordPro, PDF or Lyrics files from SongSelect (or a PNG/JPG picture of the sheet music)');
   if ($('#ssPanel').classList.contains('show')) ssAdd(files); else openSongSelect(files);
 });
 async function ssInboxLoad(run = false) {
@@ -13706,17 +13713,24 @@ function aiRender() {
     ? `<p class="m">Your church's Claude API key: <b>set</b> · model ${esc(aiS.model)} <button class="pbtn ghost" id="aiKeyChange">Change</button> <button class="pbtn ghost" id="aiKeyClear">Remove</button></p>`
     : `<div class="ssres"><b>Add your church's Claude API key</b><div><small>Each church uses its own key, so the scores your church starts are billed to your church's Anthropic account. From <a href="https://console.anthropic.com/settings/keys" target="_blank" rel="noopener">console.anthropic.com</a> › API Keys. It's kept on the server and never shown again. Each score uses API credits, billed by Anthropic separately from any Claude subscription (see Billing in the console).</small></div>
        <div style="display:flex;gap:6px;margin-top:8px"><input id="aiKeyIn" type="password" autocomplete="off" placeholder="sk-ant-…" style="flex:1;min-width:0"><button class="pbtn" id="aiKeySave">Save</button></div></div>`;
+  // pictures of sheet music (PNG/JPG) are read by Audiveris on GitHub: the Super Admin's GitHub key starts it
+  if (isSuper()) $('#aiKeyBox').innerHTML += aiS.hasGh && !aiS.ghEdit
+    ? `<p class="m">GitHub key (reads pictures of sheet music): <b>set</b> <button class="pbtn ghost" id="aiGhChange">Change</button> <button class="pbtn ghost" id="aiGhClear">Remove</button></p>`
+    : `<div class="ssres"><b>GitHub key, for pictures of sheet music</b><div><small>PNG and JPG sheet music is read by Audiveris (a free music reader) on GitHub, at no cost. Make a fine-grained token at <a href="https://github.com/settings/personal-access-tokens/new" target="_blank" rel="noopener">github.com › Settings › Developer settings</a> for the <b>MMCSongPoint/mmcsongpoint.github.io</b> repository only, with <b>Actions: Read and write</b>. Audiveris doesn't understand shape notes.</small></div>
+       <div style="display:flex;gap:6px;margin-top:8px"><input id="aiGhIn" type="password" autocomplete="off" placeholder="github_pat_…" style="flex:1;min-width:0"><button class="pbtn" id="aiGhSave">Save</button></div></div>`;
   const st = { sending: 'Starting…', waiting: 'Claude is writing it…', ready: aiS.lib ? 'Ready to check' : 'Ready: waiting for Martindale to approve it', problem: 'Problem', approved: 'Approved' };
-  const stOf = j => j.method === 'pdf' && j.status === 'waiting' ? 'Being made from the PDF…' : j.method === 'pdf' && j.status === 'ready' ? (j.reviewed ? 'Reviewed · ready to approve' : 'Needs review') : (st[j.status] || j.status);
-  const canOk = j => aiS.lib && (j.method !== 'pdf' || j.reviewed || isSuper());
-  const row = j => `<div class="ssres" data-id="${j.id}"><b>${esc(j.title)}</b> <small>${esc(bookLabel(j.book))} · ${j.method === 'pdf' && j.status === 'ready' && !j.reviewed ? '<b style="color:var(--accent,#c33)">Needs review</b>' : esc(stOf(j))}${aiS.lib && j.church && j.church !== (auth.user && auth.user.church) ? ' · ' + esc(j.church) : ''}</small>
+  const rv = j => j.method === 'pdf' || j.method === 'picture';   // made from the PDF or a picture: reviewed before approval
+  const stOf = j => rv(j) && j.status === 'waiting' ? (j.method === 'picture' ? 'Being read from the picture…' : 'Being made from the PDF…') : rv(j) && j.status === 'ready' ? (j.reviewed ? 'Reviewed · ready to approve' : 'Needs review') : (st[j.status] || j.status);
+  const canOk = j => aiS.lib && (!rv(j) || j.reviewed || isSuper());
+  const row = j => `<div class="ssres" data-id="${j.id}"><b>${esc(j.title)}</b> <small>${esc(bookLabel(j.book))} · ${rv(j) && j.status === 'ready' && !j.reviewed ? '<b style="color:var(--accent,#c33)">Needs review</b>' : esc(stOf(j))}${aiS.lib && j.church && j.church !== (auth.user && auth.user.church) ? ' · ' + esc(j.church) : ''}</small>
     ${j.status === 'waiting' || j.status === 'sending' ? (j.status === 'sending' ? `<div class="aiprog"><i></i></div><div><small>${j.reading ? 'Step 1: reading the notes and words from the PDF on this device…' : 'Sending…'}</small></div>`
       : (() => {
         // two steps: Claude looks over the song (up to 10%), then reads its lines of music (the batch says how many are done)
         const g = /^(\d+)\/(\d+)$/.exec(j.progress || ''), e = aiExpect();
         let p, what;
         if (j.stage === 'lines' && g) { const d = +g[1], t = +g[2]; p = Math.round(10 + 88 * d / t); what = `Step 2 of 2: ${d} of ${t} lines of music read`; }
-        else if (j.stage === 'omr') { p = Math.max(12, Math.round(10 + 0.85 * aiPct(Date.now() - j.when, 3 * 60000))); what = 'Notes and words read from the PDF ✓ · Step 2 of 2: Claude is working out the order the song is sung (repeats, endings, D.S.), then the server writes it out'; }
+        else if (j.stage === 'picture') { p = Math.max(1, Math.round(0.5 * aiPct(Date.now() - j.when, 5 * 60000))); what = `Step 1 of 2: reading the picture on GitHub (Audiveris)${j.progress === 'queued' ? ': waiting for a GitHub machine' : j.progress === 'in_progress' ? ': reading' : ''}`; }
+        else if (j.stage === 'omr') { p = Math.max(12, Math.round(10 + 0.85 * aiPct(Date.now() - j.when, 3 * 60000))); what = (j.method === 'picture' ? 'Notes and words read from the picture ✓' : 'Notes and words read from the PDF ✓') + ' · Step 2 of 2: Claude is working out the order the song is sung (repeats, endings, D.S.), then the server writes it out'; }
         else if (j.stage === 'plan') { p = Math.max(1, Math.round(aiPct(Date.now() - j.when, 4 * 60000) / 10)); what = 'Step 1 of 2: Claude is looking over the song'; }
         else { p = aiPct(Date.now() - j.when, e.ms); what = e.n ? `earlier scores took about ${aiAgo(Date.now() - e.ms)}` : 'a first guess until a score has finished'; }
         return `<div class="aiprog"><b style="width:${p}%"></b></div><div><small><b>${p}%</b> · ${what} · working for ${aiAgo(j.when)}; this page checks by itself</small></div>`;
@@ -13755,14 +13769,43 @@ async function aiReadPdf(buf) {
   try { const o = await omrScore(buf, await prPdf()); return o.ok ? { xml: o.xml, lines: o.lines, pickup: o.pickup, tempo: o.tempo, problems: o.problems.slice(0, 80), parts: o.parts } : null; }
   catch (e) { console.warn('PDF reading', e); return null; }
 }
+// pictures of sheet music: how far apart the staff lines are, in pixels (Audiveris reads best at about 20; under 12 it
+// can't; 300 dpi page scans are about right)
+const PIC_MIN_GAP = 12, PIC_GOOD_GAP = 17;
+const picKind = buf => { const b = new Uint8Array(buf, 0, 4); return b[0] === 0x89 && b[1] === 0x50 ? 'image/png' : b[0] === 0xff && b[1] === 0xd8 ? 'image/jpeg' : ''; };
+async function picStaffGap(buf) {
+  try {
+    const bmp = await createImageBitmap(new Blob([buf], { type: picKind(buf) }));
+    const W = Math.min(bmp.width, 3000), H = Math.round(bmp.height * W / bmp.width), sc = bmp.width / W;
+    const cv = document.createElement('canvas'); cv.width = W; cv.height = H; const cx = cv.getContext('2d'); cx.drawImage(bmp, 0, 0, W, H);
+    const px = cx.getImageData(0, 0, W, H).data, hist = new Map();
+    for (let c = 1; c < 40; c++) {   // columns across the page: black-run + white-run lengths; the most common is the staff gap
+      const x = Math.floor(W * c / 40); let y = 0;
+      while (y < H) {
+        let b = 0; while (y < H && px[(y * W + x) * 4] < 128) { b++; y++; }
+        let w = 0; while (y < H && px[(y * W + x) * 4] >= 128) { w++; y++; }
+        if (b && b <= 6 && w && w < 80) { const g = Math.round((b + w) * sc); hist.set(g, (hist.get(g) || 0) + 1); }
+      }
+    }
+    let best = 0, gap = 0; for (const [g, n] of hist) if (g >= 5 && n > best) { best = n; gap = g; }
+    return gap ? { gap, w: bmp.width, h: bmp.height } : null;
+  } catch { return null; }
+}
 async function aiPdfBytes(id) {
   try { const r = await fetch(mediaUrl(id)); if (r.ok) return await r.arrayBuffer(); } catch {}
   return await (await fetch(await relayFile(id))).arrayBuffer();
 }
 // starts a score: the notes come from the PDF when it has printed music, otherwise Claude reads the page
 async function aiStartScore(d, tmp) {
-  let omr = null;
-  try { const buf = await aiPdfBytes(d.fileId); omr = await aiReadPdf(buf); } catch {}
+  let omr = null, buf = null;
+  try { buf = await aiPdfBytes(d.fileId); } catch {}
+  if (buf && picKind(buf)) {   // a picture: sharp enough for the music reader? (then it's read on GitHub)
+    const q = await picStaffGap(buf);
+    if (tmp) { tmp.reading = false; aiRender(); }
+    if (q && q.gap < PIC_MIN_GAP) return { ok: false, error: `That picture is too small to read the music (its staff lines are ${q.gap} pixels apart; it needs at least ${PIC_MIN_GAP}). Scan it at 300 dpi.` };
+    return api('aiScoreStart', Object.assign({}, d, q ? { staffGap: q.gap } : {}));
+  }
+  try { omr = await aiReadPdf(buf); } catch {}
   if (tmp) { tmp.reading = false; aiRender(); }
   return api('aiScoreStart', Object.assign({}, d, omr ? { omr } : {}));
 }
@@ -13792,6 +13835,14 @@ $('#aiPanel').addEventListener('click', async e => {
   const t = e.target;
   if (t.id === 'aiPrevClose') { $('#aiPrev').innerHTML = ''; return; }
   if (t.id === 'aiKeyChange') { aiS.hasKey = false; aiRender(); return; }
+  if (t.id === 'aiGhChange') { aiS.ghEdit = true; aiRender(); return; }
+  if (t.id === 'aiGhClear') { if (!confirm('Remove the GitHub key? Pictures of sheet music can\'t be read until one is added again.')) return; const r = await api('aiKey', { ghClear: true }).catch(() => null); if (r && r.ok) { aiS.hasGh = false; aiRender(); } return; }
+  if (t.id === 'aiGhSave') {
+    const k = $('#aiGhIn').value.trim(); if (!k) return;
+    t.disabled = true; const r = await api('aiKey', { ghKey: k }).catch(() => null); t.disabled = false;
+    if (r && r.ok) { $('#aiGhIn').value = ''; aiS.hasGh = !!r.hasGh; aiS.ghEdit = false; aiRender(); toast('GitHub key saved'); } else toast((r && r.error) || 'Couldn\'t save the key', 4500);
+    return;
+  }
   if (t.id === 'aiKeyClear') { if (!confirm('Remove the Claude API key? Scores won\'t be made until one is added again.')) return; const r = await api('aiKey', { clear: true }).catch(() => null); if (r && r.ok) { aiS.hasKey = false; aiRender(); } return; }
   if (t.id === 'aiKeySave') {
     const k = $('#aiKeyIn').value.trim(); if (!k) return;
@@ -13804,11 +13855,13 @@ $('#aiPanel').addEventListener('click', async e => {
   const go = async (a, d, msg) => { b.disabled = true; let r; try { r = await api(a, d); } catch {} b.disabled = false; if (!r || !r.ok) { toast((r && r.error) || 'Couldn\'t do that', 4500); return null; } if (msg) toast(msg, 3500); return r; };
   if (b.dataset.x === 'make') {
     const s = songs.find(x => x.key === t.closest('[data-song]').dataset.song); if (!s) return;
+    if (/\.(png|jpe?g)$/i.test(aiSheet(s).name) && /^(sfp|zp)$/.test(scoreBook(s.collection))
+      && !confirm(`${s.title}'s sheet music is a picture from a shape-note book. The picture reader doesn't understand shape notes, so the notes may come out wrong. Read it anyway?`)) return;
     const tmp = { id: 'tmp' + Date.now(), title: s.title, book: s.collection, status: 'sending', reading: true, when: Date.now(), by: '' };
     aiS.jobs.unshift(tmp); aiRender();
     let r; try { r = await aiStartScore({ fileId: aiSheet(s).id, title: s.title, book: s.collection }, tmp); } catch {}
     const i = aiS.jobs.indexOf(tmp);
-    if (r && r.ok && r.job) { if (i >= 0) aiS.jobs[i] = r.job; toast('Claude is writing the score', 3000); } else { if (i >= 0) aiS.jobs.splice(i, 1); toast((r && r.error) || 'Couldn\'t start it', 4500); }
+    if (r && r.ok && r.job) { if (i >= 0) aiS.jobs[i] = r.job; toast(r.job.method === 'picture' ? 'Reading the picture on GitHub' : 'Claude is writing the score', 3000); } else { if (i >= 0) aiS.jobs.splice(i, 1); toast((r && r.error) || 'Couldn\'t start it', 4500); }
     aiRender();
   } else if (!j) return;
   else if (b.dataset.x === 'prev') aiPreview(j);

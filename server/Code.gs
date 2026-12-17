@@ -413,7 +413,7 @@ function activityStats_() {
 }
 
 // ------------------------------------------------------------------ request handling
-function doGet() { return json_({ ok: true, app: 'MMC SongPoint server', version: 131 }); }
+function doGet() { return json_({ ok: true, app: 'MMC SongPoint server', version: 132 }); }
 
 function doPost(e) {
   var d;
@@ -2369,7 +2369,10 @@ function aiSetKey_(me, d) {
   if (d.clear) { p.deleteProperty('ANTHROPIC_API_KEY:' + c); if (c === HOME_CHURCH) p.deleteProperty('ANTHROPIC_API_KEY'); }
   else if (d.key !== undefined) { if (!/^sk-ant-/.test(k)) return { ok: false, error: 'That doesn\'t look like a Claude API key (they start with sk-ant-).' }; p.setProperty('ANTHROPIC_API_KEY:' + c, k); }
   if (d.model !== undefined && me.super) { var m = String(d.model || '').trim(); if (m) p.setProperty('CLAUDE_MODEL', m); else p.deleteProperty('CLAUDE_MODEL'); }
-  return { ok: true, hasKey: !!aiKey_(c), model: aiModel_() };
+  // GitHub (Super Admin): starts the picture reader (Audiveris) on GitHub Actions and collects what it read
+  if (d.ghClear && me.super) p.deleteProperty('GITHUB_TOKEN');
+  else if (d.ghKey !== undefined && me.super) { var g = String(d.ghKey || '').trim(); if (!/^(github_pat_|ghp_)/.test(g)) return { ok: false, error: 'That doesn\'t look like a GitHub token (they start with github_pat_ or ghp_).' }; p.setProperty('GITHUB_TOKEN', g); }
+  return { ok: true, hasKey: !!aiKey_(c), model: aiModel_(), hasGh: !!ghKey_() };
 }
 function aiApi_(church, path, method, body) {
   var o = { method: method || 'get', muteHttpExceptions: true, headers: { 'x-api-key': aiKey_(church), 'anthropic-version': '2023-06-01', 'anthropic-beta': 'output-300k-2026-03-24' } };
@@ -2425,8 +2428,8 @@ var AI_PLAN = [
   '- composer, lyricist and rights (the copyright line) as printed; "" if none.'
 ];
 function aiOmrPrompt_(om, title) {
-  return ['Look over this sheet music. Its notes and words have already been read from the PDF: you only need to work out the order the song is sung in, its tempo and its credits. Do not write out any notes.',
-    'The lines of music as read from the PDF, with their measures (numbered straight on through the song' + (om.pickup ? '; measure 0 is the pickup' : '') + '):',
+  return ['Look over this sheet music. Its notes and words have already been read from it: you only need to work out the order the song is sung in, its tempo and its credits. Do not write out any notes.',
+    'The lines of music as read, with their measures (numbered straight on through the song' + (om.pickup ? '; measure 0 is the pickup' : '') + '):',
     om.lines.map(function (L) { return '- page ' + L.page + ', line ' + L.line + ': measures ' + L.from + '–' + L.to; }).join('\n'),
     'Use exactly these measure numbers.',
     'Answer with JSON only, in this form:',
@@ -2451,7 +2454,8 @@ function aiOmrDone_(x, res) {
   if (om.linesCheck && !/^ok\.?$/i.test(om.linesCheck)) notes.push('measure count: ' + om.linesCheck);
   if (om.problems && om.problems.length) notes.push(om.problems.length + ' reader warning' + (om.problems.length > 1 ? 's' : ''));
   if (x.note) notes.push(x.note);
-  aiSet_(x, { note: notes.join(' · '), method: 'pdf', plan: JSON.stringify(om) });
+  if (om.reader === 'picture') notes.splice(1, 0, 'read from a picture: check the notes and proofread the words (shape notes aren\'t understood)');
+  aiSet_(x, { note: notes.join(' · '), method: om.reader === 'picture' ? 'picture' : 'pdf', plan: JSON.stringify(om) });
   try { aiReviewAdd_(x, om); } catch (e) {}
   return true;
 }
@@ -2484,8 +2488,10 @@ function aiReviewAdd_(x, om) {
     '- Made: ' + Utilities.formatDate(new Date(), 'America/New_York', 'yyyy-MM-dd HH:mm') + ' for ' + x.church + ', started by ' + x.by,
     '- Draft: `Hymnal Scores/_Drafts/' + x.book + '/' + x.title + '.mxl`',
     '- MIDI: `Hymnal Scores/_Drafts/' + x.book + '/' + x.title + ' - All parts.mid`',
-    '- As read from the PDF (before the order sung): `Hymnal Scores/_Drafts/' + x.book + '/' + x.title + ' - read from PDF.musicxml`',
-    '- Source PDF: `' + aiPathOf_(x.pdf) + '`',
+    (om.reader === 'picture'
+      ? '- As read from the picture by Audiveris (before the order sung): `Hymnal Scores/_Drafts/' + x.book + '/' + x.title + ' - read from picture.musicxml`. Read from a picture: check every note, and proofread the words closely (the first word of a verse and the letter l are often misread). Audiveris doesn\'t understand shape notes.'
+      : '- As read from the PDF (before the order sung): `Hymnal Scores/_Drafts/' + x.book + '/' + x.title + ' - read from PDF.musicxml`'),
+    (om.reader === 'picture' ? '- Source picture: `' : '- Source PDF: `') + aiPathOf_(x.pdf) + '`',
     '- Parts: ' + ((om.parts || []).join(', ') || '?') + ' · lines: ' + (om.lines || []).map(function (L) { return 'p' + L.page + ' line ' + L.line + ' m' + L.from + '–' + L.to; }).join(', '),
     '- Route used: ' + route,
     '- Measure check: ' + (om.linesCheck ? om.linesCheck : '(none)') + (om.warn ? ' · ' + om.warn : ''),
@@ -2509,7 +2515,7 @@ function aiReviewSet_(id, status) {
 }
 /** Drafts marked Reviewed in the queue: shown as reviewed (a corrected score left beside the draft is swapped in, and its MIDI made again). */
 function aiReviewSync_() {
-  var rows = aiRows_().filter(function (x) { return x.method === 'pdf' && x.status === 'ready' && !x.reviewed; }); if (!rows.length) return;
+  var rows = aiRows_().filter(function (x) { return (x.method === 'pdf' || x.method === 'picture') && x.status === 'ready' && !x.reviewed; }); if (!rows.length) return;
   var st = aiReviewRead_();
   rows.forEach(function (x) {
     var s0 = st[String(x.row)]; if (!s0 || !/^reviewed/i.test(s0)) return;
@@ -2535,9 +2541,61 @@ function aiLinePrompt_(plan, k) {
     'No <work>, <identification>, <print>, <defaults> or <credit>.',
     'Answer with the MusicXML only, starting with <?xml and ending with </score-partwise>. No comments, no explanation.']).join('\n');
 }
-function aiReq_(id, pdf, text, max) {
-  return { custom_id: id, params: { model: aiModel_(), max_tokens: max, messages: [{ role: 'user', content: [
-    { type: 'document', source: { type: 'base64', media_type: 'application/pdf', data: pdf } }, { type: 'text', text: text }] }] } };
+function aiReq_(id, pdf, text, max, media) {
+  var src = media && /^image\//.test(media) ? { type: 'image', source: { type: 'base64', media_type: media, data: pdf } } : { type: 'document', source: { type: 'base64', media_type: 'application/pdf', data: pdf } };
+  return { custom_id: id, params: { model: aiModel_(), max_tokens: max, messages: [{ role: 'user', content: [src, { type: 'text', text: text }] }] } };
+}
+// ---- pictures of sheet music (PNG/JPG): read by Audiveris (open-source music reader) on GitHub Actions (.github/workflows/omr.yml);
+// what it reads comes back like the PDF reader's score, and Claude only works out the order sung. It doesn't know shape notes.
+var GH_REPO = 'MMCSongPoint/mmcsongpoint.github.io';
+function ghKey_() { return PropertiesService.getScriptProperties().getProperty('GITHUB_TOKEN') || ''; }
+function ghApi_(path, method, body, raw) {
+  var o = { method: method || 'get', muteHttpExceptions: true, followRedirects: !raw, headers: { Authorization: 'Bearer ' + ghKey_(), Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28' } };
+  if (body) { o.contentType = 'application/json'; o.payload = JSON.stringify(body); }
+  var r = UrlFetchApp.fetch('https://api.github.com' + path, o);
+  if (raw) return r;
+  var code = r.getResponseCode(); if (code >= 300) { var msg = r.getContentText(); try { msg = JSON.parse(msg).message; } catch (e) {} throw new Error('GitHub: ' + msg); }
+  return r.getContentText() ? JSON.parse(r.getContentText()) : {};
+}
+function aiIsPicture_(f) { return /^image\/(png|jpe?g)$/.test(f.getMimeType()) || /\.(png|jpe?g)$/i.test(f.getName()); }
+function aiPicMime_(f) { return /\.jpe?g$/i.test(f.getName()) || /jpe?g/.test(f.getMimeType()) ? 'image/jpeg' : 'image/png'; }
+/** The picture for Claude (at most about 4.5 MB: a bigger one is sent as Drive's smaller copy of it). */
+function aiPicFor_(f) {
+  if (f.getSize() < 4.5 * 1024 * 1024) return { data: Utilities.base64Encode(f.getBlob().getBytes()), media: aiPicMime_(f) };
+  var t = Drive.Files.get(f.getId(), { fields: 'thumbnailLink', supportsAllDrives: true }).thumbnailLink;
+  var b = UrlFetchApp.fetch(String(t).replace(/=s\d+$/, '=s2400'), { headers: auth_() }).getBlob();
+  return { data: Utilities.base64Encode(b.getBytes()), media: b.getContentType() || 'image/png' };
+}
+/** Starts the picture reader for a job; its run is found again by its name ("omr <tag>"). */
+function aiPicStart_(x) {
+  var tag = x.row + '-' + Date.now().toString(36);
+  ghApi_('/repos/' + GH_REPO + '/actions/workflows/omr.yml/dispatches', 'post', { ref: 'main', inputs: { job: tag, fileId: x.pdf } });
+  aiSet_(x, { batch: 'gh:' + tag, stage: 'picture', progress: '' });
+}
+/** The picture reader's run: when it's done, its score goes to Claude for the order sung (true if it moved on). */
+function aiPicPoll_(x) {
+  var tag = x.batch.slice(3), runs = ghApi_('/repos/' + GH_REPO + '/actions/workflows/omr.yml/runs?event=workflow_dispatch&per_page=40').workflow_runs || [];
+  var run = runs.filter(function (r) { return r.display_title === 'omr ' + tag; })[0];
+  if (!run) { if (Date.now() - x.when > 30 * 60000) aiSet_(x, { status: 'problem', note: 'The picture reader didn\'t start on GitHub.' }); return false; }
+  if (run.status !== 'completed') { if (x.progress !== run.status) aiSet_(x, { progress: run.status }); return false; }
+  if (run.conclusion !== 'success') { aiSet_(x, { status: 'problem', note: 'The picture reader stopped (' + run.conclusion + '): ' + run.html_url }); return false; }
+  var arts = ghApi_('/repos/' + GH_REPO + '/actions/runs/' + run.id + '/artifacts').artifacts || [];
+  if (!arts.length) { aiSet_(x, { status: 'problem', note: 'The picture reader left nothing: ' + run.html_url }); return false; }
+  var r0 = ghApi_('/repos/' + GH_REPO + '/actions/artifacts/' + arts[0].id + '/zip', 'get', null, true), loc = r0.getHeaders()['Location'] || r0.getHeaders()['location'];
+  var zip = (loc ? UrlFetchApp.fetch(loc) : r0).getBlob().setContentType('application/zip'), files = Utilities.unzip(zip), score = null, layout = null;
+  files.forEach(function (b) { var n = b.getName(); if (/score\.musicxml$/.test(n)) score = b.getDataAsString('UTF-8'); if (/layout\.json$/.test(n)) layout = JSON.parse(b.getDataAsString('UTF-8')); });
+  if (!score || !layout || !layout.lines || !layout.lines.length) {
+    var why = layout && layout.problems && layout.problems.length ? layout.problems.join('; ') : 'no music was found in the picture (is it sheet music, and sharp enough?)';
+    aiSet_(x, { status: 'problem', note: 'The picture reader couldn\'t read it: ' + why }); return false;
+  }
+  try { XmlService.parse(score); } catch (e) { aiSet_(x, { status: 'problem', note: 'The picture reader\'s score isn\'t valid MusicXML.' }); return false; }
+  var sfo = aiSub_('Hymnal Scores', ['_Drafts', x.book]), oname = x.title + ' - read from picture.musicxml', oo = sfo.getFilesByName(oname); while (oo.hasNext()) oo.next().setTrashed(true);
+  var of = sfo.createFile(Utilities.newBlob(score, 'application/xml', oname));
+  var om = { omrFile: of.getId(), lines: layout.lines, pickup: !!layout.pickup, tempo: +layout.tempo || 0, problems: (layout.problems || []).slice(0, 80).map(String), parts: layout.parts || [], reader: 'picture' };
+  var pic = aiPicFor_(DriveApp.getFileById(x.pdf));
+  var id = aiBatch_(x.church, [aiReq_('plan', pic.data, aiOmrPrompt_(om, x.title), 32000, pic.media)]);
+  aiSet_(x, { batch: id, stage: 'omr', plan: JSON.stringify(om), progress: '' });
+  return true;
 }
 function aiBatch_(church, requests) { return JSON.parse(aiApi_(church, '/v1/messages/batches', 'post', { requests: requests })).id; }
 function aiText_(res) { return (res.message.content || []).filter(function (c) { return c.type === 'text'; }).map(function (c) { return c.text; }).join(''); }
@@ -2564,7 +2622,7 @@ function aiScoreStart_(me, d) {
   if (!aiKey_(church)) return { ok: false, error: 'Add your church\'s Claude API key first (Settings › Scores from Sheet Music).' };
   var f; try { f = DriveApp.getFileById(String(d.fileId || '')); } catch (e) { return { ok: false, error: 'That PDF isn\'t there.' }; }
   if (f.getSize() > 25 * 1024 * 1024) return { ok: false, error: 'That PDF is too big (25 MB at most).' };
-  var title = ssSafe_(d.title || f.getName().replace(/[-_]+(vocal|lead|piano|choral|satb)\b.*$/i, '').replace(/\.pdf$/i, '')), book = ssSafe_(d.book || SS_DEFAULT_BOOK) || SS_DEFAULT_BOOK;
+  var title = ssSafe_(d.title || f.getName().replace(/[-_]+(vocal|lead|piano|choral|satb)\b.*$/i, '').replace(/\.(pdf|png|jpe?g)$/i, '')), book = ssSafe_(d.book || SS_DEFAULT_BOOK) || SS_DEFAULT_BOOK;
   var open = aiRows_().filter(function (x) { return x.title === title && x.book === book && /^(waiting|ready)$/.test(x.status); })[0];
   if (open) return { ok: true, job: aiOut_(open), already: true };
   // notes and words read from the PDF on the device (the app): Claude only works out the order the song is sung in
@@ -2576,6 +2634,14 @@ function aiScoreStart_(me, d) {
     var oid = aiBatch_(church, [aiReq_('plan', Utilities.base64Encode(f.getBlob().getBytes()), aiOmrPrompt_(om, title), 32000)]);
     var sh0 = tab_(AIS, AISHEAD); sh0.appendRow([new Date(), me.name || me.username, title, book, f.getId(), oid, 'waiting', '', '', '', '', church, '', 'omr', '', JSON.stringify(om), 'pdf', '']);
     return { ok: true, job: aiOut_({ row: sh0.getLastRow(), when: Date.now(), by: me.name || me.username, title: title, book: book, pdf: f.getId(), batch: oid, status: 'waiting', draft: '', midi: '', note: '', done: 0, church: church, stage: 'omr', progress: '', method: 'pdf' }) };
+  }
+  // a picture: read by Audiveris on GitHub, then Claude works out the order sung
+  if (aiIsPicture_(f)) {
+    if (!ghKey_()) return { ok: false, error: 'Pictures of sheet music are read on GitHub: the Super Admin needs to add the GitHub key first (Scores from Sheet Music).' };
+    var shp = tab_(AIS, AISHEAD); shp.appendRow([new Date(), me.name || me.username, title, book, f.getId(), '', 'waiting', '', '', '', '', church, '', 'picture', '', '', 'picture', '']);
+    var xp = aiRows_().filter(function (q) { return q.row === shp.getLastRow(); })[0];
+    try { aiPicStart_(xp); } catch (e) { aiSet_(xp, { status: 'problem', note: String(e.message || e).slice(0, 200) }); return { ok: false, error: String(e.message || e) }; }
+    return { ok: true, job: aiOut_(xp) };
   }
   // step 1: the first look over the song (Opus 5.5 thinks first, always, and that counts toward max_tokens)
   var id = aiBatch_(church, [aiReq_('plan', Utilities.base64Encode(f.getBlob().getBytes()), AI_PLAN.concat([''], AI_RULES, ['', 'The song: ' + title]).join('\n'), 64000)]);
@@ -2599,9 +2665,10 @@ function aiOut_(x) { return { id: x.row, when: x.when, by: x.by, title: x.title,
 function aiSub_(top, path) { var f = folder_(top); path.forEach(function (n) { var it = f.getFoldersByName(n); f = it.hasNext() ? it.next() : f.createFolder(n); }); return f; }
 /** Collects finished scores: each becomes a draft score (.mxl) and a draft MIDI. */
 function aiScoresPoll_() {
-  if (!aiAnyKey_()) return 0;
+  if (!aiAnyKey_() && !ghKey_()) return 0;
   var n = 0;
   aiRows_().filter(function (x) { return x.status === 'waiting' && x.batch; }).forEach(function (x) {
+    if (x.stage === 'picture') { try { if (ghKey_()) aiPicPoll_(x); } catch (e) { aiSet_(x, { note: String(e.message || e).slice(0, 200) }); } return; }
     try {
       var b = JSON.parse(aiApi_(x.church, '/v1/messages/batches/' + x.batch));
       if (b.processing_status !== 'ended') {
@@ -2768,7 +2835,7 @@ function aiScores_(me, d) {
     aiTokens_(x, JSON.parse(aiApi_(x.church, b.results_url).split('\n').filter(String)[0]).result);
   }); } catch (e) {}
   var lib = AI_LIB(me), mine = me.church || HOME_CHURCH;
-  return { ok: true, hasKey: !!aiKey_(mine), model: aiModel_(), lib: lib, got: got,
+  return { ok: true, hasKey: !!aiKey_(mine), hasGh: !!ghKey_(), model: aiModel_(), lib: lib, got: got,
     jobs: aiRows_().filter(function (x) { return x.status !== 'discarded' && (lib || x.church === mine); }).reverse().slice(0, 100).map(aiOut_) };
 }
 function aiJob_(d, me) { var id = Number(d.id); return aiRows_().filter(function (x) { return x.row === id && (!me || AI_LIB(me) || x.church === (me.church || HOME_CHURCH)); })[0]; }
@@ -2798,12 +2865,12 @@ function aiScoreDraft_(me, d) {
 function aiScoreApprove_(me, d) {
   var x = aiJob_(d, me); if (!x || x.status !== 'ready') return { ok: false, error: 'Nothing to approve.' };
   try { aiReviewSync_(); x = aiJob_(d, me); } catch (e) {}
-  if (x.method === 'pdf' && !x.reviewed && !me.super) return { ok: false, error: 'This draft needs its review first (Hymnal Scores › _Drafts › Review queue.md). The Super Admin can approve it anyway.' };
+  if ((x.method === 'pdf' || x.method === 'picture') && !x.reviewed && !me.super) return { ok: false, error: 'This draft needs its review first (Hymnal Scores › _Drafts › Review queue.md). The Super Admin can approve it anyway.' };
   var to = aiSub_('Hymnal Scores', [x.book]), old = to.getFilesByName(x.title + '.mxl'); while (old.hasNext()) old.next().setTrashed(true);
   DriveApp.getFileById(x.draft).moveTo(to);
   if (x.midi) { var mt = aiSub_('Hymnal MIDI', [x.book]), mname = x.title + ' - All parts.mid', om = mt.getFilesByName(mname); while (om.hasNext()) om.next().setTrashed(true); DriveApp.getFileById(x.midi).moveTo(mt); }
   aiSet_(x, { status: 'approved' });
-  if (x.method === 'pdf') aiReviewSet_(x.row, 'Approved' + (x.reviewed ? '' : ' (without review, by ' + (me.name || me.username) + ')'));
+  if (x.method === 'pdf' || x.method === 'picture') aiReviewSet_(x.row, 'Approved' + (x.reviewed ? '' : ' (without review, by ' + (me.name || me.username) + ')'));
   try { aiCopyrightRow_(x, me); } catch (e) {}
   try { CacheService.getScriptCache().remove('scoresIndex'); } catch (e) {}
   return { ok: true, job: aiOut_(x) };
@@ -2820,7 +2887,7 @@ function aiScoreDiscard_(me, d) {
   var x = aiJob_(d, me); if (!x) return { ok: false, error: 'No such score.' };
   [x.draft, x.midi].forEach(function (id) { if (id && x.status === 'ready') try { DriveApp.getFileById(id).setTrashed(true); } catch (e) {} });
   aiSet_(x, { status: 'discarded' });
-  if (x.method === 'pdf') aiReviewSet_(x.row, 'Discarded');
+  if (x.method === 'pdf' || x.method === 'picture') aiReviewSet_(x.row, 'Discarded');
   return { ok: true };
 }
 /** A MIDI file from MusicXML: one track a part (named as the part), notes as written (Claude writes the route out). */
@@ -2952,7 +3019,7 @@ function ssParseLyrics_(text) {
 }
 // a PDF's kind and key from its file name: "Goodness-Of-God-Vocal-Sheet-G.pdf"
 function ssPdfInfo_(name) {
-  var stem = name.replace(/\.pdf$/i, '').replace(/(?:[\s_]*\(\d{1,2}\)|_\d{1,2})$/, ''), low = stem.toLowerCase(), m = stem.match(/(?:^|[-_\s(])([A-G](?:b|#)?m?)\)?$/);
+  var stem = name.replace(/\.(pdf|png|jpe?g)$/i, '').replace(/(?:[\s_]*\(\d{1,2}\)|_\d{1,2})$/, ''), low = stem.toLowerCase(), m = stem.match(/(?:^|[-_\s(])([A-G](?:b|#)?m?)\)?$/);
   var kind = /lead/.test(low) ? 'lead' : /choral|satb|choir/.test(low) ? 'choral' : /piano/.test(low) ? 'piano' : /chord/.test(low) ? 'chords' : 'vocal';
   return { kind: kind, key: m ? m[1] : '', stem: stem };
 }
@@ -3088,8 +3155,8 @@ function ssProcess_(me, items, opts) {
   var pdfs = [];
   items.forEach(function (it) {
     var name = String(it.name || ''), ext = (name.match(/\.([a-z0-9]+)$/i) || [, ''])[1].toLowerCase();
-    if (ext === 'pdf') return pdfs.push(it);
-    if (!/^(txt|cho|chordpro|chopro|pro|crd|onsong)$/.test(ext)) { problems.push(name + ': not a SongSelect file (use the ChordPro, PDF or lyrics downloads).'); it.bad = true; return; }
+    if (ext === 'pdf' || /^(png|jpe?g)$/.test(ext)) { it.ext = ext === 'jpeg' ? 'jpg' : ext; return pdfs.push(it); }   // sheet music: a PDF or a picture of it
+    if (!/^(txt|cho|chordpro|chopro|pro|crd|onsong)$/.test(ext)) { problems.push(name + ': not a SongSelect file (use the ChordPro, PDF or lyrics downloads, or a PNG/JPG picture of the sheet music).'); it.bad = true; return; }
     var text = it.blob.getDataAsString('UTF-8').replace(/^﻿/, '');
     if (!text.trim()) { problems.push(name + ': the file is empty.'); it.bad = true; return; }
     var isCho = /\{\s*(title|t)\s*:/i.test(text) || /\[[A-G][^\]\n]{0,10}\]/.test(text);
@@ -3132,10 +3199,10 @@ function ssProcess_(me, items, opts) {
       // sheet music: <sheets> › <book> › "Title-vocal-Key.pdf"
       var sf = s.pdfs.length ? ssSubfolder_(SHEETS_FOLDER, book) : null, used = {};
       s.pdfs.forEach(function (p) {
-        var k = p.info.key || key, base = title + (k ? '-' + p.info.kind + '-' + k : ''), name = base + '.pdf';
-        for (var n = 2; used[name]; n++) name = base + ' ' + n + '.pdf';   // two PDFs of the same kind and key
+        var k = p.info.key || key, base = title + (k ? '-' + p.info.kind + '-' + k : ''), ext = p.it.ext || 'pdf', name = base + '.' + ext;
+        for (var n = 2; used[name]; n++) name = base + ' ' + n + '.' + ext;   // two of the same kind and key
         used[name] = 1;
-        var f = ssSave_(sf, name, p.it.blob.setContentType('application/pdf'), opts.replace, null);
+        var f = ssSave_(sf, name, p.it.blob.setContentType(ext === 'pdf' ? 'application/pdf' : ext === 'png' ? 'image/png' : 'image/jpeg'), opts.replace, null);
         if (f) { r.sheets = (r.sheets ? r.sheets + ', ' : '') + name; (r.sheetIds = r.sheetIds || []).push(f.getId()); if (r.saved.indexOf('sheet music') < 0) r.saved.push('sheet music'); }
         else r.problems.push(name + ' is already there (kept it; choose Replace to use the new one).');
       });
