@@ -235,7 +235,11 @@ def main(src, dst):
                 if not len(at): m.remove(at)
             # the voice this part sings on this staff: upper = highest voice, lower = lowest; with one voice, both
             evs = [e for e in rec['staves'].get(sk, [])]
-            here = sorted({e['voice'] for e in evs if not e['rest']}, key=lambda v: vo.index(v) if v in vo else 99)
+            # which voice is higher is decided in this measure (Audiveris's voice numbers aren't the same from measure to measure)
+            def avg(v):
+                ps = [midi(n.find('pitch')) for e in evs if e['voice'] == v and not e['rest'] for n in e['notes'] if n.find('pitch') is not None]
+                return sum(ps) / len(ps) if ps else 0
+            here = sorted({e['voice'] for e in evs if not e['rest']}, key=lambda v: -avg(v))
             if not here:
                 use = []
             elif len(here) == 1:
