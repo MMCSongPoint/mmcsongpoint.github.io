@@ -413,7 +413,7 @@ function activityStats_() {
 }
 
 // ------------------------------------------------------------------ request handling
-function doGet() { return json_({ ok: true, app: 'MMC SongPoint server', version: 129 }); }
+function doGet() { return json_({ ok: true, app: 'MMC SongPoint server', version: 130 }); }
 
 function doPost(e) {
   var d;
@@ -2662,6 +2662,8 @@ function aiFinish_(x, xml) {
 }
 /** The lines of music joined into one score, then written out in the order the song is sung (the plan's route): each pass
  *  keeps the words sung on it; repeat signs, endings, segno and coda signs go. */
+// a copy of an element that can go into another document (Apps Script's elements have no clone())
+function xmlCopy_(el) { return XmlService.parse('<w>' + XmlService.getRawFormat().format(el).replace(/^\s*<\?xml[^>]*\?>/, '') + '</w>').getRootElement().getChildren()[0].detach(); }
 function aiJoin_(xmls, plan, title) {
   var docs = xmls.map(function (t) { return XmlService.parse(t); }), base = docs[0], root = base.getRootElement(), ns = root.getNamespace();
   var nP = root.getChildren('part', ns).length, cols = [], nums = [];
@@ -2673,7 +2675,7 @@ function aiJoin_(xmls, plan, title) {
     ps.forEach(function (pt, pi) {
       var ms = pt.getChildren('measure', r.getNamespace());
       if (ms.length !== ms0.length) throw new Error('line ' + (k + 1) + ': the parts have different numbers of measures');
-      ms.forEach(function (m) { cols[pi].push(m.clone()); });
+      ms.forEach(function (m) { cols[pi].push(xmlCopy_(m)); });
     });
     ms0.forEach(function (m, i) { var a = m.getAttribute('number'), v = a ? parseInt(a.getValue(), 10) : NaN; nums.push(isNaN(v) ? null : v); });
   });
@@ -2695,7 +2697,7 @@ function aiJoin_(xmls, plan, title) {
     var part = outParts[pi]; kids(part, 'measure').forEach(function (m) { part.removeContent(m); });
     var lastKey = '', lastTime = '', lastClef = '';
     seq.forEach(function (q, si) {
-      var m = cols[pi][q.i].clone(), notes = notesOf(m);
+      var m = xmlCopy_(cols[pi][q.i]), notes = notesOf(m);
       m.setAttribute('number', String(seq[0].v === 0 ? si : si + 1));
       if (q.v !== 0) m.removeAttribute('implicit');
       // words: the line sung on this pass (a measure with only one line of words keeps it)
