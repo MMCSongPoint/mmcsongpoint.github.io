@@ -9338,6 +9338,18 @@ $('#vcSide').addEventListener('click', e => {
     const score = doc.documentElement; if (score.nodeName !== 'score-partwise') return doc;
     const parts = kids(score, 'part'), list = kid(score, 'part-list'), names = {};
     kids(list, 'score-part').forEach(sp => { names[sp.getAttribute('id')] = txt(sp, 'part-name'); });
+    // an ending sung only after a later verse (an "A-men" with words in the last verse only): not drawn with the other verses
+    if (opt.verse) {
+      const vOf = l => +(l.getAttribute('number') || 1), ms = parts.map(pt => kids(pt, 'measure')), n = Math.min(...ms.map(l => l.length));
+      const lyr = i => ms.flatMap(l => [...l[i].getElementsByTagName('lyric')]);
+      let last = -1; for (let i = 0; i < n; i++) if (lyr(i).some(l => vOf(l) === opt.verse)) last = i;
+      let cut = -1; for (let i = last + 1; i < n; i++) { const ly = lyr(i); if (ly.length) { if (ly.every(l => vOf(l) > opt.verse)) cut = i; break; } }   // (a chorus has verse 1's words: kept)
+      if (last >= 0 && cut > 0 && !ms.some(l => l.slice(cut).some(m => [...m.getElementsByTagName('lyric')].some(x => vOf(x) <= opt.verse)))) for (const l of ms) {
+        l.slice(cut).forEach(m => m.parentNode.removeChild(m));
+        const end = l[cut - 1]; if (!end.getElementsByTagName('barline').length || ![...end.getElementsByTagName('barline')].some(b => b.getAttribute('location') !== 'left')) {
+          const bl = doc.createElement('barline'); bl.setAttribute('location', 'right'); const st = doc.createElement('bar-style'); st.textContent = 'light-heavy'; bl.appendChild(st); end.appendChild(bl); }
+      }
+    }
     // a sharp, flat or natural already in force in the measure isn't printed again on the next notes of that pitch
     // (a score with D♯ marked on all four D's of a bar: one ♯, on the first)
     for (const pt of parts) for (const m of kids(pt, 'measure')) {
