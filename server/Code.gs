@@ -413,7 +413,7 @@ function activityStats_() {
 }
 
 // ------------------------------------------------------------------ request handling
-function doGet() { return json_({ ok: true, app: 'MMC SongPoint server', version: 120 }); }
+function doGet() { return json_({ ok: true, app: 'MMC SongPoint server', version: 121 }); }
 
 function doPost(e) {
   var d;
@@ -2473,8 +2473,17 @@ function aiScoreApprove_(me, d) {
   DriveApp.getFileById(x.draft).moveTo(to);
   if (x.midi) { var mt = aiSub_('Hymnal MIDI', [x.book]), mname = x.title + ' - All parts.mid', om = mt.getFilesByName(mname); while (om.hasNext()) om.next().setTrashed(true); DriveApp.getFileById(x.midi).moveTo(mt); }
   aiSet_(x, { status: 'approved' });
+  try { aiCopyrightRow_(x, me); } catch (e) {}
   try { CacheService.getScriptCache().remove('scoresIndex'); } catch (e) {}
   return { ok: true, job: aiOut_(x) };
+}
+/** The copyright log (Hymnal Scores › _tools › copyright.csv) gets a row for an approved score: a private practice copy. */
+function aiCopyrightRow_(x, me) {
+  var tools = aiSub_('Hymnal Scores', ['_tools']), it = tools.getFilesByName('copyright.csv'); if (!it.hasNext()) return;
+  var f = it.next(), text = f.getBlob().getDataAsString('UTF-8'), q = function (v) { v = String(v); return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
+  var note = 'Score made by Claude from the SongSelect sheet music, approved by ' + (me.name || me.username) + ' (' + Utilities.formatDate(new Date(), 'America/New_York', 'yyyy-MM-dd') + ')';
+  if (text.indexOf(q(x.book) + ',' + q(x.title) + ',') >= 0) return;
+  f.setContent(text.replace(/\s*$/, '') + '\r\n' + [x.book, x.title, 'Yes (private practice copy)', note].map(q).join(',') + '\r\n');
 }
 function aiScoreDiscard_(me, d) {
   var x = aiJob_(d); if (!x) return { ok: false, error: 'No such score.' };
