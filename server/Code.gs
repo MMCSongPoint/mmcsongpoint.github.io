@@ -91,7 +91,7 @@ var GUEST_BLOCKED = ['setChurchLogo', 'listLink', 'setPhoto', 'shareSong', 'shar
 // A visitor (joined by QR code, no account) can only follow the performance they joined.
 var VISITOR_OK = ['me', 'perfJoin', 'perfSend', 'perfPoll', 'perfState', 'file', 'slideDeck', 'deckFile', 'slideLive', 'getArrangements', 'slideSections',
   'slidesApproved', 'mp3Approved', 'getKnown', 'getTuneMains', 'getKeyChecks', 'churchChords', 'getTextDocs', 'slideImagesIndex', 'slideChordsIndex', 'slideChordsGet'];
-var SUPER_ONLY = ['slideQueue', 'slideQueueSet', 'slideQueueNotify', 'restoreFiles', 'archiveFiles', 'activityStats', 'activityClear', 'logRecords', 'deleteLog', 'mp3Issues', 'mp3Review', 'mp3IssueDelete', 'getIgnored', 'setIgnored', 'setTextDoc'];
+var SUPER_ONLY = ['aiKey', 'aiScores', 'aiScoreStart', 'aiScoreDraft', 'aiScoreApprove', 'aiScoreDiscard', 'slideQueue', 'slideQueueSet', 'slideQueueNotify', 'restoreFiles', 'archiveFiles', 'activityStats', 'activityClear', 'logRecords', 'deleteLog', 'mp3Issues', 'mp3Review', 'mp3IssueDelete', 'getIgnored', 'setIgnored', 'setTextDoc'];
 var LIBRARY_ADMIN = ['ssInbox', 'setIgnored', 'setTextDoc', 'setSlidesApproved', 'setSlideSections', 'slideImagesRun', 'slideChordsSave', 'slideImagesIndexBuild',
   'slideImagesShare', 'slideImagesStatus', 'verseCountsBuild', 'slideImagesDedupe', 'mp3Review', 'mp3IssueDelete', 'setTuneMain', 'slideFix', 'slideFixes'];
 var CHORDS_FOLDER = '1ep5r5BFyVg9Wu9tZvkEKQwcZc4Lm2tGQ';   // Chord Pro (one subfolder per book): uploaded chord sheets go here
@@ -413,7 +413,7 @@ function activityStats_() {
 }
 
 // ------------------------------------------------------------------ request handling
-function doGet() { return json_({ ok: true, app: 'MMC SongPoint server', version: 118 }); }
+function doGet() { return json_({ ok: true, app: 'MMC SongPoint server', version: 119 }); }
 
 function doPost(e) {
   var d;
@@ -559,6 +559,12 @@ function handle_(d) {
   if (a === 'setUserBooks') return setUserBooks_(me, d);
   if (a === 'setPhoto') return setPhoto_(me, d);
   if (a === 'setChurchLogo') return setChurchLogo_(me, d);
+  if (a === 'aiKey') return aiSetKey_(me, d);   // scores from sheet music (Claude)
+  if (a === 'aiScores') return aiScores_(me, d);
+  if (a === 'aiScoreStart') { try { return aiScoreStart_(me, d); } catch (e) { return { ok: false, error: String(e.message || e) }; } }
+  if (a === 'aiScoreDraft') return aiScoreDraft_(me, d);
+  if (a === 'aiScoreApprove') return aiScoreApprove_(me, d);
+  if (a === 'aiScoreDiscard') return aiScoreDiscard_(me, d);
   if (a === 'ssImport') return ssImport_(me, d);   // SongSelect downloads -> chord sheet, sheet music and slides
   if (a === 'ssImages') return ssImages_(d);
   if (a === 'ssInbox') return ssInbox_(me, d);
@@ -2004,7 +2010,7 @@ function scoreXml_(d) {
 }
 function scoreSquash_(t) { return String(t || '').toLowerCase().replace(/[^a-z0-9]/g, ''); }
 function scoreXmlRead_(want, num) {
-  var BK = { sfp: 'sfp', songsoffaithandpraise: 'sfp', zp: 'zp', zionspraises: 'zp', zionpraises: 'zp', ch: 'ch', christianhymnal: 'ch', misc: 'misc' };
+  var BK = { sfp: 'sfp', songsoffaithandpraise: 'sfp', zp: 'zp', zionspraises: 'zp', zionpraises: 'zp', ch: 'ch', christianhymnal: 'ch', misc: 'misc', worshipteam: 'wt' };
   var it = home_().getFoldersByName('Hymnal Scores'); if (!it.hasNext()) return { ok: false, error: 'There\'s no Hymnal Scores folder in SongPoint.' };
   var fi = it.next().getFolders(), re = new RegExp('^0*' + num + '\\b.*\\.mxl$', 'i');
   while (fi.hasNext()) {
@@ -2339,6 +2345,186 @@ function renameUser_(me, d) {
 /** Run once from the editor: phones load the slide pictures straight from Drive (view-only, by link, like Song Slides). */
 function shareSlideImages() { var f = folder_(SIMG); f.setSharing(DriveApp.Access.ANYONE_WITH_LINK, DriveApp.Permission.VIEW); Logger.log(f.getSharingAccess() + ' ' + f.getSharingPermission()); }
 
+// ------------------------------------------------------------------ scores from sheet music (Claude)
+// A song's sheet music PDF (a SongSelect vocal sheet) becomes a score: Claude reads the printed music and writes it as
+// MusicXML. It goes through Anthropic's Message Batches API (no time limit, half price), so it takes a few minutes: the
+// SongSelect timer (every 10 minutes) and the app's "Scores from Sheet Music" screen collect what's done. Each score is
+// saved as a draft (Hymnal Scores › _Drafts › <book>, which the app doesn't use) with a MIDI made from it (beside it: the
+// app's library would show it under Hymnal MIDI), until the Super Admin checks it and approves it (moved beside the other scores). The API key is in
+// the script's properties (ANTHROPIC_API_KEY), set from the app; never sent back.
+var AIS = 'AI Scores', AISHEAD = ['When', 'By', 'Title', 'Book', 'PDF', 'Batch', 'Status', 'Score draft', 'MIDI draft', 'Note', 'Done'];
+var AI_MODEL_DEFAULT = 'claude-opus-5-5';
+function aiKey_() { return PropertiesService.getScriptProperties().getProperty('ANTHROPIC_API_KEY') || ''; }
+function aiModel_() { return PropertiesService.getScriptProperties().getProperty('CLAUDE_MODEL') || AI_MODEL_DEFAULT; }
+function aiSetKey_(me, d) {
+  var p = PropertiesService.getScriptProperties(), k = String(d.key || '').trim();
+  if (d.clear) p.deleteProperty('ANTHROPIC_API_KEY');
+  else { if (!/^sk-ant-/.test(k)) return { ok: false, error: 'That doesn\'t look like a Claude API key (they start with sk-ant-).' }; p.setProperty('ANTHROPIC_API_KEY', k); }
+  if (d.model !== undefined) { var m = String(d.model || '').trim(); if (m) p.setProperty('CLAUDE_MODEL', m); else p.deleteProperty('CLAUDE_MODEL'); }
+  return { ok: true, hasKey: !!aiKey_(), model: aiModel_() };
+}
+function aiApi_(path, method, body) {
+  var o = { method: method || 'get', muteHttpExceptions: true, headers: { 'x-api-key': aiKey_(), 'anthropic-version': '2023-06-01' } };
+  if (body) { o.contentType = 'application/json'; o.payload = JSON.stringify(body); }
+  var r = UrlFetchApp.fetch(path.indexOf('http') === 0 ? path : 'https://api.anthropic.com' + path, o), code = r.getResponseCode(), text = r.getContentText();
+  if (code >= 300) { var msg = text; try { msg = JSON.parse(text).error.message; } catch (e) {} throw new Error('Claude: ' + msg); }
+  return text;
+}
+var AI_PROMPT = [
+  'Transcribe this sheet music into one MusicXML 3.1 score-partwise document. Copy exactly what is printed; do not invent or simplify notes.',
+  '',
+  'Parts:',
+  '- A vocal sheet with two staves of four voices (treble staff: upper voice stems up, lower voice stems down; bass staff the same): four parts named exactly "Soprano", "Alto", "Tenor", "Bass" (part-name), each on one staff with one voice. Soprano and Alto in treble clef; Tenor and Bass in bass clef.',
+  '- Where a staff has only one voice in a passage (both parts singing the same notes), give each of the two parts the same notes. Where a voice drops out, give it rests.',
+  '- A sheet with only a melody: one part named "Melody" in treble clef.',
+  '- Each part: one note at a time (no <chord/>). If a part divides, keep its upper note (lower parts: its lower note).',
+  '',
+  'Music:',
+  '- <divisions>12</divisions> in the first measure of every part. Every measure of every part must add up exactly to its time signature (a pickup measure: implicit="yes", and the last measure may be short to match).',
+  '- Key signature, clefs, and every time signature change, as printed. Ties as <tie> plus <tied> in <notations>; slurs as <slur>. Accidentals as printed (<alter> and <accidental>). Dots, triplets (<time-modification>), rests, fermatas.',
+  '- The tempo: a <direction> with <metronome> and <sound tempo="..."/> in the first measure of the Soprano (or Melody) part.',
+  '- Chord symbols over the music: <harmony> elements (root, kind, bass) in the Soprano (or Melody) part at the right beat.',
+  '- Section names printed in boxes (VERSE, CHORUS, BRIDGE, TAG, …): a <direction placement="above"> with <rehearsal> giving the name, capitalized like "Verse", "Chorus", "Bridge", in the Soprano (or Melody) part where the section starts.',
+  '- Repeats, first and second endings, D.S., Coda, "To Coda": as printed (<barline> with <repeat>/<ending>, <direction> with <segno>/<coda>/<words>, <sound dalsegno/tocoda/coda>). Do not write repeats out.',
+  '',
+  'Words:',
+  '- Every line of words under a staff is a verse: <lyric number="1">, <lyric number="2">… with <syllabic> (single, begin, middle, end) and <text>; <extend/> for a held word. Where a line has words only in some sections, number it by its line (the top line is 1).',
+  '- Put the words on every part that sings them (when the parts move together, each part gets the same words on its notes). A part that sings different words (an echo) gets its own.',
+  '- Leave out the words in parentheses only if they are clearly an instruction, not sung.',
+  '',
+  'Title: <work><work-title> with the song title. No credits, no layout or page information (no <print>, <defaults>, <credit>).',
+  'Answer with the MusicXML only, starting with <?xml and ending with </score-partwise>. No comments, no explanation.'
+].join('\n');
+function aiRows_() {
+  var sh = tab_(AIS, AISHEAD), n = sh.getLastRow() - 1; if (n < 1) return [];
+  return sh.getRange(2, 1, n, AISHEAD.length).getValues().map(function (r, i) {
+    return { row: i + 2, when: r[0] ? new Date(r[0]).getTime() : 0, by: String(r[1]), title: String(r[2]), book: String(r[3]), pdf: String(r[4]), batch: String(r[5]),
+      status: String(r[6]), draft: String(r[7]), midi: String(r[8]), note: String(r[9]), done: r[10] ? new Date(r[10]).getTime() : 0 };
+  });
+}
+function aiSet_(x, o) {
+  var sh = tab_(AIS, AISHEAD); Object.keys(o).forEach(function (k) { x[k] = o[k]; });
+  sh.getRange(x.row, 6, 1, 6).setValues([[x.batch, x.status, x.draft, x.midi, x.note, x.done ? new Date(x.done) : '']]);
+}
+/** Starts a score: { fileId (the PDF), title, book }. */
+function aiScoreStart_(me, d) {
+  if (!aiKey_()) return { ok: false, error: 'Add a Claude API key first (Super Admin › Scores from Sheet Music).' };
+  var f; try { f = DriveApp.getFileById(String(d.fileId || '')); } catch (e) { return { ok: false, error: 'That PDF isn\'t there.' }; }
+  if (f.getSize() > 25 * 1024 * 1024) return { ok: false, error: 'That PDF is too big (25 MB at most).' };
+  var title = ssSafe_(d.title || f.getName().replace(/[-_]+(vocal|lead|piano|choral|satb)\b.*$/i, '').replace(/\.pdf$/i, '')), book = ssSafe_(d.book || SS_DEFAULT_BOOK) || SS_DEFAULT_BOOK;
+  var open = aiRows_().filter(function (x) { return x.title === title && x.book === book && /^(waiting|ready)$/.test(x.status); })[0];
+  if (open) return { ok: true, job: aiOut_(open), already: true };
+  var body = { requests: [{ custom_id: 's' + Date.now().toString(36), params: { model: aiModel_(), max_tokens: 64000, messages: [{ role: 'user', content: [
+    { type: 'document', source: { type: 'base64', media_type: 'application/pdf', data: Utilities.base64Encode(f.getBlob().getBytes()) } },
+    { type: 'text', text: AI_PROMPT + '\n\nThe song: ' + title } ] }] } }] };
+  var b = JSON.parse(aiApi_('/v1/messages/batches', 'post', body));
+  var sh = tab_(AIS, AISHEAD); sh.appendRow([new Date(), me.name || me.username, title, book, f.getId(), b.id, 'waiting', '', '', '', '']);
+  return { ok: true, job: aiOut_({ row: sh.getLastRow(), when: Date.now(), by: me.name || me.username, title: title, book: book, pdf: f.getId(), batch: b.id, status: 'waiting', draft: '', midi: '', note: '', done: 0 }) };
+}
+function aiOut_(x) { return { id: x.row, when: x.when, by: x.by, title: x.title, book: x.book, pdf: x.pdf, status: x.status, draft: x.draft, midi: x.midi, note: x.note, done: x.done }; }
+function aiSub_(top, path) { var f = folder_(top); path.forEach(function (n) { var it = f.getFoldersByName(n); f = it.hasNext() ? it.next() : f.createFolder(n); }); return f; }
+/** Collects finished scores: each becomes a draft score (.mxl) and a draft MIDI. */
+function aiScoresPoll_() {
+  if (!aiKey_()) return 0;
+  var n = 0;
+  aiRows_().filter(function (x) { return x.status === 'waiting' && x.batch; }).forEach(function (x) {
+    try {
+      var b = JSON.parse(aiApi_('/v1/messages/batches/' + x.batch));
+      if (b.processing_status !== 'ended') { if (Date.now() - x.when > 26 * 3600 * 1000) aiSet_(x, { status: 'problem', note: 'Claude didn\'t finish it in a day.' }); return; }
+      var line = aiApi_(b.results_url).split('\n').filter(String)[0], res = JSON.parse(line).result;
+      if (!res || res.type !== 'succeeded') return aiSet_(x, { status: 'problem', note: 'Claude couldn\'t do it' + (res && res.error ? ': ' + (res.error.message || res.error.type || '') : '.') });
+      var text = (res.message.content || []).filter(function (c) { return c.type === 'text'; }).map(function (c) { return c.text; }).join('');
+      if (res.message.stop_reason === 'max_tokens') return aiSet_(x, { status: 'problem', note: 'The score was too long for one answer.' });
+      var a = text.indexOf('<?xml'), z = text.lastIndexOf('</score-partwise>'); if (a < 0) a = text.indexOf('<score-partwise');
+      if (a < 0 || z < 0) return aiSet_(x, { status: 'problem', note: 'Claude\'s answer wasn\'t a score.' });
+      var xml = text.slice(a, z + '</score-partwise>'.length);
+      try { XmlService.parse(xml); } catch (e) { return aiSet_(x, { status: 'problem', note: 'The score Claude wrote isn\'t valid MusicXML: ' + String(e.message || e).slice(0, 120) }); }
+      var container = '<?xml version="1.0" encoding="UTF-8"?><container><rootfiles><rootfile full-path="score.musicxml" media-type="application/vnd.recordare.musicxml+xml"/></rootfiles></container>';
+      var mxl = Utilities.zip([Utilities.newBlob('application/vnd.recordare.musicxml', 'text/plain', 'mimetype'), Utilities.newBlob(container, 'text/xml', 'META-INF/container.xml'),
+        Utilities.newBlob(xml, 'application/xml', 'score.musicxml')], x.title + '.mxl');
+      var sf = aiSub_('Hymnal Scores', ['_Drafts', x.book]), old = sf.getFilesByName(x.title + '.mxl'); while (old.hasNext()) old.next().setTrashed(true);
+      var sfile = sf.createFile(mxl.setName(x.title + '.mxl')), mid = '', note = '';
+      try {
+        var mf = sf, mname = x.title + ' - All parts.mid', om = mf.getFilesByName(mname); while (om.hasNext()) om.next().setTrashed(true);
+        mid = mf.createFile(Utilities.newBlob(musicXmlMidi_(xml), 'audio/midi', mname)).getId();
+      } catch (e) { note = 'No MIDI: ' + String(e.message || e).slice(0, 120); }
+      aiSet_(x, { status: 'ready', draft: sfile.getId(), midi: mid, note: note, done: Date.now() }); n++;
+    } catch (e) { aiSet_(x, { note: String(e.message || e).slice(0, 200) }); }
+  });
+  return n;
+}
+function aiScores_(me, d) {
+  var got = 0; try { got = aiScoresPoll_(); } catch (e) {}
+  return { ok: true, hasKey: !!aiKey_(), model: aiModel_(), got: got, jobs: aiRows_().filter(function (x) { return x.status !== 'discarded'; }).reverse().slice(0, 100).map(aiOut_) };
+}
+function aiJob_(d) { var id = Number(d.id); return aiRows_().filter(function (x) { return x.row === id; })[0]; }
+function aiScoreDraft_(me, d) {
+  var x = aiJob_(d); if (!x || !x.draft) return { ok: false, error: 'No draft for that.' };
+  var parts = Utilities.unzip(DriveApp.getFileById(x.draft).getBlob().setContentType('application/zip'));
+  var m = parts.filter(function (q) { return /\.(musicxml|xml)$/i.test(q.getName()) && !/^META-INF\//i.test(q.getName()); })[0];
+  return m ? { ok: true, xml: m.getDataAsString('UTF-8'), job: aiOut_(x) } : { ok: false, error: 'The draft has no music in it.' };
+}
+/** Approved: the draft score and MIDI join the others (replacing an earlier one of the same name). */
+function aiScoreApprove_(me, d) {
+  var x = aiJob_(d); if (!x || x.status !== 'ready') return { ok: false, error: 'Nothing to approve.' };
+  var to = aiSub_('Hymnal Scores', [x.book]), old = to.getFilesByName(x.title + '.mxl'); while (old.hasNext()) old.next().setTrashed(true);
+  DriveApp.getFileById(x.draft).moveTo(to);
+  if (x.midi) { var mt = aiSub_('Hymnal MIDI', [x.book]), mname = x.title + ' - All parts.mid', om = mt.getFilesByName(mname); while (om.hasNext()) om.next().setTrashed(true); DriveApp.getFileById(x.midi).moveTo(mt); }
+  aiSet_(x, { status: 'approved' });
+  try { CacheService.getScriptCache().remove('scoresIndex'); } catch (e) {}
+  return { ok: true, job: aiOut_(x) };
+}
+function aiScoreDiscard_(me, d) {
+  var x = aiJob_(d); if (!x) return { ok: false, error: 'No such score.' };
+  [x.draft, x.midi].forEach(function (id) { if (id && x.status === 'ready') try { DriveApp.getFileById(id).setTrashed(true); } catch (e) {} });
+  aiSet_(x, { status: 'discarded' });
+  return { ok: true };
+}
+/** A MIDI file from MusicXML: one track a part (named as the part), notes as written (repeats not played twice). */
+function musicXmlMidi_(xml) {
+  var root = XmlService.parse(xml).getRootElement(), ns = root.getNamespace(), PPQ = 480, names = {}, tempo = 0, tracks = [];
+  var list = root.getChild('part-list', ns); if (list) list.getChildren('score-part', ns).forEach(function (sp) { names[sp.getAttribute('id').getValue()] = (sp.getChildText('part-name', ns) || '').trim(); });
+  var STEP = { C: 0, D: 2, E: 4, F: 5, G: 7, A: 9, B: 11 };
+  root.getChildren('part', ns).forEach(function (p, pi) {
+    var div = 1, t = 0, last = 0, ev = [], held = {};
+    p.getChildren('measure', ns).forEach(function (m) {
+      m.getChildren().forEach(function (e) {
+        var nm = e.getName();
+        if (nm === 'attributes') { var dv = e.getChildText('divisions', ns); if (dv) div = Number(dv) || div; }
+        else if (nm === 'direction' || nm === 'sound') { var s = nm === 'sound' ? e : e.getChild('sound', ns); if (s && s.getAttribute('tempo') && !tempo) tempo = Number(s.getAttribute('tempo').getValue()) || 0; }
+        else if (nm === 'backup') t -= Math.round((Number(e.getChildText('duration', ns)) || 0) * PPQ / div);
+        else if (nm === 'forward') t += Math.round((Number(e.getChildText('duration', ns)) || 0) * PPQ / div);
+        else if (nm === 'note') {
+          if (e.getChild('grace', ns)) return;
+          var dur = Math.round((Number(e.getChildText('duration', ns)) || 0) * PPQ / div), chord = !!e.getChild('chord', ns), at = chord ? last : t;
+          var pt = e.getChild('pitch', ns);
+          if (pt) {
+            var k = 12 * ((Number(pt.getChildText('octave', ns)) || 4) + 1) + (STEP[pt.getChildText('step', ns)] || 0) + Math.round(Number(pt.getChildText('alter', ns)) || 0);
+            var ties = e.getChildren('tie', ns).map(function (x) { return x.getAttribute('type').getValue(); });
+            if (ties.indexOf('stop') >= 0 && held[k]) { held[k].end = at + dur; if (ties.indexOf('start') < 0) delete held[k]; }
+            else { var nt = { k: k, at: at, end: at + dur }; ev.push(nt); if (ties.indexOf('start') >= 0) held[k] = nt; }
+          }
+          if (!chord) { last = t; t += dur; }
+        }
+      });
+    });
+    tracks.push({ name: names[p.getAttribute('id').getValue()] || 'Part ' + (pi + 1), notes: ev, ch: pi % 16 === 9 ? 10 : pi % 16 });
+  });
+  var vlq = function (n) { var b = [n & 0x7f]; while ((n >>= 7)) b.unshift((n & 0x7f) | 0x80); return b; };
+  var str = function (s) { return Utilities.newBlob(s).getBytes().map(function (x) { return x & 0xff; }); };
+  var chunk = function (events) { var data = []; events.forEach(function (e) { data = data.concat(e); }); data = data.concat([0, 0xff, 0x2f, 0]); var n = data.length; return str('MTrk').concat([(n >>> 24) & 255, (n >>> 16) & 255, (n >>> 8) & 255, n & 255]).concat(data); };
+  var us = Math.round(60000000 / (tempo || 80)), head = str('MThd').concat([0, 0, 0, 6, 0, 1, 0, tracks.length + 1, (PPQ >> 8) & 255, PPQ & 255]);
+  var out = head.concat(chunk([[0, 0xff, 0x51, 3, (us >> 16) & 255, (us >> 8) & 255, us & 255]]));
+  tracks.forEach(function (tr) {
+    var list = []; tr.notes.forEach(function (nt) { if (nt.end > nt.at) { list.push({ t: nt.at, on: 1, k: nt.k }); list.push({ t: nt.end, on: 0, k: nt.k }); } });
+    list.sort(function (a, b) { return a.t - b.t || a.on - b.on; });
+    var nameB = str(tr.name), evs = [[0, 0xff, 0x03].concat(vlq(nameB.length)).concat(nameB), [0, 0xc0 | tr.ch, 0]], prev = 0;
+    list.forEach(function (e) { evs.push(vlq(Math.max(0, e.t - prev)).concat([(e.on ? 0x90 : 0x80) | tr.ch, e.k & 127, e.on ? 80 : 0])); prev = e.t; });
+    out = out.concat(chunk(evs));
+  });
+  return out.map(function (x) { return x > 127 ? x - 256 : x; });
+}
+
 // ------------------------------------------------------------------ SongSelect import
 // Files downloaded from SongSelect (the ChordPro chord sheet, the vocal sheet PDF, the lyrics .txt) become a song in the
 // library: the chord sheet goes to Chord Pro › <book>, the PDF to the sheet music folder, and slides are made from the
@@ -2637,6 +2823,12 @@ function ssProcess_(me, items, opts) {
           decks.push({ id: pf.getId(), name: pname, book: book, updated: pf.getLastUpdated().getTime() });
         }
       } else if (!s.pdfs.length || s.cho || s.lyr) r.problems.push('No words found, so no slides were made.');
+      // its score, from the sheet music, by Claude (a draft to check): the vocal sheet if there is one
+      if (r.sheetIds && r.sheetIds.length && aiKey_()) try {
+        var pick = 0; s.pdfs.forEach(function (p, i) { if (p.info.kind === 'vocal' && !pick) pick = i; });
+        var sj = aiScoreStart_(me, { fileId: r.sheetIds[Math.min(pick, r.sheetIds.length - 1)], title: title, book: book });
+        if (sj.ok) { r.score = true; r.saved.push('score being made by Claude'); } else r.problems.push('Score: ' + sj.error);
+      } catch (e) { r.problems.push('Score: ' + String(e.message || e)); }
       if (opts.known && r.saved.length) { setKnown_(me, { key: ssSongKey_(book, title), known: true, title: title, book: book }); r.known = true; }
     } catch (e) { r.problems.push(String(e && e.message || e)); }
     if (!r.saved.length) s.items.forEach(function (it) { it.bad = true; });   // nothing came of these files
@@ -2708,7 +2900,7 @@ function ssInboxRun_(force) {
   if (decks.length) try { slideImagesRun_(200, 0, 1, decks); } catch (e) {}
   return { ok: true, waiting: 0, imported: imported, problems: problems, url: inbox.getUrl() };
 }
-function ssInboxTimer() { return JSON.stringify(ssInboxRun_(false)); }
+function ssInboxTimer() { try { aiScoresPoll_(); } catch (e) {} return JSON.stringify(ssInboxRun_(false)); }   // (and scores from sheet music Claude has finished)
 // the 10-minute Inbox check (made once, the first time someone imports or opens the Inbox in the app)
 function ssEnsureTimer_() {
   try {

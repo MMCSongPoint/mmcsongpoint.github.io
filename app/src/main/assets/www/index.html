@@ -1349,6 +1349,19 @@
 </div>
 
 <!-- Super Admin: what's waiting for Claude (slides for SongSelect imports, MIDI fixes) -->
+<div class="panel" id="aiPanel">
+  <div class="phead">
+    <button class="icon" data-close="aiPanel" aria-label="Back"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M15 5l-7 7 7 7"/></svg></button>
+    <h2>Scores from Sheet Music</h2>
+    <button class="icon" id="aiReload" aria-label="Check again" title="Check again" style="margin-left:auto"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M20 12a8 8 0 1 1-2.3-5.6M20 4v5h-5"/></svg></button>
+  </div>
+  <div class="pbody">
+    <p class="m" style="margin-top:0">Claude reads a song's sheet music (the SongSelect vocal sheet) and writes it out as a score, with a MIDI file made from it. Songs imported from SongSelect get one by themselves. It takes a few minutes; each one waits here as a draft until you check it and approve it.</p>
+    <div id="aiKeyBox"></div>
+    <div id="aiPrev"></div>
+    <div id="aiList"><div class="vmsg">Loading…</div></div>
+  </div>
+</div>
 <div class="panel" id="sqPanel">
   <div class="phead">
     <button class="icon" data-close="sqPanel" aria-label="Back"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M15 5l-7 7 7 7"/></svg></button>
@@ -1893,6 +1906,7 @@
     <button class="act" id="sqBtn" style="display:none">Waiting for Claude</button>
     <button class="act" id="checkBtn">Library Check (Missing Files)</button>
     <button class="act" id="midiBtn">MIDI Review (Flag Problems)</button>
+    <button class="act" id="aiBtn">Scores from Sheet Music (Claude)</button>
   </div>
   <div class="act" id="ccliRow" style="display:none;align-items:center;gap:10px;justify-content:space-between"><span>CCLI License Number</span><span id="ccliIn" class="ccliin" contenteditable="true" role="textbox" aria-label="CCLI License Number" inputmode="numeric" spellcheck="false"></span></div>
   <label class="act" id="invRow" style="display:flex;align-items:center;gap:10px;justify-content:space-between;cursor:pointer" title="On the projector, songs' slides (their PowerPoint slides and drawn music) show white on black. Pictures, videos and speakers' slides stay as they are."><span>Projector: song slides white on black</span><input type="checkbox" id="engDark" style="width:20px;height:20px"></label>
@@ -8420,6 +8434,7 @@ function renderWelcome() {
   $('#checkBtn').style.display = isSuper() ? '' : 'none';
   $('#dReviewSlides').hidden = !isLibAdmin();
   $('#midiBtn').style.display = isSuper() ? '' : 'none';
+  $('#aiBtn').style.display = isSuper() ? '' : 'none';
   $('#churchesBtn').style.display = isSuper() ? '' : 'none'; $('#saBtn').style.display = isSuper() ? '' : 'none';
   $('#vcBtn').hidden = !isSuper();
   $('#logoBtn').style.display = isAdmin() && !signedOut() ? '' : 'none';
@@ -12915,6 +12930,70 @@ function renderSlideQueue() {
     <p class="m"><b>ntfy app (even with SongPoint closed):</b> ${sqPush.on ? `on. In the free <b>ntfy</b> app (<a href="https://ntfy.sh/" target="_blank" rel="noopener">ntfy.sh</a>), tap ＋ and subscribe to <code style="user-select:all">${esc(sqPush.topic)}</code>. Keep that name private: anyone with it gets these notices.
       <span style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px"><button class="pbtn ghost" id="sqTest">Send a Test</button><button class="pbtn ghost" id="sqOff">Turn Off</button></span>` : 'off. <button class="pbtn ghost" id="sqOn">Turn On</button>'}</p>`;
 }
+// ---- scores from sheet music (Claude): drafts to check, approve or throw away (Super Admin)
+let aiS = { jobs: [], hasKey: false, model: '' };
+const aiWhen = t => { const d = new Date(t); return !t || isNaN(d) ? '' : d.toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }); };
+// songs with sheet music and a book that keeps scores, but no score yet
+const aiCandidates = () => songs.filter(s => s.sheets && s.sheets.length && scoreBook(s.collection) && !isTextDoc(s) && !hasScoreFor(s) && !aiS.jobs.some(j => j.title === s.title && j.book === s.collection && /waiting|ready/.test(j.status)))
+  .sort((a, b) => String(a.collection).localeCompare(b.collection) || String(a.title).localeCompare(b.title));
+const aiSheet = s => s.sheets.find(f => /vocal|choral|satb/i.test(f.name)) || s.sheets.find(f => /lead/i.test(f.name)) || s.sheets[0];
+function aiRender() {
+  $('#aiKeyBox').innerHTML = aiS.hasKey
+    ? `<p class="m">Claude API key: <b>set</b> · model ${esc(aiS.model)} <button class="pbtn ghost" id="aiKeyChange">Change</button> <button class="pbtn ghost" id="aiKeyClear">Remove</button></p>`
+    : `<div class="ssres"><b>Add your Claude API key</b><div><small>From <a href="https://console.anthropic.com/settings/keys" target="_blank" rel="noopener">console.anthropic.com</a> › API Keys. It's kept on the server and never shown again. Each score costs roughly a few cents to a quarter.</small></div>
+       <div style="display:flex;gap:6px;margin-top:8px"><input id="aiKeyIn" type="password" autocomplete="off" placeholder="sk-ant-…" style="flex:1;min-width:0"><button class="pbtn" id="aiKeySave">Save</button></div></div>`;
+  const st = { waiting: 'Claude is writing it…', ready: 'Ready to check', problem: 'Problem', approved: 'Approved' };
+  const row = j => `<div class="ssres" data-id="${j.id}"><b>${esc(j.title)}</b> <small>${esc(bookLabel(j.book))} · ${esc(st[j.status] || j.status)}</small>
+    <div><small>Started by ${esc(j.by)} · ${esc(aiWhen(j.when))}${j.done ? ' · done ' + esc(aiWhen(j.done)) : ''}${j.note ? ' · ' + esc(j.note) : ''}</small></div>
+    <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">${j.status === 'ready' ? '<button class="pbtn ghost" data-x="prev">Preview</button>' + (j.midi ? `<a class="pbtn ghost" href="https://drive.google.com/file/d/${esc(j.midi)}/view" target="_blank" rel="noopener">MIDI</a>` : '') + '<button class="pbtn" data-x="ok">Approve</button>' : ''}
+      ${j.pdf ? `<a class="pbtn ghost" href="https://drive.google.com/file/d/${esc(j.pdf)}/view" target="_blank" rel="noopener">Sheet Music</a>` : ''}
+      ${j.status === 'problem' ? '<button class="pbtn ghost" data-x="again">Try Again</button>' : ''}${j.status !== 'approved' ? '<button class="pbtn ghost" data-x="drop">Discard</button>' : ''}</div></div>`;
+  const live = aiS.jobs.filter(j => j.status !== 'approved'), done = aiS.jobs.filter(j => j.status === 'approved').slice(0, 10), c = aiCandidates();
+  $('#aiList').innerHTML = '<h3 class="sshead" style="margin-top:4px">Drafts</h3>' + (live.length ? live.map(row).join('') : '<div class="vmsg" style="padding:12px">No drafts right now.</div>')
+    + (done.length ? '<h3 class="sshead">Approved Lately</h3>' + done.map(row).join('') : '')
+    + `<h3 class="sshead">Songs with Sheet Music and No Score (${c.length})</h3>` + (c.length ? c.slice(0, 200).map(s => `<div class="ssres" data-song="${esc(s.key)}"><b>${esc(s.title)}</b> <small>${esc(bookLabel(s.collection))} · ${esc(aiSheet(s).name)}</small>
+      <div style="margin-top:6px"><button class="pbtn ghost" data-x="make"${aiS.hasKey ? '' : ' disabled'}>Make Score</button></div></div>`).join('') : '<div class="vmsg" style="padding:12px">Every song with sheet music has a score.</div>');
+}
+async function aiLoad() {
+  try { const r = await api('aiScores', {}); if (r && r.ok) { aiS = r; if (r.got) { toast(`${r.got} new score${r.got === 1 ? '' : 's'} to check`); } } else toast((r && r.error) || 'Couldn\'t check'); } catch { toast('Connect to the internet to see the scores.'); }
+  aiRender();
+}
+async function aiPreview(j) {
+  const box = $('#aiPrev'); box.innerHTML = `<div class="ssres"><b>${esc(j.title)}</b> <small>draft</small> <button class="pbtn ghost" id="aiPrevClose" style="float:right">Close</button><div id="aiPrevOut" style="margin-top:8px"><div class="vmsg">Loading…</div></div></div>`;
+  box.scrollIntoView({ block: 'start' });
+  try {
+    const [r, tk] = await Promise.all([api('aiScoreDraft', { id: j.id }), verovioLib()]);
+    if (!r || !r.ok) throw new Error((r && r.error) || 'Couldn\'t get the draft');
+    const out = $('#aiPrevOut'), xml = r.xml, nV = Math.max(1, ...[...xml.matchAll(/<lyric[^>]*\bnumber="(\d+)"/g)].map(m => +m[1]));
+    let html = ''; for (let v = 1; v <= nV; v++) html += scoreRender(tk, xml, v, nV, out, { part: '', shift: 0, wall: false, zo: 1 }) || '';
+    out.innerHTML = html || '<div class="vmsg">The engraver couldn\'t read this score. Discard it and try again.</div>';
+  } catch (e) { const o = $('#aiPrevOut'); if (o) o.innerHTML = `<div class="vmsg">${esc(e.message || String(e))}</div>`; }
+}
+$('#aiBtn').onclick = () => { closeSheet(); openPanel('aiPanel'); $('#aiPrev').innerHTML = ''; aiRender(); aiLoad(); };
+$('#aiReload').onclick = () => aiLoad();
+$('#aiPanel').addEventListener('click', async e => {
+  const t = e.target;
+  if (t.id === 'aiPrevClose') { $('#aiPrev').innerHTML = ''; return; }
+  if (t.id === 'aiKeyChange') { aiS.hasKey = false; aiRender(); return; }
+  if (t.id === 'aiKeyClear') { if (!confirm('Remove the Claude API key? Scores won\'t be made until one is added again.')) return; const r = await api('aiKey', { clear: true }).catch(() => null); if (r && r.ok) { aiS.hasKey = false; aiRender(); } return; }
+  if (t.id === 'aiKeySave') {
+    const k = $('#aiKeyIn').value.trim(); if (!k) return;
+    t.disabled = true; const r = await api('aiKey', { key: k }).catch(() => null); t.disabled = false;
+    if (r && r.ok) { $('#aiKeyIn').value = ''; aiS.hasKey = true; aiS.model = r.model; aiRender(); toast('Key saved'); } else toast((r && r.error) || 'Couldn\'t save the key', 4500);
+    return;
+  }
+  const b = t.closest('[data-x]'); if (!b) return;
+  const card = t.closest('[data-id]'), j = card && aiS.jobs.find(x => String(x.id) === card.dataset.id);
+  const go = async (a, d, msg) => { b.disabled = true; let r; try { r = await api(a, d); } catch {} b.disabled = false; if (!r || !r.ok) { toast((r && r.error) || 'Couldn\'t do that', 4500); return null; } if (msg) toast(msg, 3500); return r; };
+  if (b.dataset.x === 'make') {
+    const s = songs.find(x => x.key === t.closest('[data-song]').dataset.song); if (!s) return;
+    if (await go('aiScoreStart', { fileId: aiSheet(s).id, title: s.title, book: s.collection }, 'Claude is writing the score. Check back in a few minutes.')) aiLoad();
+  } else if (!j) return;
+  else if (b.dataset.x === 'prev') aiPreview(j);
+  else if (b.dataset.x === 'ok') { if (await go('aiScoreApprove', { id: j.id }, 'Approved: the score and MIDI are in with the others')) { $('#aiPrev').innerHTML = ''; loadScores(true); aiLoad(); } }
+  else if (b.dataset.x === 'drop') { if (!confirm(`Throw away the draft of ${j.title}?`)) return; if (await go('aiScoreDiscard', { id: j.id })) { $('#aiPrev').innerHTML = ''; aiLoad(); } }
+  else if (b.dataset.x === 'again') { if (await go('aiScoreStart', { fileId: j.pdf, title: j.title, book: j.book }, 'Started again')) { await api('aiScoreDiscard', { id: j.id }).catch(() => {}); aiLoad(); } }
+});
 $('#sqBtn').onclick = async () => { closeSheet(); openPanel('sqPanel'); renderSlideQueue(); await loadSlideQueue(); renderSlideQueue(); };
 $('#sqReload').onclick = async () => { await loadSlideQueue(); renderSlideQueue(); toast('Checked'); };
 $('#sqList').addEventListener('click', async e => {
@@ -13063,7 +13142,7 @@ $('#recList').addEventListener('click', e => {
 // Hymnal scores (SongPoint › Hymnal Scores › <book>, "NNN Title.mxl") and the copyright list (Hymnal Scores › _tools ›
 // copyright.csv): hymns whose score wasn't made because of copyright, so they won't get AI chord sheets either.
 // From the server (Super Admin); kept on the device between visits.
-const SCORE_BOOKS = { sfp: 'sfp', songsoffaithandpraise: 'sfp', zp: 'zp', zionspraises: 'zp', zionpraises: 'zp', ch: 'ch', christianhymnal: 'ch', misc: 'misc' };
+const SCORE_BOOKS = { sfp: 'sfp', songsoffaithandpraise: 'sfp', zp: 'zp', zionspraises: 'zp', zionpraises: 'zp', ch: 'ch', christianhymnal: 'ch', misc: 'misc', worshipteam: 'wt' };
 const scoreBook = col => SCORE_BOOKS[bookKey(col)] || '';
 // a hymn's score by its number ("sfp|29"); a song without a number (Misc) by its title ("misc|t:alivealive")
 const scoreKey = s => !scoreBook(s.collection) ? '' : s.number ? scoreBook(s.collection) + '|' + String(s.number).replace(/^0+/, '')
