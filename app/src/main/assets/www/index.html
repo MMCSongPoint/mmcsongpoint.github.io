@@ -9981,7 +9981,7 @@ function engSvgs(tk, xml, verse, shift, from, to, mine = '', vnum = 0, cut = nul
   // a busy line that doesn't fit gets split by the engraver (leaving a short line): then it's drawn again wider
   for (let pw = Math.max(1700, Math.round(1700 * widest / 4)), tries = 0; ; pw = Math.round(pw * 1.2), tries++) {
     // close-set lines and heavier strokes (staff lines, stems, bar lines), like a printed hymnal's slides
-    tk.setOptions({ minLastJustification: 0.8, footer: 'none', header: 'none', breaks: 'encoded', lyricSize: 5.6, spacingStaff: 3, spacingSystem: 3, staffLineWidth: 0.25, stemWidth: 0.3, barLineWidth: 0.45, ledgerLineThickness: 0.3, pageMarginLeft: 30, pageMarginRight: 30, pageMarginTop: 30, pageMarginBottom: 30,
+    tk.setOptions({ minLastJustification: 0.8, footer: 'none', header: 'none', breaks: 'encoded', lyricSize: 5.6, spacingStaff: 5, lyricTopMinMargin: 3, spacingSystem: 3, staffLineWidth: 0.25, stemWidth: 0.3, barLineWidth: 0.45, ledgerLineThickness: 0.3, pageMarginLeft: 30, pageMarginRight: 30, pageMarginTop: 30, pageMarginBottom: 30,
       minLastJustification: 0, pageWidth: pw, pageHeight: 60000, scale: 40, adjustPageHeight: true, transpose: scTranspose(doc, shift) });
     if (!tk.loadData(data)) return '';
     if (!all) { try { tk.select({ measureRange: `${from + 1}-${to + 1}` }); tk.redoLayout(); } catch {} }   // by position (a pickup measure is numbered 0)
