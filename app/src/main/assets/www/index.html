@@ -9875,6 +9875,26 @@ function scoreEvenLines(tk, doc, opts) {
   tk.setOptions({ ...opts, breaks: 'encoded', minLastJustification: 0 });
   tk.loadData(new XMLSerializer().serializeToString(doc));
 }
+// two parts on one staff with a word on the same beat (tenor and bass both "choice"): the engraver nudges one notehead aside
+// so they don't collide, and each word is centred on its own head, so the words came out a little apart. The later word
+// is moved to line up with the first (only sideways; the dashes between syllables stay)
+function scOnsets(tk) { const m = new Map(); for (const e of tk.renderToTimemap()) (e.on || []).forEach(id => m.set(id, e.tstamp)); return m; }
+function scSylAlign(raw, onAt) {
+  const d = new DOMParser().parseFromString(raw, 'image/svg+xml'); let n = 0;
+  const headX = g => { const u = g.querySelector('g.notehead use'), m = u && /translate\(([\d.-]+)/.exec(u.getAttribute('transform') || ''); return m ? +m[1] : null; };
+  for (const st of d.querySelectorAll('g.staff')) {
+    const first = new Map();
+    for (const g of st.querySelectorAll('g.note')) {
+      const t = onAt.get(g.getAttribute('id')), hx = headX(g), tx = g.querySelector('g.syl > text'); if (t == null || hx == null || !tx) continue;
+      const w = tx.textContent.trim(), x = +tx.getAttribute('x');
+      if (!first.has(t)) { first.set(t, { hx, w, x }); continue; }
+      const f = first.get(t), dx = f.w === w ? f.x - x : f.hx - hx;   // the same word: exactly under it; another: by the heads' difference
+      if (!dx) continue;
+      g.querySelectorAll('g.syl > text, g.syl > rect').forEach(e => e.setAttribute('x', String(+e.getAttribute('x') + dx))); n++;   // its dash with it
+    }
+  }
+  return n ? new XMLSerializer().serializeToString(d.documentElement) : raw;
+}
 function scoreRender(tk, xml, verse, nV, out, o) {
   o = o || { part: sco.part, shift: sco.shift, wall: sco.wall, zo: sco.zo || 1 };   // the Music tab's settings, or the Vocal Coach's own
   const label = nV > 1 ? `<small style="display:block;color:var(--muted);margin:10px 2px 6px;font-weight:600">Verse ${verse}</small>` : '';
@@ -9904,7 +9924,8 @@ function scoreRender(tk, xml, verse, nV, out, o) {
   const ke = !o.collect && $('#scKey'); if (ke) ke.textContent = (ShapeMusic.KEYS[fifths + 7] || '').replace('b', '♭').replace('#', '♯') + (o.shift ? ` (${o.shift > 0 ? '+' : ''}${o.shift})` : '');
   let html = ''; const raws = [];
   const fit = svg => svg.replace(/<svg([^>]*?)\swidth="([\d.]+)px"\s+height="([\d.]+)px"/, (m, a, w, h) => `<svg${a} viewBox="0 0 ${w} ${h}" data-w="${w}"`);   // scalable: a viewBox, no fixed size
-  for (let i = 1; i <= pages; i++) { const raw = tk.renderToSVG(i); scPitchOf(raw, attr); raws.push(raw); const svg = fit(ShapeMusic.shapeSvg(raw, attr, fifths)); html += o.wall ? `<div class="scwall">${svg}</div>` : svg; }
+  let onAt = null;   // each note's start, to line up words sung on the same beat (below)
+  for (let i = 1; i <= pages; i++) { let raw = tk.renderToSVG(i); if ((raw.match(/class="verse"/g) || []).length > 1) { onAt = onAt || scOnsets(tk); raw = scSylAlign(raw, onAt); } scPitchOf(raw, attr); raws.push(raw); const svg = fit(ShapeMusic.shapeSvg(raw, attr, fifths)); html += o.wall ? `<div class="scwall">${svg}</div>` : svg; }
   if (o.collect) o.collect(tk, raws, verse);
   return (nV > 1 ? `<small style="display:block;color:var(--muted);margin:10px 2px 6px;font-weight:600">Verse ${verse}</small>` : '') + html;
 }
@@ -10118,7 +10139,7 @@ function engSvgs(tk, xml, verse, shift, from, to, mine = '', vnum = 0, cut = nul
     if (lines <= br.length || tries >= 4) break;
   }
   const fifths = engFifths = ShapeMusic.meiFifths(tk.getMEI()), attr = id => tk.getElementAttr(id);
-  let out = ''; for (let i = 1; i <= tk.getPageCount(); i++) out += ShapeMusic.shapeSvg(tk.renderToSVG(i), attr, fifths);
+  let out = '', onAt = null; for (let i = 1; i <= tk.getPageCount(); i++) { let raw = tk.renderToSVG(i); if ((raw.match(/class="verse"/g) || []).length > 1) { onAt = onAt || scOnsets(tk); raw = scSylAlign(raw, onAt); } out += ShapeMusic.shapeSvg(raw, attr, fifths); }   // (words on the same beat lined up)
   if (!all) { try { tk.select({}); } catch {} }
   return out;
 }
