@@ -129,6 +129,12 @@ def main(src, dst):
     def one_voice(evs): return len({e['voice'] for e in evs}) <= 1
     for rec in out_measures:
         rec['_fix'] = []
+    # a real pickup is balanced by a short last measure: with a full last measure, a short first one was misread
+    if out_measures and out_measures[0]['implicit'] and len(out_measures) > 1:
+        lst = out_measures[-1]; tl = max((tot(lst['staves'][k]) for k in staffs if k in lst['staves']), default=0)
+        tm0 = next((at.find('time') for pi, at in out_measures[0]['attrs'] if at.find('time') is not None), None)
+        L0 = (int(tm0.findtext('beats')) * 4 / int(tm0.findtext('beat-type'))) if tm0 is not None else 4.0
+        if abs(tl - L0) < 1e-6: out_measures[0]['implicit'] = False
     beats = 4.0; tm = None
     for rec in out_measures:
         for pi, at in rec['attrs']:
