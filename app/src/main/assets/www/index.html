@@ -9386,6 +9386,17 @@ $('#vcSide').addEventListener('click', e => {
       return doc;
     }
     const hi = [...by.S, ...by.A], lo = [...by.T, ...by.B];
+    // a song whose parts sing their own words in their own time (echoes all through, as ZP 346): every part's words shown,
+    // none left off for being sung on the same beat by another part (that only broke up each part's line). Told by how
+    // often another part has words on a beat where the soprano has none: in a third of the measures or more
+    const indep = (() => {
+      const at = m => { const out = new Set(); let q = 0; for (const e of kids(m)) {
+        if (e.nodeName === 'backup') q -= +txt(e, 'duration') || 0; else if (e.nodeName === 'forward') q += +txt(e, 'duration') || 0;
+        else if (e.nodeName === 'note' && !kid(e, 'chord') && !kid(e, 'grace')) { if (kids(e, 'lyric').length) out.add(q); q += +txt(e, 'duration') || 0; } } return out; };
+      const sm = kids(by.S[0], 'measure'), others = [...by.A, ...by.T, ...by.B].map(p => kids(p, 'measure')); let n = 0;
+      sm.forEach((m, i) => { const s = at(m); if (others.some(l => l[i] && [...at(l[i])].some(q => !s.has(q)))) n++; });
+      return sm.length > 2 && n >= sm.length / 3;
+    })();
     const mark = opt.mine;   // 'S' 'A' 'T' 'B': that part's notes in a colour
     const measures = p => kids(p, 'measure');
     const dur = m => { let t = 0, max = 0; for (const e of kids(m)) { if (e.nodeName === 'note' && !kid(e, 'chord') && !kid(e, 'grace')) t += +txt(e, 'duration') || 0; else if (e.nodeName === 'backup') t -= +txt(e, 'duration') || 0; else if (e.nodeName === 'forward') t += +txt(e, 'duration') || 0; max = Math.max(max, t); } return max; };
@@ -9428,7 +9439,7 @@ $('#vcSide').addEventListener('click', e => {
               if (x.nodeName === 'backup') q -= +txt(x, 'duration') || 0; else if (x.nodeName === 'forward') q += +txt(x, 'duration') || 0;
               else if (x.nodeName === 'note' && !kid(x, 'chord') && !kid(x, 'grace')) { const l = pickLy(kids(x, 'lyric'))[0]; if (l) { const t = txt(l, 'text').trim().toLowerCase().replace(/[,.;:!?]+$/, ''); L.push({ x, q, t, s: txt(l, 'syllabic'), end: /[.;:!?]['"’”)\]]*$/.test(txt(l, 'text').trim()), dup: sAt.get(q) && sAt.get(q).replace(/[,.;:!?]+$/, '') === t || !!(seen.get(q) && seen.get(q).has(t)) }); } q += +txt(x, 'duration') || 0; }
             }
-            if (!(isHi && gi === 0)) {
+            if (!(isHi && gi === 0) && !indep) {
               const f = L.findIndex(y => !y.dup), la = L.map(y => y.dup).lastIndexOf(false);
               L.forEach((y, j) => { if (y.dup && (f < 0 || j < f || j > la)) drop.add(y.x); });
               // a word shown in part keeps its other syllables ("Sav-ior", not "Sav-" with its hyphen running on to the next word shown)
