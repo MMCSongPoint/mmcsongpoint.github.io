@@ -413,7 +413,7 @@ function activityStats_() {
 }
 
 // ------------------------------------------------------------------ request handling
-function doGet() { return json_({ ok: true, app: 'MMC SongPoint server', version: 123 }); }
+function doGet() { return json_({ ok: true, app: 'MMC SongPoint server', version: 124 }); }
 
 function doPost(e) {
   var d;
@@ -2352,7 +2352,7 @@ function shareSlideImages() { var f = folder_(SIMG); f.setSharing(DriveApp.Acces
 // saved as a draft (Hymnal Scores › _Drafts › <book>, which the app doesn't use) with a MIDI made from it (beside it: the
 // app's library would show it under Hymnal MIDI), until the Super Admin checks it and approves it (moved beside the other scores). The API key is in
 // the script's properties (ANTHROPIC_API_KEY), set from the app; never sent back.
-var AIS = 'AI Scores', AISHEAD = ['When', 'By', 'Title', 'Book', 'PDF', 'Batch', 'Status', 'Score draft', 'MIDI draft', 'Note', 'Done', 'Church'];
+var AIS = 'AI Scores', AISHEAD = ['When', 'By', 'Title', 'Book', 'PDF', 'Batch', 'Status', 'Score draft', 'MIDI draft', 'Note', 'Done', 'Church', 'Tokens'];
 var AI_MODEL_DEFAULT = 'claude-opus-5-5';
 // each church its own key (and its own Anthropic bill): a score is made with the key of the church that started it
 function aiKey_(church) {
@@ -2407,7 +2407,7 @@ function aiRows_() {
   var sh = tab_(AIS, AISHEAD), n = sh.getLastRow() - 1; if (n < 1) return [];
   return sh.getRange(2, 1, n, AISHEAD.length).getValues().map(function (r, i) {
     return { row: i + 2, when: r[0] ? new Date(r[0]).getTime() : 0, by: String(r[1]), title: String(r[2]), book: String(r[3]), pdf: String(r[4]), batch: String(r[5]),
-      status: String(r[6]), draft: String(r[7]), midi: String(r[8]), note: String(r[9]), done: r[10] ? new Date(r[10]).getTime() : 0, church: String(r[11] || HOME_CHURCH) };
+      status: String(r[6]), draft: String(r[7]), midi: String(r[8]), note: String(r[9]), done: r[10] ? new Date(r[10]).getTime() : 0, church: String(r[11] || HOME_CHURCH), tokens: String(r[12] || '') };
   });
 }
 function aiSet_(x, o) {
@@ -2431,7 +2431,20 @@ function aiScoreStart_(me, d) {
   var sh = tab_(AIS, AISHEAD); sh.appendRow([new Date(), me.name || me.username, title, book, f.getId(), b.id, 'waiting', '', '', '', '', church]);
   return { ok: true, job: aiOut_({ row: sh.getLastRow(), when: Date.now(), by: me.name || me.username, title: title, book: book, pdf: f.getId(), batch: b.id, status: 'waiting', draft: '', midi: '', note: '', done: 0, church: church }) };
 }
-function aiOut_(x) { return { id: x.row, when: x.when, by: x.by, title: x.title, book: x.book, pdf: x.pdf, status: x.status, draft: x.draft, midi: x.midi, note: x.note, done: x.done, church: x.church }; }
+// what a score cost, from the tokens Claude used (input/output; thinking counts as output). Batch prices (half the usual),
+// per million tokens; a model not listed shows its tokens only.
+var AI_PRICE = { 'claude-opus-5-5': [2, 10] };   // (Opus 5.5 batch, Dec 2026)
+function aiCost_(x) {
+  var m = String(x.tokens || '').match(/^(\d+)\/(\d+)(?:\/(.+))?$/); if (!m) return null;
+  var pr = AI_PRICE[m[3] || AI_MODEL_DEFAULT]; return pr ? Math.round((m[1] * pr[0] + m[2] * pr[1]) / 1e4) / 100 : null;
+}
+function aiTokens_(x, res) {
+  var u = res && res.message && res.message.usage; if (!u) return;
+  var inp = (u.input_tokens || 0) + (u.cache_read_input_tokens || 0) + (u.cache_creation_input_tokens || 0);
+  x.tokens = inp + '/' + (u.output_tokens || 0) + '/' + (res.message.model || aiModel_());
+  tab_(AIS, AISHEAD).getRange(x.row, 13).setValue(x.tokens);
+}
+function aiOut_(x) { return { id: x.row, when: x.when, by: x.by, title: x.title, book: x.book, pdf: x.pdf, status: x.status, draft: x.draft, midi: x.midi, note: x.note, done: x.done, church: x.church, tokens: x.tokens, cost: aiCost_(x) }; }
 function aiSub_(top, path) { var f = folder_(top); path.forEach(function (n) { var it = f.getFoldersByName(n); f = it.hasNext() ? it.next() : f.createFolder(n); }); return f; }
 /** Collects finished scores: each becomes a draft score (.mxl) and a draft MIDI. */
 function aiScoresPoll_() {
@@ -2442,6 +2455,7 @@ function aiScoresPoll_() {
       var b = JSON.parse(aiApi_(x.church, '/v1/messages/batches/' + x.batch));
       if (b.processing_status !== 'ended') { if (Date.now() - x.when > 26 * 3600 * 1000) aiSet_(x, { status: 'problem', note: 'Claude didn\'t finish it in a day.' }); return; }
       var line = aiApi_(x.church, b.results_url).split('\n').filter(String)[0], res = JSON.parse(line).result;
+      try { aiTokens_(x, res); } catch (e) {}
       if (!res || res.type !== 'succeeded') return aiSet_(x, { status: 'problem', note: 'Claude couldn\'t do it' + (res && res.error ? ': ' + (res.error.message || res.error.type || '') : '.') });
       var text = (res.message.content || []).filter(function (c) { return c.type === 'text'; }).map(function (c) { return c.text; }).join('');
       if (res.message.stop_reason === 'max_tokens') return aiSet_(x, { status: 'problem', note: 'The score was too long for one answer.' });
@@ -2465,6 +2479,10 @@ function aiScoresPoll_() {
 }
 function aiScores_(me, d) {
   var got = 0; try { got = aiScoresPoll_(); } catch (e) {}
+  try { aiRows_().filter(function (x) { return !x.tokens && x.batch && /ready|approved|problem/.test(x.status) && aiKey_(x.church); }).slice(0, 5).forEach(function (x) {
+    var b = JSON.parse(aiApi_(x.church, '/v1/messages/batches/' + x.batch)); if (!b.results_url) return;
+    aiTokens_(x, JSON.parse(aiApi_(x.church, b.results_url).split('\n').filter(String)[0]).result);
+  }); } catch (e) {}
   var lib = AI_LIB(me), mine = me.church || HOME_CHURCH;
   return { ok: true, hasKey: !!aiKey_(mine), model: aiModel_(), lib: lib, got: got,
     jobs: aiRows_().filter(function (x) { return x.status !== 'discarded' && (lib || x.church === mine); }).reverse().slice(0, 100).map(aiOut_) };
