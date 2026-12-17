@@ -9501,7 +9501,7 @@ $('#vcSide').addEventListener('click', e => {
               }
               if (keepWords && second) kids(e, 'lyric').forEach(l => { l.setAttribute('number', '2'); l.setAttribute('name', '2'); });   // under the other voice's words
               if (keepWords && drop.has(e0)) kids(e, 'lyric').forEach(l => e.removeChild(l));   // sung with the soprano: once
-              if (keepWords && !isHi) kids(e, 'lyric').forEach(l => l.setAttribute('placement', 'above'));   // the lower staff's words between the staves
+              if (keepWords && !isHi) kids(e, 'lyric').forEach(l => l.setAttribute('placement', opt.wordsOf ? 'below' : 'above'));   // the lower staff's words between the staves (only the tenor's or bass's words: under its staff, in the clear)
               const who = role(group[gi].getAttribute('id'));
               if (mark && who === mark && group[gi] === by[mark][0] && !kid(e, 'rest'))   /* the first of that part (Soprano 1, not 2): the one the MIDI follows */ e.setAttribute('color', opt.tieColor && [...e.getElementsByTagName('tie')].some(t => t.getAttribute('type') === 'stop') ? opt.tieColor : opt.color || '#b3124a');
             }
