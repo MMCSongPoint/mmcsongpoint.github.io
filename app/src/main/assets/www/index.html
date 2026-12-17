@@ -9527,6 +9527,25 @@ $('#vcSide').addEventListener('click', e => {
     const pe = doc.createElement('part-group'); pe.setAttribute('type', 'stop'); pe.setAttribute('number', '1'); list.appendChild(pe);
     parts.forEach(p => score.removeChild(p)); score.appendChild(P1); score.appendChild(P2);
     // the tenor's treble-8 clef has gone; the octave mark too
+    // only the tenor's or bass's words (its part picked): shown between the staves, as a hymnal's words are. Each syllable is
+    // moved onto the upper staff's note sung at the same moment (the alto's), where the engraver leaves room for words;
+    // words on the lower staff's top are drawn into the treble's notes. One with no note above it stays under the bass
+    if (opt.wordsOf === 'T' || opt.wordsOf === 'B') {
+      const notesAt = m => { const out = []; let t = 0, last = 0;
+        for (const c of [...m.children]) {
+          if (c.nodeName === 'backup') t -= +txt(c, 'duration') || 0; else if (c.nodeName === 'forward') t += +txt(c, 'duration') || 0;
+          else if (c.nodeName === 'note') { const ch = !!kid(c, 'chord'), gr = !!kid(c, 'grace'); out.push({ n: c, at: ch ? last : t, v: +(txt(c, 'voice') || 1), ch, rest: !!kid(c, 'rest') }); if (!ch && !gr) { last = t; t += +txt(c, 'duration') || 0; } }
+        } return out; };
+      const m1 = kids(P1, 'measure');
+      kids(P2, 'measure').forEach((m, i) => {
+        const up = m1[i] ? notesAt(m1[i]).filter(x => !x.ch && !x.rest) : [];
+        for (const x of notesAt(m)) {
+          const ls = kids(x.n, 'lyric'), here = up.filter(y => y.at === x.at); if (!ls.length || !here.length) continue;
+          const to = here.reduce((a, b) => b.v > a.v ? b : a);
+          ls.forEach(l => { x.n.removeChild(l); l.removeAttribute('placement'); to.n.appendChild(l); });
+        }
+      });
+    }
     // fermatas as a hymnal prints them: over the top staff and under the bottom one, never between (a hold in any part)
     {
       const notesOf = m => { const out = []; let t = 0, last = 0;   // each note's start in the measure
