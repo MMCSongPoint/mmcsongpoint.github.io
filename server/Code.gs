@@ -87,7 +87,7 @@ function setUserChurch_(d) {
 var ROUNDS = 2000;
 // A guest account (shared, e.g. for visiting musicians): views songs and follows presentations; nothing else.
 var GUEST_BLOCKED = ['setChurchLogo', 'listLink', 'setPhoto', 'shareSong', 'sharedAdd', 'sharedDismiss', 'chordIssueAdd', 'chordIssueDelete', 'changePassword', 'buildSlides', 'slidesExists', 'replaceSlides', 'finalizeSlides', 'chordUpload',
-  'listSave', 'listDelete', 'listShare', 'listsImport', 'setArrangement', 'deleteArrangement', 'perfHost', 'perfCode', 'perfRemote', 'perfRemoteCode', 'perfChurch', 'log', 'slideUpload', 'listPeople', 'favsSync', 'slideOffice'];
+  'listSave', 'listKey', 'listDelete', 'listShare', 'listsImport', 'setArrangement', 'deleteArrangement', 'perfHost', 'perfCode', 'perfRemote', 'perfRemoteCode', 'perfChurch', 'log', 'slideUpload', 'listPeople', 'favsSync', 'slideOffice'];
 // A visitor (joined by QR code, no account) can only follow the performance they joined.
 var VISITOR_OK = ['me', 'perfJoin', 'perfSend', 'perfPoll', 'perfState', 'file', 'slideDeck', 'deckFile', 'slideLive', 'getArrangements', 'slideSections',
   'slidesApproved', 'mp3Approved', 'getKnown', 'getTuneMains', 'getKeyChecks', 'churchChords', 'getTextDocs', 'slideImagesIndex', 'slideChordsIndex', 'slideChordsGet'];
@@ -413,7 +413,7 @@ function activityStats_() {
 }
 
 // ------------------------------------------------------------------ request handling
-function doGet() { return json_({ ok: true, app: 'MMC SongPoint server', version: 117 }); }
+function doGet() { return json_({ ok: true, app: 'MMC SongPoint server', version: 118 }); }
 
 function doPost(e) {
   var d;
@@ -477,6 +477,7 @@ function handle_(d) {
   if (a === 'chordUpload') return me.super || me.admin ? chordUpload_(me, d) : { ok: false, error: 'Only admins can change chord sheets.' };
   if (a === 'listsGet') return listsGet_(me);
   if (a === 'listSave') return listSave_(me, d);
+  if (a === 'listKey') return listKey_(me, d);
   if (a === 'listDelete') return listDelete_(me, d);
   if (a === 'listShare') return listShare_(me, d);
   if (a === 'listLink') return listLink_(me, d);
@@ -1661,6 +1662,26 @@ function listSave_(me, d) {
   var lock = LockService.getScriptLock(); lock.waitLock(20000);
   try { var r = listWrite_(me, d.list || {}, listRows_(), false); if (r.error) return { ok: false, error: r.error }; return { ok: true, list: listOut_(r.row) }; }
   finally { lock.releaseLock(); }
+}
+// One song's key in a list, by anyone who can see the list (not only its editors): a musician changes the key in practice
+// or a presentation, and it's there next time. Nothing else in the list changes.
+function listKey_(me, d) {
+  var lock = LockService.getScriptLock(); lock.waitLock(20000);
+  try {
+    var id = String(d.id || ''), song = String(d.song || ''), cm = churchMap_();
+    var x = listRows_().filter(function (r) { return r.id === id && !r.deleted; })[0];
+    if (!x || !song) return { ok: false, error: 'No such song list.' };
+    if (!(x.owner === me.username || (x.shared && rowChurch_(cm[x.owner]) === me.church) || (x.sharedWith || []).indexOf(me.username) >= 0)) return { ok: false, error: 'You can\'t see this song list.' };
+    var n = {}; try { n = JSON.parse(x.data || '{}'); } catch (e) {}
+    var hit = false, p = d.keyP === null || d.keyP === undefined || d.keyP === '' || !isFinite(Number(d.keyP)) ? null : Math.round(Number(d.keyP));
+    (n.songs || []).forEach(function (r) { if (r.key === song) { hit = true; if (p === null) delete r.keyP; else r.keyP = p; } });
+    if (!hit) return { ok: false, error: 'That song isn\'t in this list.' };
+    n.version = (Number(n.version) || 1) + 1;
+    var now = Date.now(), sh = tab_(LISTS, LHEAD);
+    sh.getRange(x.row, 7).setValue(now); sh.getRange(x.row, 9).setValue(JSON.stringify(n));
+    x.updated = now; x.data = JSON.stringify(n);
+    return { ok: true, list: listOut_(x) };
+  } finally { lock.releaseLock(); }
 }
 function listsImport_(me, d) {
   var lock = LockService.getScriptLock(); lock.waitLock(30000);

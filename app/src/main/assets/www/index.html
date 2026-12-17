@@ -4712,7 +4712,7 @@ function perfKeyChanged(s) {
   if (perf.role === 'host') return perfSync();
   // saved to the song list being presented, for next time (practice, then Sunday): by the presenter if it can (it gets this
   // change below), else here, if this musician can edit the list
-  const hl = perf.hostList; if (hl && !hl.saves) { const n = notes.find(x => x.id === hl.id); if (n && canEditList(n)) setListKey(n, s.key, keyP); }
+  const hl = perf.hostList; if (hl && !hl.saves) { const n = notes.find(x => x.id === hl.id); if (n && !isGuest()) setListKey(n, s.key, keyP); }
   const msg = { t: 'key', type: 'key', song: s.key, keyP, from: perf.peer };
   if (perf.connected && perf.dc && perf.dc.readyState === 'open') { try { perf.dc.send(JSON.stringify(msg)); return; } catch {} }
   api('perfSend', { code: perf.code, to: perf.hostPeer, msg }).catch(() => {});
@@ -4898,7 +4898,7 @@ function perfState() {
   if (pr) st.prayer = (prayers || []).slice(-40);
   // the song list being presented, and whether this presenter can save its keys to it (a musician's key change is saved
   // by the presenter if it can; else by the musician's own device, if they can edit the list)
-  if (pr && pr.noteId) { const n = notes.find(x => x.id === pr.noteId); st.noteId = pr.noteId; st.listSaves = n && canEditList(n) ? 1 : 0; }
+  if (pr && pr.noteId) { const n = notes.find(x => x.id === pr.noteId); st.noteId = pr.noteId; st.listSaves = n ? 1 : 0; }   // (any presenter who has the list saves its keys: editor or not)
   if (pr) {   // presenting: musicians follow the song (and the words on the projector); their key and scrolling stay their own
     const s = pr.songs[pr.si], co = prCO(s);
     if (co) return Object.assign(st, { presenter: 1, song: s.key, list: pr.songs.map(x => x.key), group: 'Chords', mode: 'chords', chordsOnly: 1, canChords: 1,
@@ -10593,7 +10593,17 @@ let listKeyT = 0;
 const listKeyShown = () => { if (editing && $('#notePanel').classList.contains('show')) setTimeout(renderNoteSongs, 0); };
 function setListKey(n, songKey, p) {
   const put = l => l && l.songs.forEach(r => { if (r.key === songKey) { if (p == null) delete r.keyP; else r.keyP = p; } });
-  if (!canEditList(n)) { if (!listKeysMem.has(n.id)) listKeysMem.set(n.id, new Map()); const m = listKeysMem.get(n.id); p == null ? m.set(songKey, null) : m.set(songKey, p); return; }
+  if (!canEditList(n)) {
+    // someone who can't edit the list (a musician in practice or a presentation): the key alone is saved to it all the same
+    // (the server lets anyone who can see the list change a song's key in it), so it's there next time. A guest: this session only
+    if (isGuest()) { if (!listKeysMem.has(n.id)) listKeysMem.set(n.id, new Map()); const m = listKeysMem.get(n.id); p == null ? m.set(songKey, null) : m.set(songKey, p); return; }
+    const m = notes.find(x => x.id === n.id) || n; put(m); if (m !== n) put(n); saveNotes();
+    const mm = listKeysMem.get(n.id); if (mm) mm.delete(songKey);
+    const tk = n.id + '|' + songKey, T = setListKey.t || (setListKey.t = new Map()); clearTimeout(T.get(tk)); T.set(tk, setTimeout(() => api('listKey', { id: n.id, song: songKey, keyP: p }).then(r => {
+      if (r && r.ok && r.list) { const i = notes.findIndex(x => x.id === r.list.id); if (i >= 0) { notes[i] = Object.assign(notes[i], r.list); saveNotes(); } }
+    }).catch(() => {}), 800));   // a few taps of + or −: one save (each song its own)
+    return;
+  }
   if (editing && editing.id === n.id) {
     put(editing);
     if (editing.isNew || editingDirty || !noteViewing) { markDirty(); return; }   // saved with the rest of the list
