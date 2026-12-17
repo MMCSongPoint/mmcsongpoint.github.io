@@ -13706,8 +13706,10 @@ const aiPct = (el, ms) => { const r = el / ms; return Math.max(1, Math.min(99, M
 const aiAgo = t => { const m = Math.max(0, Math.round((Date.now() - t) / 60000)); return m < 1 ? 'under a minute' : m < 60 ? m + ' min' : Math.floor(m / 60) + ' h ' + (m % 60) + ' min'; };
 const aiWhen = t => { const d = new Date(t); return !t || isNaN(d) ? '' : d.toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }); };
 // songs with sheet music and a book that keeps scores, but no score yet
-const aiCandidates = () => songs.filter(s => s.sheets && s.sheets.length && scoreBook(s.collection) && !isTextDoc(s) && !hasScoreFor(s) && !aiS.jobs.some(j => j.title === s.title && j.book === s.collection && /sending|waiting|ready/.test(j.status)))
+const aiCandidates = () => songs.filter(s => s.sheets && s.sheets.length && scoreBook(s.collection) && !isTextDoc(s) && !hasScoreFor(s) && !aiS.jobs.some(j => aiSame(j.title, s.title) && j.book === s.collection && /sending|waiting|ready/.test(j.status)))
   .sort((a, b) => String(a.collection).localeCompare(b.collection) || String(a.title).localeCompare(b.title));
+// the same song (a draft's title may have lost punctuation: "Til the Storm…" for "'Til the Storm…")
+const aiSame = (a, b) => String(a).toLowerCase().replace(/[^a-z0-9]/g, '') === String(b).toLowerCase().replace(/[^a-z0-9]/g, '');
 const aiSheet = s => s.sheets.find(f => /vocal|choral|satb/i.test(f.name)) || s.sheets.find(f => /lead/i.test(f.name)) || s.sheets[0];
 function aiRender() {
   if (!aiS.loaded) $('#aiKeyBox').innerHTML = '<p class="m">Checking…</p>';
@@ -13830,7 +13832,7 @@ setInterval(() => {
   else if (aiS.jobs.some(j => j.status === 'waiting' || j.status === 'sending')) aiRender();
 }, 20000);
 function aiTick() {}
-$('#aiBtn').onclick = () => { closeSheet(); openPanel('aiPanel'); $('#aiPrev').innerHTML = ''; aiRender(); aiLoad(); };
+$('#aiBtn').onclick = () => { closeSheet(); openPanel('aiPanel'); $('#aiPrev').innerHTML = ''; aiRender(); aiLoad(); loadScores(true).then(() => { if ($('#aiPanel').classList.contains('show')) aiRender(); }); };   // the scores list fresh: a score approved elsewhere drops off "No Score"
 $('#aiReload').onclick = () => aiLoad();
 new MutationObserver(() => { if (aiPlay.mp && !$('#aiPanel').classList.contains('show')) aiStopMidi(); }).observe($('#aiPanel'), { attributes: true, attributeFilter: ['class'] });
 $('#aiPanel').addEventListener('click', async e => {
