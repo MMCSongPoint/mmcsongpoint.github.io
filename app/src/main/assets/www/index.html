@@ -1897,6 +1897,7 @@
   <button class="act" id="logoBtn" style="display:none">Church Logo</button>
   <button class="act" id="saBtn" style="display:none">Super Admin ›</button>
   <button class="act" id="ssBtn" style="display:none">Import from SongSelect</button>
+  <button class="act" id="aiBtn" style="display:none">Scores from Sheet Music (Claude)</button>
   <button class="act" id="sharedBtn" style="display:none">Songs Shared with Me</button>
   <div id="saBox">
     <button class="act" id="saBack">‹ Settings</button>
@@ -1906,7 +1907,6 @@
     <button class="act" id="sqBtn" style="display:none">Waiting for Claude</button>
     <button class="act" id="checkBtn">Library Check (Missing Files)</button>
     <button class="act" id="midiBtn">MIDI Review (Flag Problems)</button>
-    <button class="act" id="aiBtn">Scores from Sheet Music (Claude)</button>
   </div>
   <div class="act" id="ccliRow" style="display:none;align-items:center;gap:10px;justify-content:space-between"><span>CCLI License Number</span><span id="ccliIn" class="ccliin" contenteditable="true" role="textbox" aria-label="CCLI License Number" inputmode="numeric" spellcheck="false"></span></div>
   <label class="act" id="invRow" style="display:flex;align-items:center;gap:10px;justify-content:space-between;cursor:pointer" title="On the projector, songs' slides (their PowerPoint slides and drawn music) show white on black. Pictures, videos and speakers' slides stay as they are."><span>Projector: song slides white on black</span><input type="checkbox" id="engDark" style="width:20px;height:20px"></label>
@@ -8434,7 +8434,7 @@ function renderWelcome() {
   $('#checkBtn').style.display = isSuper() ? '' : 'none';
   $('#dReviewSlides').hidden = !isLibAdmin();
   $('#midiBtn').style.display = isSuper() ? '' : 'none';
-  $('#aiBtn').style.display = isSuper() ? '' : 'none';
+  $('#aiBtn').style.display = isAdmin() ? '' : 'none';
   $('#churchesBtn').style.display = isSuper() ? '' : 'none'; $('#saBtn').style.display = isSuper() ? '' : 'none';
   $('#vcBtn').hidden = !isSuper();
   $('#logoBtn').style.display = isAdmin() && !signedOut() ? '' : 'none';
@@ -12939,13 +12939,13 @@ const aiCandidates = () => songs.filter(s => s.sheets && s.sheets.length && scor
 const aiSheet = s => s.sheets.find(f => /vocal|choral|satb/i.test(f.name)) || s.sheets.find(f => /lead/i.test(f.name)) || s.sheets[0];
 function aiRender() {
   $('#aiKeyBox').innerHTML = aiS.hasKey
-    ? `<p class="m">Claude API key: <b>set</b> · model ${esc(aiS.model)} <button class="pbtn ghost" id="aiKeyChange">Change</button> <button class="pbtn ghost" id="aiKeyClear">Remove</button></p>`
-    : `<div class="ssres"><b>Add your Claude API key</b><div><small>From <a href="https://console.anthropic.com/settings/keys" target="_blank" rel="noopener">console.anthropic.com</a> › API Keys. It's kept on the server and never shown again. Each score uses API credits, billed by Anthropic separately from any Claude subscription (see Billing in the console).</small></div>
+    ? `<p class="m">Your church's Claude API key: <b>set</b> · model ${esc(aiS.model)} <button class="pbtn ghost" id="aiKeyChange">Change</button> <button class="pbtn ghost" id="aiKeyClear">Remove</button></p>`
+    : `<div class="ssres"><b>Add your church's Claude API key</b><div><small>Each church uses its own key, so the scores your church starts are billed to your church's Anthropic account. From <a href="https://console.anthropic.com/settings/keys" target="_blank" rel="noopener">console.anthropic.com</a> › API Keys. It's kept on the server and never shown again. Each score uses API credits, billed by Anthropic separately from any Claude subscription (see Billing in the console).</small></div>
        <div style="display:flex;gap:6px;margin-top:8px"><input id="aiKeyIn" type="password" autocomplete="off" placeholder="sk-ant-…" style="flex:1;min-width:0"><button class="pbtn" id="aiKeySave">Save</button></div></div>`;
-  const st = { waiting: 'Claude is writing it…', ready: 'Ready to check', problem: 'Problem', approved: 'Approved' };
-  const row = j => `<div class="ssres" data-id="${j.id}"><b>${esc(j.title)}</b> <small>${esc(bookLabel(j.book))} · ${esc(st[j.status] || j.status)}</small>
+  const st = { waiting: 'Claude is writing it…', ready: aiS.lib ? 'Ready to check' : 'Ready: waiting for Martindale to approve it', problem: 'Problem', approved: 'Approved' };
+  const row = j => `<div class="ssres" data-id="${j.id}"><b>${esc(j.title)}</b> <small>${esc(bookLabel(j.book))} · ${esc(st[j.status] || j.status)}${aiS.lib && j.church && j.church !== (auth.user && auth.user.church) ? ' · ' + esc(j.church) : ''}</small>
     <div><small>Started by ${esc(j.by)} · ${esc(aiWhen(j.when))}${j.done ? ' · done ' + esc(aiWhen(j.done)) : ''}${j.note ? ' · ' + esc(j.note) : ''}</small></div>
-    <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">${j.status === 'ready' ? '<button class="pbtn ghost" data-x="prev">Preview</button>' + (j.midi ? `<a class="pbtn ghost" href="https://drive.google.com/file/d/${esc(j.midi)}/view" target="_blank" rel="noopener">MIDI</a>` : '') + '<button class="pbtn" data-x="ok">Approve</button>' : ''}
+    <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">${j.status === 'ready' ? '<button class="pbtn ghost" data-x="prev">Preview</button>' + (j.midi ? `<a class="pbtn ghost" href="https://drive.google.com/file/d/${esc(j.midi)}/view" target="_blank" rel="noopener">MIDI</a>` : '') + (aiS.lib ? '<button class="pbtn" data-x="ok">Approve</button>' : '') : ''}
       ${j.pdf ? `<a class="pbtn ghost" href="https://drive.google.com/file/d/${esc(j.pdf)}/view" target="_blank" rel="noopener">Sheet Music</a>` : ''}
       ${j.status === 'problem' ? '<button class="pbtn ghost" data-x="again">Try Again</button>' : ''}${j.status !== 'approved' ? '<button class="pbtn ghost" data-x="drop">Discard</button>' : ''}</div></div>`;
   const live = aiS.jobs.filter(j => j.status !== 'approved'), done = aiS.jobs.filter(j => j.status === 'approved').slice(0, 10), c = aiCandidates();

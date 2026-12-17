@@ -91,8 +91,8 @@ var GUEST_BLOCKED = ['setChurchLogo', 'listLink', 'setPhoto', 'shareSong', 'shar
 // A visitor (joined by QR code, no account) can only follow the performance they joined.
 var VISITOR_OK = ['me', 'perfJoin', 'perfSend', 'perfPoll', 'perfState', 'file', 'slideDeck', 'deckFile', 'slideLive', 'getArrangements', 'slideSections',
   'slidesApproved', 'mp3Approved', 'getKnown', 'getTuneMains', 'getKeyChecks', 'churchChords', 'getTextDocs', 'slideImagesIndex', 'slideChordsIndex', 'slideChordsGet'];
-var SUPER_ONLY = ['aiKey', 'aiScores', 'aiScoreStart', 'aiScoreDraft', 'aiScoreApprove', 'aiScoreDiscard', 'slideQueue', 'slideQueueSet', 'slideQueueNotify', 'restoreFiles', 'archiveFiles', 'activityStats', 'activityClear', 'logRecords', 'deleteLog', 'mp3Issues', 'mp3Review', 'mp3IssueDelete', 'getIgnored', 'setIgnored', 'setTextDoc'];
-var LIBRARY_ADMIN = ['ssInbox', 'setIgnored', 'setTextDoc', 'setSlidesApproved', 'setSlideSections', 'slideImagesRun', 'slideChordsSave', 'slideImagesIndexBuild',
+var SUPER_ONLY = ['slideQueue', 'slideQueueSet', 'slideQueueNotify', 'restoreFiles', 'archiveFiles', 'activityStats', 'activityClear', 'logRecords', 'deleteLog', 'mp3Issues', 'mp3Review', 'mp3IssueDelete', 'getIgnored', 'setIgnored', 'setTextDoc'];
+var LIBRARY_ADMIN = ['aiScoreApprove', 'ssInbox', 'setIgnored', 'setTextDoc', 'setSlidesApproved', 'setSlideSections', 'slideImagesRun', 'slideChordsSave', 'slideImagesIndexBuild',
   'slideImagesShare', 'slideImagesStatus', 'verseCountsBuild', 'slideImagesDedupe', 'mp3Review', 'mp3IssueDelete', 'setTuneMain', 'slideFix', 'slideFixes'];
 var CHORDS_FOLDER = '1ep5r5BFyVg9Wu9tZvkEKQwcZc4Lm2tGQ';   // Chord Pro (one subfolder per book): uploaded chord sheets go here
 var SHARED_SLIDES_FOLDER = '1A_h83VBsar3VD4j2LQ2js8sbdrBAIGQc';   // built PowerPoints are saved here (PowerPoint Presentations)
@@ -413,7 +413,7 @@ function activityStats_() {
 }
 
 // ------------------------------------------------------------------ request handling
-function doGet() { return json_({ ok: true, app: 'MMC SongPoint server', version: 121 }); }
+function doGet() { return json_({ ok: true, app: 'MMC SongPoint server', version: 122 }); }
 
 function doPost(e) {
   var d;
@@ -2352,19 +2352,25 @@ function shareSlideImages() { var f = folder_(SIMG); f.setSharing(DriveApp.Acces
 // saved as a draft (Hymnal Scores › _Drafts › <book>, which the app doesn't use) with a MIDI made from it (beside it: the
 // app's library would show it under Hymnal MIDI), until the Super Admin checks it and approves it (moved beside the other scores). The API key is in
 // the script's properties (ANTHROPIC_API_KEY), set from the app; never sent back.
-var AIS = 'AI Scores', AISHEAD = ['When', 'By', 'Title', 'Book', 'PDF', 'Batch', 'Status', 'Score draft', 'MIDI draft', 'Note', 'Done'];
+var AIS = 'AI Scores', AISHEAD = ['When', 'By', 'Title', 'Book', 'PDF', 'Batch', 'Status', 'Score draft', 'MIDI draft', 'Note', 'Done', 'Church'];
 var AI_MODEL_DEFAULT = 'claude-opus-5-5';
-function aiKey_() { return PropertiesService.getScriptProperties().getProperty('ANTHROPIC_API_KEY') || ''; }
+// each church its own key (and its own Anthropic bill): a score is made with the key of the church that started it
+function aiKey_(church) {
+  var p = PropertiesService.getScriptProperties(), c = church || HOME_CHURCH;
+  return p.getProperty('ANTHROPIC_API_KEY:' + c) || (c === HOME_CHURCH ? p.getProperty('ANTHROPIC_API_KEY') || '' : '');
+}
+function aiAnyKey_() { var p = PropertiesService.getScriptProperties().getProperties(); return Object.keys(p).some(function (k) { return /^ANTHROPIC_API_KEY/.test(k) && p[k]; }); }
+var AI_LIB = function (me) { return !!me.super || me.church === HOME_CHURCH; };   // the shared library's keepers: approve, see every church's drafts
 function aiModel_() { return PropertiesService.getScriptProperties().getProperty('CLAUDE_MODEL') || AI_MODEL_DEFAULT; }
 function aiSetKey_(me, d) {
-  var p = PropertiesService.getScriptProperties(), k = String(d.key || '').trim();
-  if (d.clear) p.deleteProperty('ANTHROPIC_API_KEY');
-  else { if (!/^sk-ant-/.test(k)) return { ok: false, error: 'That doesn\'t look like a Claude API key (they start with sk-ant-).' }; p.setProperty('ANTHROPIC_API_KEY', k); }
-  if (d.model !== undefined) { var m = String(d.model || '').trim(); if (m) p.setProperty('CLAUDE_MODEL', m); else p.deleteProperty('CLAUDE_MODEL'); }
-  return { ok: true, hasKey: !!aiKey_(), model: aiModel_() };
+  var p = PropertiesService.getScriptProperties(), k = String(d.key || '').trim(), c = me.church || HOME_CHURCH;
+  if (d.clear) { p.deleteProperty('ANTHROPIC_API_KEY:' + c); if (c === HOME_CHURCH) p.deleteProperty('ANTHROPIC_API_KEY'); }
+  else if (d.key !== undefined) { if (!/^sk-ant-/.test(k)) return { ok: false, error: 'That doesn\'t look like a Claude API key (they start with sk-ant-).' }; p.setProperty('ANTHROPIC_API_KEY:' + c, k); }
+  if (d.model !== undefined && me.super) { var m = String(d.model || '').trim(); if (m) p.setProperty('CLAUDE_MODEL', m); else p.deleteProperty('CLAUDE_MODEL'); }
+  return { ok: true, hasKey: !!aiKey_(c), model: aiModel_() };
 }
-function aiApi_(path, method, body) {
-  var o = { method: method || 'get', muteHttpExceptions: true, headers: { 'x-api-key': aiKey_(), 'anthropic-version': '2023-06-01' } };
+function aiApi_(church, path, method, body) {
+  var o = { method: method || 'get', muteHttpExceptions: true, headers: { 'x-api-key': aiKey_(church), 'anthropic-version': '2023-06-01' } };
   if (body) { o.contentType = 'application/json'; o.payload = JSON.stringify(body); }
   var r = UrlFetchApp.fetch(path.indexOf('http') === 0 ? path : 'https://api.anthropic.com' + path, o), code = r.getResponseCode(), text = r.getContentText();
   if (code >= 300) { var msg = text; try { msg = JSON.parse(text).error.message; } catch (e) {} throw new Error('Claude: ' + msg); }
@@ -2401,7 +2407,7 @@ function aiRows_() {
   var sh = tab_(AIS, AISHEAD), n = sh.getLastRow() - 1; if (n < 1) return [];
   return sh.getRange(2, 1, n, AISHEAD.length).getValues().map(function (r, i) {
     return { row: i + 2, when: r[0] ? new Date(r[0]).getTime() : 0, by: String(r[1]), title: String(r[2]), book: String(r[3]), pdf: String(r[4]), batch: String(r[5]),
-      status: String(r[6]), draft: String(r[7]), midi: String(r[8]), note: String(r[9]), done: r[10] ? new Date(r[10]).getTime() : 0 };
+      status: String(r[6]), draft: String(r[7]), midi: String(r[8]), note: String(r[9]), done: r[10] ? new Date(r[10]).getTime() : 0, church: String(r[11] || HOME_CHURCH) };
   });
 }
 function aiSet_(x, o) {
@@ -2410,7 +2416,8 @@ function aiSet_(x, o) {
 }
 /** Starts a score: { fileId (the PDF), title, book }. */
 function aiScoreStart_(me, d) {
-  if (!aiKey_()) return { ok: false, error: 'Add a Claude API key first (Super Admin › Scores from Sheet Music).' };
+  var church = me.church || HOME_CHURCH;
+  if (!aiKey_(church)) return { ok: false, error: 'Add your church\'s Claude API key first (Settings › Scores from Sheet Music).' };
   var f; try { f = DriveApp.getFileById(String(d.fileId || '')); } catch (e) { return { ok: false, error: 'That PDF isn\'t there.' }; }
   if (f.getSize() > 25 * 1024 * 1024) return { ok: false, error: 'That PDF is too big (25 MB at most).' };
   var title = ssSafe_(d.title || f.getName().replace(/[-_]+(vocal|lead|piano|choral|satb)\b.*$/i, '').replace(/\.pdf$/i, '')), book = ssSafe_(d.book || SS_DEFAULT_BOOK) || SS_DEFAULT_BOOK;
@@ -2419,21 +2426,21 @@ function aiScoreStart_(me, d) {
   var body = { requests: [{ custom_id: 's' + Date.now().toString(36), params: { model: aiModel_(), max_tokens: 64000, messages: [{ role: 'user', content: [
     { type: 'document', source: { type: 'base64', media_type: 'application/pdf', data: Utilities.base64Encode(f.getBlob().getBytes()) } },
     { type: 'text', text: AI_PROMPT + '\n\nThe song: ' + title } ] }] } }] };
-  var b = JSON.parse(aiApi_('/v1/messages/batches', 'post', body));
-  var sh = tab_(AIS, AISHEAD); sh.appendRow([new Date(), me.name || me.username, title, book, f.getId(), b.id, 'waiting', '', '', '', '']);
-  return { ok: true, job: aiOut_({ row: sh.getLastRow(), when: Date.now(), by: me.name || me.username, title: title, book: book, pdf: f.getId(), batch: b.id, status: 'waiting', draft: '', midi: '', note: '', done: 0 }) };
+  var b = JSON.parse(aiApi_(church, '/v1/messages/batches', 'post', body));
+  var sh = tab_(AIS, AISHEAD); sh.appendRow([new Date(), me.name || me.username, title, book, f.getId(), b.id, 'waiting', '', '', '', '', church]);
+  return { ok: true, job: aiOut_({ row: sh.getLastRow(), when: Date.now(), by: me.name || me.username, title: title, book: book, pdf: f.getId(), batch: b.id, status: 'waiting', draft: '', midi: '', note: '', done: 0, church: church }) };
 }
-function aiOut_(x) { return { id: x.row, when: x.when, by: x.by, title: x.title, book: x.book, pdf: x.pdf, status: x.status, draft: x.draft, midi: x.midi, note: x.note, done: x.done }; }
+function aiOut_(x) { return { id: x.row, when: x.when, by: x.by, title: x.title, book: x.book, pdf: x.pdf, status: x.status, draft: x.draft, midi: x.midi, note: x.note, done: x.done, church: x.church }; }
 function aiSub_(top, path) { var f = folder_(top); path.forEach(function (n) { var it = f.getFoldersByName(n); f = it.hasNext() ? it.next() : f.createFolder(n); }); return f; }
 /** Collects finished scores: each becomes a draft score (.mxl) and a draft MIDI. */
 function aiScoresPoll_() {
-  if (!aiKey_()) return 0;
+  if (!aiAnyKey_()) return 0;
   var n = 0;
   aiRows_().filter(function (x) { return x.status === 'waiting' && x.batch; }).forEach(function (x) {
     try {
-      var b = JSON.parse(aiApi_('/v1/messages/batches/' + x.batch));
+      var b = JSON.parse(aiApi_(x.church, '/v1/messages/batches/' + x.batch));
       if (b.processing_status !== 'ended') { if (Date.now() - x.when > 26 * 3600 * 1000) aiSet_(x, { status: 'problem', note: 'Claude didn\'t finish it in a day.' }); return; }
-      var line = aiApi_(b.results_url).split('\n').filter(String)[0], res = JSON.parse(line).result;
+      var line = aiApi_(x.church, b.results_url).split('\n').filter(String)[0], res = JSON.parse(line).result;
       if (!res || res.type !== 'succeeded') return aiSet_(x, { status: 'problem', note: 'Claude couldn\'t do it' + (res && res.error ? ': ' + (res.error.message || res.error.type || '') : '.') });
       var text = (res.message.content || []).filter(function (c) { return c.type === 'text'; }).map(function (c) { return c.text; }).join('');
       if (res.message.stop_reason === 'max_tokens') return aiSet_(x, { status: 'problem', note: 'The score was too long for one answer.' });
@@ -2457,18 +2464,20 @@ function aiScoresPoll_() {
 }
 function aiScores_(me, d) {
   var got = 0; try { got = aiScoresPoll_(); } catch (e) {}
-  return { ok: true, hasKey: !!aiKey_(), model: aiModel_(), got: got, jobs: aiRows_().filter(function (x) { return x.status !== 'discarded'; }).reverse().slice(0, 100).map(aiOut_) };
+  var lib = AI_LIB(me), mine = me.church || HOME_CHURCH;
+  return { ok: true, hasKey: !!aiKey_(mine), model: aiModel_(), lib: lib, got: got,
+    jobs: aiRows_().filter(function (x) { return x.status !== 'discarded' && (lib || x.church === mine); }).reverse().slice(0, 100).map(aiOut_) };
 }
-function aiJob_(d) { var id = Number(d.id); return aiRows_().filter(function (x) { return x.row === id; })[0]; }
+function aiJob_(d, me) { var id = Number(d.id); return aiRows_().filter(function (x) { return x.row === id && (!me || AI_LIB(me) || x.church === (me.church || HOME_CHURCH)); })[0]; }
 function aiScoreDraft_(me, d) {
-  var x = aiJob_(d); if (!x || !x.draft) return { ok: false, error: 'No draft for that.' };
+  var x = aiJob_(d, me); if (!x || !x.draft) return { ok: false, error: 'No draft for that.' };
   var parts = Utilities.unzip(DriveApp.getFileById(x.draft).getBlob().setContentType('application/zip'));
   var m = parts.filter(function (q) { return /\.(musicxml|xml)$/i.test(q.getName()) && !/^META-INF\//i.test(q.getName()); })[0];
   return m ? { ok: true, xml: m.getDataAsString('UTF-8'), job: aiOut_(x) } : { ok: false, error: 'The draft has no music in it.' };
 }
 /** Approved: the draft score and MIDI join the others (replacing an earlier one of the same name). */
 function aiScoreApprove_(me, d) {
-  var x = aiJob_(d); if (!x || x.status !== 'ready') return { ok: false, error: 'Nothing to approve.' };
+  var x = aiJob_(d, me); if (!x || x.status !== 'ready') return { ok: false, error: 'Nothing to approve.' };
   var to = aiSub_('Hymnal Scores', [x.book]), old = to.getFilesByName(x.title + '.mxl'); while (old.hasNext()) old.next().setTrashed(true);
   DriveApp.getFileById(x.draft).moveTo(to);
   if (x.midi) { var mt = aiSub_('Hymnal MIDI', [x.book]), mname = x.title + ' - All parts.mid', om = mt.getFilesByName(mname); while (om.hasNext()) om.next().setTrashed(true); DriveApp.getFileById(x.midi).moveTo(mt); }
@@ -2486,7 +2495,7 @@ function aiCopyrightRow_(x, me) {
   f.setContent(text.replace(/\s*$/, '') + '\r\n' + [x.book, x.title, 'Yes (private practice copy)', note].map(q).join(',') + '\r\n');
 }
 function aiScoreDiscard_(me, d) {
-  var x = aiJob_(d); if (!x) return { ok: false, error: 'No such score.' };
+  var x = aiJob_(d, me); if (!x) return { ok: false, error: 'No such score.' };
   [x.draft, x.midi].forEach(function (id) { if (id && x.status === 'ready') try { DriveApp.getFileById(id).setTrashed(true); } catch (e) {} });
   aiSet_(x, { status: 'discarded' });
   return { ok: true };
@@ -2835,7 +2844,7 @@ function ssProcess_(me, items, opts) {
         }
       } else if (!s.pdfs.length || s.cho || s.lyr) r.problems.push('No words found, so no slides were made.');
       // its score, from the sheet music, by Claude (a draft to check): the vocal sheet if there is one
-      if (r.sheetIds && r.sheetIds.length && aiKey_()) try {
+      if (r.sheetIds && r.sheetIds.length && aiKey_(me.church)) try {
         var pick = 0; s.pdfs.forEach(function (p, i) { if (p.info.kind === 'vocal' && !pick) pick = i; });
         var sj = aiScoreStart_(me, { fileId: r.sheetIds[Math.min(pick, r.sheetIds.length - 1)], title: title, book: book });
         if (sj.ok) { r.score = true; r.saved.push('score being made by Claude'); } else r.problems.push('Score: ' + sj.error);
