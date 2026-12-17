@@ -413,7 +413,7 @@ function activityStats_() {
 }
 
 // ------------------------------------------------------------------ request handling
-function doGet() { return json_({ ok: true, app: 'MMC SongPoint server', version: 127 }); }
+function doGet() { return json_({ ok: true, app: 'MMC SongPoint server', version: 128 }); }
 
 function doPost(e) {
   var d;
@@ -2075,7 +2075,7 @@ function scoresIndex_(d) {
     // a numbered hymn ("0029 Title.mxl") by its number; a song without one (Misc: "Alive, Alive.mxl") by its title: "t:alivealive".
     // Each score's last change (seconds, base 36): a device's saved copy of a changed score is got again.
     var nums = {}, md = {};
-    driveAll_("'" + b.id + "' in parents and trashed = false and mimeType != 'application/vnd.google-apps.folder'", 'name,modifiedTime').forEach(function (f) { var m = f.name.match(/^0*(\d+)\b/), k = m ? m[1] : /\.mxl$/i.test(f.name) ? 't:' + scoreSquash_(f.name.replace(/\.mxl$/i, '')) : ''; if (!k) return; nums[k] = 1; if (/\.mxl$/i.test(f.name)) md[k] = Math.round(new Date(f.modifiedTime).getTime() / 1000).toString(36); });
+    driveAll_("'" + b.id + "' in parents and trashed = false and mimeType != 'application/vnd.google-apps.folder'", 'name,modifiedTime').forEach(function (f) { var m = f.name.match(/^0*(\d+)(?=\s|\.mxl$)/i), k = m ? m[1] : /\.mxl$/i.test(f.name) ? 't:' + scoreSquash_(f.name.replace(/\.mxl$/i, '')) : ''; if (!k) return; nums[k] = 1; if (/\.mxl$/i.test(f.name)) md[k] = Math.round(new Date(f.modifiedTime).getTime() / 1000).toString(36); });
     books[b.name] = Object.keys(nums); mods[b.name] = md;
   });
   var ti = root.getFoldersByName('_tools');
