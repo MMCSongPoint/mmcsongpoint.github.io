@@ -12940,7 +12940,7 @@ const aiSheet = s => s.sheets.find(f => /vocal|choral|satb/i.test(f.name)) || s.
 function aiRender() {
   $('#aiKeyBox').innerHTML = aiS.hasKey
     ? `<p class="m">Claude API key: <b>set</b> · model ${esc(aiS.model)} <button class="pbtn ghost" id="aiKeyChange">Change</button> <button class="pbtn ghost" id="aiKeyClear">Remove</button></p>`
-    : `<div class="ssres"><b>Add your Claude API key</b><div><small>From <a href="https://console.anthropic.com/settings/keys" target="_blank" rel="noopener">console.anthropic.com</a> › API Keys. It's kept on the server and never shown again. Each score costs roughly a few cents to a quarter.</small></div>
+    : `<div class="ssres"><b>Add your Claude API key</b><div><small>From <a href="https://console.anthropic.com/settings/keys" target="_blank" rel="noopener">console.anthropic.com</a> › API Keys. It's kept on the server and never shown again. Each score uses API credits, billed by Anthropic separately from any Claude subscription (see Billing in the console).</small></div>
        <div style="display:flex;gap:6px;margin-top:8px"><input id="aiKeyIn" type="password" autocomplete="off" placeholder="sk-ant-…" style="flex:1;min-width:0"><button class="pbtn" id="aiKeySave">Save</button></div></div>`;
   const st = { waiting: 'Claude is writing it…', ready: 'Ready to check', problem: 'Problem', approved: 'Approved' };
   const row = j => `<div class="ssres" data-id="${j.id}"><b>${esc(j.title)}</b> <small>${esc(bookLabel(j.book))} · ${esc(st[j.status] || j.status)}</small>
