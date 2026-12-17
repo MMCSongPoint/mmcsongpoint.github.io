@@ -413,7 +413,7 @@ function activityStats_() {
 }
 
 // ------------------------------------------------------------------ request handling
-function doGet() { return json_({ ok: true, app: 'MMC SongPoint server', version: 122 }); }
+function doGet() { return json_({ ok: true, app: 'MMC SongPoint server', version: 123 }); }
 
 function doPost(e) {
   var d;
@@ -2370,7 +2370,7 @@ function aiSetKey_(me, d) {
   return { ok: true, hasKey: !!aiKey_(c), model: aiModel_() };
 }
 function aiApi_(church, path, method, body) {
-  var o = { method: method || 'get', muteHttpExceptions: true, headers: { 'x-api-key': aiKey_(church), 'anthropic-version': '2023-06-01' } };
+  var o = { method: method || 'get', muteHttpExceptions: true, headers: { 'x-api-key': aiKey_(church), 'anthropic-version': '2023-06-01', 'anthropic-beta': 'output-300k-2026-03-24' } };
   if (body) { o.contentType = 'application/json'; o.payload = JSON.stringify(body); }
   var r = UrlFetchApp.fetch(path.indexOf('http') === 0 ? path : 'https://api.anthropic.com' + path, o), code = r.getResponseCode(), text = r.getContentText();
   if (code >= 300) { var msg = text; try { msg = JSON.parse(text).error.message; } catch (e) {} throw new Error('Claude: ' + msg); }
@@ -2423,7 +2423,8 @@ function aiScoreStart_(me, d) {
   var title = ssSafe_(d.title || f.getName().replace(/[-_]+(vocal|lead|piano|choral|satb)\b.*$/i, '').replace(/\.pdf$/i, '')), book = ssSafe_(d.book || SS_DEFAULT_BOOK) || SS_DEFAULT_BOOK;
   var open = aiRows_().filter(function (x) { return x.title === title && x.book === book && /^(waiting|ready)$/.test(x.status); })[0];
   if (open) return { ok: true, job: aiOut_(open), already: true };
-  var body = { requests: [{ custom_id: 's' + Date.now().toString(36), params: { model: aiModel_(), max_tokens: 64000, messages: [{ role: 'user', content: [
+  var body = { requests: [{ custom_id: 's' + Date.now().toString(36), params: { model: aiModel_(), max_tokens: aiModel_() === AI_MODEL_DEFAULT ? 300000 : 64000,   // Opus 5.5 thinks first (always on), and that counts too: up to 300K in a batch (beta)
+     messages: [{ role: 'user', content: [
     { type: 'document', source: { type: 'base64', media_type: 'application/pdf', data: Utilities.base64Encode(f.getBlob().getBytes()) } },
     { type: 'text', text: AI_PROMPT + '\n\nThe song: ' + title } ] }] } }] };
   var b = JSON.parse(aiApi_(church, '/v1/messages/batches', 'post', body));
