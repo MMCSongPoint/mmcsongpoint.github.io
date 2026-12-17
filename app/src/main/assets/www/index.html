@@ -916,6 +916,9 @@
   body.overviewer .player.show ~ .viewer .vbody, body.overviewer .vbody { padding-bottom: 0; }
   body.overviewer.playing-bar .vbody { padding-bottom: 90px; }
   body.overviewer.playing-bar .player:not(.mini) ~ .viewer .vbody { padding-bottom: 210px; }
+  /* the key, starting note and zoom buttons: above the player (its small bar, or the whole player when it's open) */
+  body.overviewer.playing-bar .vfloat { bottom: calc(96px + env(safe-area-inset-bottom)); }
+  body.overviewer.playing-bar .player:not(.mini) ~ .viewer .vfloat { bottom: calc(216px + env(safe-area-inset-bottom)); }
   .player .listonly { display: none; }
   .player.listmode .listonly { display: grid; }
   .player.listmode .ctrls { gap: 4px; }
