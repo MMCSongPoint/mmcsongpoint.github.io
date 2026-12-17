@@ -9440,7 +9440,7 @@ $('#vcSide').addEventListener('click', e => {
           const voice = String(gi + 1), len = dur(m);
           // the soprano's words; any other part's only where it sings words of its own (alto, tenor or bass), on a line of its own
           const own = g => !!lw[g] && lw[g] !== sw && !(g > 0 && lw[g] === lw[0]) && (isHi || lw[g] !== aw);   // a line shown once (the lower staff's not again if the alto's is the same)
-          const keepWords = isHi && gi === 0 || indep ? true : own(gi)   /* (parts singing their own words: every part's line, every measure) */, second = gi > 0 && (isHi || own(0));
+          const keepWords = isHi && gi === 0 || indep ? true : own(gi)   /* (parts singing their own words: every part's line, every measure) */, second = gi > 0 && (isHi || own(0) || indep);
           // this part's words that the soprano sings on the same beat, at the start or end of its line in this measure: left
           // off (the soprano's show them); the ones between stay, so its own phrase reads whole ("have gone")
           const drop = new Set(), seen = shown[i] || (shown[i] = new Map());
