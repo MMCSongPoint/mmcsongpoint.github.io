@@ -9350,6 +9350,19 @@ $('#vcSide').addEventListener('click', e => {
           const bl = doc.createElement('barline'); bl.setAttribute('location', 'right'); const st = doc.createElement('bar-style'); st.textContent = 'light-heavy'; bl.appendChild(st); end.appendChild(bl); }
       }
     }
+    // a short last bar (it makes up the pickup at the start: 2/4 in 3/4) isn't given its own time signature, nor is the return
+    // to the old one after it (before an Amen): hymnals don't print them
+    for (const pt of parts) {
+      const ms = kids(pt, 'measure'), tOf = m => [...m.getElementsByTagName('time')], sig = t => txt(t, 'beats') + '/' + txt(t, 'beat-type');
+      let cur = ''; ms.forEach((m, i) => {
+        const t = tOf(m); if (!t.length) return; const v = sig(t[0]);
+        if (i === 0 || !cur) { cur = v; return; }
+        if (v === cur) return;
+        const nx = ms[i + 1], back = nx && tOf(nx).some(x => sig(x) === cur);
+        if (i >= ms.length - 3 && (!nx || back)) { t.forEach(x => x.setAttribute('print-object', 'no')); if (back) tOf(nx).forEach(x => x.setAttribute('print-object', 'no')); }
+        else cur = v;
+      });
+    }
     // a sharp, flat or natural already in force in the measure isn't printed again on the next notes of that pitch
     // (a score with D♯ marked on all four D's of a bar: one ♯, on the first)
     for (const pt of parts) for (const m of kids(pt, 'measure')) {
