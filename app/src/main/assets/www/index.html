@@ -361,7 +361,11 @@
   /* bottom right, by the thumb: the key and the soprano's starting note over the zoom buttons, all the same size */
   .vfloat { position: absolute; right: 12px; bottom: calc(14px + env(safe-area-inset-bottom)); display: grid; grid-template-columns: 44px 44px; gap: 8px; justify-items: center; z-index: 5; }
   .vfloat .zoom { display: none !important; }   /* pinch to zoom */
-  .viewer.scoremode .vfloat .zoom { display: contents !important; }   /* the drawn music: − and + under the key buttons */
+  /* the drawn music: − and + on the key buttons' row, to their left (a row below them was hidden by the player) */
+  .viewer.scoremode .vfloat .zoom { display: contents !important; }
+  .viewer.scoremode .vfloat { grid-template-columns: repeat(4, 44px); }
+  .viewer.scoremode .vfloat .zoom button { order: -1; }
+  .viewer.scoremode .vfloat #vKey:empty ~ .zoom button { order: 0; }
   #vDownload { display: none !important; }   /* saving is in the song's ⋮ menu */
   .vfloat #vKey { display: contents; }
   .vfloat #vKey:empty { display: none; }
