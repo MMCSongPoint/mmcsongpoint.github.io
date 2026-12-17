@@ -77,7 +77,8 @@
   #scOut .scwall { aspect-ratio: 16 / 9; background: #fff; border-radius: 6px; margin-bottom: 10px; display: flex; align-items: center; justify-content: center; overflow: hidden; }
   #scOut .scwall > svg { width: 100%; height: 100%; margin: 0; display: block; background: transparent; }
   #scOut .scwall { position: relative; }
-  #scOut g.note.pt, #scOut.onepart g.syl { color: #d32f2f; fill: #d32f2f; }   /* (one part's words only: all of them its colour, wherever they sit) */
+  #scOut g.note.pt, #scOut.onepart g.syl { color: #d32f2f; fill: #d32f2f; }
+  g.note[color="#000003"] g.dots, g.note[color="#000003"] g.notehead, g.note[color="#000003"] g.stem, g.note[color="#000003"] g.flag { display: none; }   /* a word's carrier: nothing but its word */   /* (one part's words only: all of them its colour, wherever they sit) */
   #scOut.playing g.note.pt { color: #000; fill: #000; }
   #scOut.playing g.note.pt.cur, #scOut.playing g.note.on { color: #e00000; fill: #e00000; }
   #scOut .scwall > img { position: absolute; inset: 0; width: 100% !important; height: 100% !important; max-width: none; margin: 0; background: transparent; }
@@ -9536,17 +9537,32 @@ $('#vcSide').addEventListener('click', e => {
           if (c.nodeName === 'backup') t -= +txt(c, 'duration') || 0; else if (c.nodeName === 'forward') t += +txt(c, 'duration') || 0;
           else if (c.nodeName === 'note') { const ch = !!kid(c, 'chord'), gr = !!kid(c, 'grace'); out.push({ n: c, at: ch ? last : t, v: +(txt(c, 'voice') || 1), ch, rest: !!kid(c, 'rest') }); if (!ch && !gr) { last = t; t += +txt(c, 'duration') || 0; } }
         } return out; };
-      const m1 = kids(P1, 'measure'), moves = []; let all = 0;
+      // a syllable with no note above it at its moment (a part in a rhythm of its own, as ZP 346's tenor): held by a carrier,
+      // a note of a voice of its own on the top staff with no head or stem (drawn as nothing but its word)
+      const m1 = kids(P1, 'measure'), el = (n, t) => { const e = doc.createElement(n); if (t != null) e.textContent = t; return e; };
       kids(P2, 'measure').forEach((m, i) => {
-        const up = m1[i] ? notesAt(m1[i]).filter(x => !x.ch && !x.rest) : [];
+        const top = m1[i]; if (!top) return;
+        const up = notesAt(top).filter(x => !x.ch && !x.rest), need = [];
         for (const x of notesAt(m)) {
-          const ls = kids(x.n, 'lyric'); if (!ls.length) continue; all++;
-          const here = up.filter(y => y.at === x.at); if (here.length) moves.push([x.n, ls, here.reduce((a, b) => b.v > a.v ? b : a)]);
+          const ls = kids(x.n, 'lyric'); if (!ls.length) continue;
+          const here = up.filter(y => y.at === x.at);
+          if (here.length) { const to = here.reduce((a, b) => b.v > a.v ? b : a); ls.forEach(l => { x.n.removeChild(l); l.removeAttribute('placement'); to.n.appendChild(l); }); }
+          else need.push({ x, ls });
+        }
+        if (!need.length) return;
+        let end = 0; { let q = 0; for (const c of [...top.children]) { if (c.nodeName === 'backup') q -= +txt(c, 'duration') || 0; else if (c.nodeName === 'forward') q += +txt(c, 'duration') || 0; else if (c.nodeName === 'note' && !kid(c, 'chord') && !kid(c, 'grace')) q += +txt(c, 'duration') || 0; end = q; } }
+        const bk = el('backup'); bk.appendChild(el('duration', String(end))); top.appendChild(bk); let pos = 0;
+        for (const { x, ls } of need) {
+          if (x.at > pos) { const f = el('forward'); f.appendChild(el('duration', String(x.at - pos))); top.appendChild(f); pos = x.at; }
+          const n = el('note'); n.setAttribute('color', '#000003'); const p = el('pitch'); p.appendChild(el('step', 'B')); p.appendChild(el('octave', '4')); n.appendChild(p);
+          const d = +txt(x.n, 'duration') || 0; n.appendChild(el('duration', String(d))); n.appendChild(el('voice', '9'));
+          const ty = kid(x.n, 'type'); if (ty) n.appendChild(ty.cloneNode(true)); kids(x.n, 'dot').forEach(dt => n.appendChild(dt.cloneNode(true)));
+          const tm = kid(x.n, 'time-modification'); if (tm) n.appendChild(tm.cloneNode(true));
+          n.appendChild(el('stem', 'none')); n.appendChild(el('notehead', 'none'));
+          ls.forEach(l => { x.n.removeChild(l); l.removeAttribute('placement'); n.appendChild(l); });
+          top.appendChild(n); pos += d;
         }
       });
-      // all of them or none: a part in a rhythm of its own (ZP 346's tenor) keeps its words together under the bass staff,
-      // not split between two places
-      if (all && moves.length >= all * 0.95) moves.forEach(([from, ls, to]) => ls.forEach(l => { from.removeChild(l); l.removeAttribute('placement'); to.n.appendChild(l); }));
     }
     // fermatas as a hymnal prints them: over the top staff and under the bottom one, never between (a hold in any part)
     {
