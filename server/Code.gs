@@ -413,7 +413,7 @@ function activityStats_() {
 }
 
 // ------------------------------------------------------------------ request handling
-function doGet() { return json_({ ok: true, app: 'MMC SongPoint server', version: 128 }); }
+function doGet() { return json_({ ok: true, app: 'MMC SongPoint server', version: 129 }); }
 
 function doPost(e) {
   var d;
@@ -2354,7 +2354,7 @@ function shareSlideImages() { var f = folder_(SIMG); f.setSharing(DriveApp.Acces
 // saved as a draft (Hymnal Scores › _Drafts › <book>, which the app doesn't use) with a MIDI made from it (beside it: the
 // app's library would show it under Hymnal MIDI), until the Super Admin checks it and approves it (moved beside the other scores). The API key is in
 // the script's properties (ANTHROPIC_API_KEY), set from the app; never sent back.
-var AIS = 'AI Scores', AISHEAD = ['When', 'By', 'Title', 'Book', 'PDF', 'Batch', 'Status', 'Score draft', 'MIDI draft', 'Note', 'Done', 'Church', 'Tokens', 'Stage', 'Progress', 'Plan'];
+var AIS = 'AI Scores', AISHEAD = ['When', 'By', 'Title', 'Book', 'PDF', 'Batch', 'Status', 'Score draft', 'MIDI draft', 'Note', 'Done', 'Church', 'Tokens', 'Stage', 'Progress', 'Plan', 'Method', 'Reviewed'];
 var AI_MODEL_DEFAULT = 'claude-opus-5-5';
 // each church its own key (and its own Anthropic bill): a score is made with the key of the church that started it
 function aiKey_(church) {
@@ -2424,6 +2424,106 @@ var AI_PLAN = [
   '- route: the order the song is sung, as runs of measure numbers: repeats, first and second endings (the second time through, skip the measures under the "1." bracket), D.C., D.S., To Coda and Coda followed as printed; "sing 3 times" listed three times. "words": which line of words is sung on that run (1 = the top line). Use 0 when the lines of words are stacked verses under music written once with no repeat sign (a plain hymn): then the whole song is one run and every verse stays under it. Leave out a separate closing Amen and segue directions.',
   '- composer, lyricist and rights (the copyright line) as printed; "" if none.'
 ];
+function aiOmrPrompt_(om, title) {
+  return ['Look over this sheet music. Its notes and words have already been read from the PDF: you only need to work out the order the song is sung in, its tempo and its credits. Do not write out any notes.',
+    'The lines of music as read from the PDF, with their measures (numbered straight on through the song' + (om.pickup ? '; measure 0 is the pickup' : '') + '):',
+    om.lines.map(function (L) { return '- page ' + L.page + ', line ' + L.line + ': measures ' + L.from + '–' + L.to; }).join('\n'),
+    'Use exactly these measure numbers.',
+    'Answer with JSON only, in this form:',
+    '{"route":[{"from":1,"to":12,"words":1},{"from":5,"to":10,"words":2}],"tempo":66,"composer":"…","lyricist":"…","rights":"…","lines_check":"ok"}',
+    '- route: the order the song is sung, as runs of measure numbers: repeats, first and second endings (the second time through, skip the measures under the "1." bracket), D.C., D.S., To Coda and Coda followed as printed; "sing 3 times" listed three times. "words": which line of words is sung on that run (1 = the top line of words under the music). Use 0 when the lines of words are stacked verses under music written once with no repeat sign (a plain hymn): then the whole song is one run and every verse stays under it. Leave out a separate closing Amen and segue directions.',
+    '- tempo: the printed beats per minute, or a fitting one if none is printed. composer, lyricist and rights (the copyright line) as printed; "" if none.',
+    '- lines_check: "ok" if the lines and measure counts listed match the page; otherwise a short note of where they differ.',
+    '', 'The song: ' + title].join('\n');
+}
+/** The new method's plan is back: the score read from the PDF is written out in the order sung (true when there's a draft). */
+function aiOmrDone_(x, res) {
+  var om = JSON.parse(x.plan || '{}');
+  if (!res || res.type !== 'succeeded') { aiSet_(x, { status: 'problem', note: 'Claude couldn\'t work out the order sung' + (res && res.error ? ': ' + (res.error.message || res.error.type || '') : '.') }); return false; }
+  var cp; try { var t = aiText_(res); cp = JSON.parse(t.slice(t.indexOf('{'), t.lastIndexOf('}') + 1)); } catch (e) { aiSet_(x, { status: 'problem', note: 'Claude\'s answer about the order sung wasn\'t readable.' }); return false; }
+  var plan = { pickup: om.pickup, lines: om.lines, route: cp.route || [], tempo: +cp.tempo || om.tempo || 0, composer: cp.composer || '', lyricist: cp.lyricist || '', rights: cp.rights || '' };
+  var xml0; try { xml0 = DriveApp.getFileById(om.omrFile).getBlob().getDataAsString('UTF-8'); } catch (e) { aiSet_(x, { status: 'problem', note: 'The score read from the PDF is missing.' }); return false; }
+  var xml; try { xml = aiJoin_([xml0], plan, x.title); } catch (e) { aiSet_(x, { status: 'problem', note: 'Couldn\'t write out the order sung: ' + String(e.message || e).slice(0, 150) }); return false; }
+  om.route = plan.route; om.linesCheck = String(cp.lines_check || ''); om.warn = plan.warn || '';
+  x.plan = JSON.stringify(om);
+  aiFinish_(x, xml);
+  var notes = ['Needs review'];
+  if (om.linesCheck && !/^ok\.?$/i.test(om.linesCheck)) notes.push('measure count: ' + om.linesCheck);
+  if (om.problems && om.problems.length) notes.push(om.problems.length + ' reader warning' + (om.problems.length > 1 ? 's' : ''));
+  if (x.note) notes.push(x.note);
+  aiSet_(x, { note: notes.join(' · '), method: 'pdf', plan: JSON.stringify(om) });
+  try { aiReviewAdd_(x, om); } catch (e) {}
+  return true;
+}
+// ---- the review queue: drafts made from the PDF's shapes get a once-over (by a Claude session working from Drive) before
+// they're approved. Hymnal Scores › _Drafts › Review queue.md: a section per draft; its Status line is the switch.
+var AI_REVIEW = 'Review queue.md';
+function aiReviewFile_() {
+  var f = aiSub_('Hymnal Scores', ['_Drafts']), it = f.getFilesByName(AI_REVIEW);
+  if (it.hasNext()) return it.next();
+  return f.createFile(AI_REVIEW, [
+    '# Scores from Sheet Music: review queue', '',
+    'Each section below is a draft score that SongPoint made from a SongSelect PDF: the notes and words were read straight from the PDF\'s shapes and text, and Claude only worked out the order the song is sung in. Every one gets a once-over before it is approved into the library.', '',
+    '## How to review one', '',
+    '1. Open the draft (`Hymnal Scores/_Drafts/<book>/<Title>.mxl`, compressed MusicXML) and its MIDI (`<Title> - All parts.mid` beside it), and compare them with the source PDF (listed in the section, under `SongPoint/`). `<Title> - read from PDF.musicxml` beside them is the score as printed (repeats not written out), before the order sung was applied.',
+    '2. Check: every part\'s notes, rhythms, ties and rests; the words of every verse (on the right notes, hyphens, the tenor and bass words where they have their own); chord symbols and section names; the order sung (the "Route used" line, in the as-printed measure numbers) against the repeats, endings and D.S./Coda on the page; and anything under "Reader warnings" or "Measure check".',
+    '3. To correct it, write the whole corrected score as plain (uncompressed) MusicXML to `Hymnal Scores/_Drafts/<book>/<Title> - reviewed.musicxml`. When the draft is marked reviewed, SongPoint swaps it in for the draft and makes the MIDI again from it. Keep the part names (Soprano, Alto, Tenor, Bass, or the parts there are) and divisions as they are.',
+    '4. Mark it reviewed: change its line `- Status: Needs review` to `- Status: Reviewed` (a note after it is fine: `- Status: Reviewed: fixed alto m12`). SongPoint picks this up the next time its Scores from Sheet Music screen is opened (or within ten minutes) and shows the draft as Reviewed, ready to approve. Don\'t change the `## #<id>` heading lines.', '',
+    'SongPoint sets the Status to Approved or Discarded itself when that happens in the app.', ''].join('\n'), 'text/markdown');
+}
+function aiPathOf_(id) {
+  try { var f = DriveApp.getFileById(id), parts = [f.getName()], p = f.getParents(), home = home_().getId(), n = 0;
+    while (p.hasNext() && n++ < 6) { var q = p.next(); if (q.getId() === home) { parts.unshift('SongPoint'); break; } parts.unshift(q.getName()); p = q.getParents(); }
+    return parts.join('/'); } catch (e) { return id; }
+}
+function aiReviewAdd_(x, om) {
+  var f = aiReviewFile_(), text = f.getBlob().getDataAsString('UTF-8');
+  var route = (om.route || []).map(function (r) { return r.from + '–' + r.to + (r.words ? ' (words line ' + r.words + ')' : ' (all verses)'); }).join(', ') || 'one pass through';
+  var sec = ['', '## #' + x.row + ' · ' + x.title + ' (' + x.book + ')', '',
+    '- Status: Needs review',
+    '- Made: ' + Utilities.formatDate(new Date(), 'America/New_York', 'yyyy-MM-dd HH:mm') + ' for ' + x.church + ', started by ' + x.by,
+    '- Draft: `Hymnal Scores/_Drafts/' + x.book + '/' + x.title + '.mxl`',
+    '- MIDI: `Hymnal Scores/_Drafts/' + x.book + '/' + x.title + ' - All parts.mid`',
+    '- As read from the PDF (before the order sung): `Hymnal Scores/_Drafts/' + x.book + '/' + x.title + ' - read from PDF.musicxml`',
+    '- Source PDF: `' + aiPathOf_(x.pdf) + '`',
+    '- Parts: ' + ((om.parts || []).join(', ') || '?') + ' · lines: ' + (om.lines || []).map(function (L) { return 'p' + L.page + ' line ' + L.line + ' m' + L.from + '–' + L.to; }).join(', '),
+    '- Route used: ' + route,
+    '- Measure check: ' + (om.linesCheck ? om.linesCheck : '(none)') + (om.warn ? ' · ' + om.warn : ''),
+    '- Reader warnings: ' + ((om.problems || []).length ? '' : 'none')].concat((om.problems || []).map(function (p) { return '  - ' + p; }));
+  f.setContent(text.replace(/\s*$/, '\n') + sec.join('\n') + '\n');
+}
+/** The Status lines of the review queue: { id: 'Needs review' | 'Reviewed…' | … } */
+function aiReviewRead_() {
+  var it = aiSub_('Hymnal Scores', ['_Drafts']).getFilesByName(AI_REVIEW); if (!it.hasNext()) return {};
+  var out = {}, cur = null;
+  it.next().getBlob().getDataAsString('UTF-8').split(/\r?\n/).forEach(function (l) {
+    var h = /^##\s+#(\d+)\b/.exec(l); if (h) { cur = h[1]; return; }
+    var st = /^-\s*Status:\s*(.+)$/.exec(l); if (st && cur && out[cur] === undefined) out[cur] = st[1].trim();
+  });
+  return out;
+}
+function aiReviewSet_(id, status) {
+  try { var it = aiSub_('Hymnal Scores', ['_Drafts']).getFilesByName(AI_REVIEW); if (!it.hasNext()) return; var f = it.next(), lines = f.getBlob().getDataAsString('UTF-8').split('\n'), cur = null, done = false;
+    lines = lines.map(function (l) { var h = /^##\s+#(\d+)\b/.exec(l); if (h) cur = h[1]; if (!done && cur === String(id) && /^-\s*Status:/.test(l)) { done = true; return '- Status: ' + status; } return l; });
+    if (done) f.setContent(lines.join('\n')); } catch (e) {}
+}
+/** Drafts marked Reviewed in the queue: shown as reviewed (a corrected score left beside the draft is swapped in, and its MIDI made again). */
+function aiReviewSync_() {
+  var rows = aiRows_().filter(function (x) { return x.method === 'pdf' && x.status === 'ready' && !x.reviewed; }); if (!rows.length) return;
+  var st = aiReviewRead_();
+  rows.forEach(function (x) {
+    var s0 = st[String(x.row)]; if (!s0 || !/^reviewed/i.test(s0)) return;
+    var note = x.note.replace(/^Needs review( · )?/, '');
+    try {
+      var folder = DriveApp.getFileById(x.draft).getParents().next(), fx = folder.getFilesByName(x.title + ' - reviewed.musicxml');
+      if (fx.hasNext()) { var rf = fx.next(), xml = rf.getBlob().getDataAsString('UTF-8'); XmlService.parse(xml);
+        var nf = folder.createFile(aiMxl_(xml, x.title).setName(x.title + '.mxl')); DriveApp.getFileById(x.draft).setTrashed(true); x.draft = nf.getId();
+        try { var mname = x.title + ' - All parts.mid', mm = folder.createFile(Utilities.newBlob(musicXmlMidi_(xml), 'audio/midi', mname)); if (x.midi) try { DriveApp.getFileById(x.midi).setTrashed(true); } catch (e) {} x.midi = mm.getId(); } catch (e) {}
+        rf.setTrashed(true); note = 'corrected in review' + (note ? ' · ' + note : ''); }
+    } catch (e) { note = 'the reviewed score couldn\'t be used: ' + String(e.message || e).slice(0, 80) + (note ? ' · ' + note : ''); }
+    aiSet_(x, { reviewed: Date.now(), note: ('Reviewed' + (s0.length > 8 ? ' (' + s0.replace(/^reviewed[:\s]*/i, '') + ')' : '') + (note ? ' · ' + note : '')).slice(0, 400) });
+  });
+}
 function aiLinePrompt_(plan, k) {
   var L = plan.lines[k];
   return ['Transcribe ONE line of music from this sheet music into a MusicXML 3.1 score-partwise document: line ' + L.line + ' on page ' + L.page +
@@ -2450,12 +2550,13 @@ function aiRows_() {
   var sh = tab_(AIS, AISHEAD), n = sh.getLastRow() - 1; if (n < 1) return [];
   return sh.getRange(2, 1, n, AISHEAD.length).getValues().map(function (r, i) {
     return { row: i + 2, when: r[0] ? new Date(r[0]).getTime() : 0, by: String(r[1]), title: String(r[2]), book: String(r[3]), pdf: String(r[4]), batch: String(r[5]),
-      status: String(r[6]), draft: String(r[7]), midi: String(r[8]), note: String(r[9]), done: r[10] ? new Date(r[10]).getTime() : 0, church: String(r[11] || HOME_CHURCH), tokens: String(r[12] || ''), stage: String(r[13] || ''), progress: String(r[14] || ''), plan: String(r[15] || '') };
+      status: String(r[6]), draft: String(r[7]), midi: String(r[8]), note: String(r[9]), done: r[10] ? new Date(r[10]).getTime() : 0, church: String(r[11] || HOME_CHURCH), tokens: String(r[12] || ''), stage: String(r[13] || ''), progress: String(r[14] || ''), plan: String(r[15] || ''), method: String(r[16] || ''), reviewed: r[17] ? new Date(r[17]).getTime() || String(r[17]) : '' };
   });
 }
 function aiSet_(x, o) {
   var sh = tab_(AIS, AISHEAD); Object.keys(o).forEach(function (k) { x[k] = o[k]; });
-  sh.getRange(x.row, 6, 1, 11).setValues([[x.batch, x.status, x.draft, x.midi, x.note, x.done ? new Date(x.done) : '', x.church || HOME_CHURCH, x.tokens || '', x.stage || '', x.progress || '', x.plan || '']]);
+  sh.getRange(x.row, 6, 1, 13).setValues([[x.batch, x.status, x.draft, x.midi, x.note, x.done ? new Date(x.done) : '', x.church || HOME_CHURCH, x.tokens || '', x.stage || '', x.progress || '', x.plan || '', x.method || '',
+    x.reviewed ? (typeof x.reviewed === 'number' ? new Date(x.reviewed) : x.reviewed) : '']]);
 }
 /** Starts a score: { fileId (the PDF), title, book }. */
 function aiScoreStart_(me, d) {
@@ -2466,6 +2567,16 @@ function aiScoreStart_(me, d) {
   var title = ssSafe_(d.title || f.getName().replace(/[-_]+(vocal|lead|piano|choral|satb)\b.*$/i, '').replace(/\.pdf$/i, '')), book = ssSafe_(d.book || SS_DEFAULT_BOOK) || SS_DEFAULT_BOOK;
   var open = aiRows_().filter(function (x) { return x.title === title && x.book === book && /^(waiting|ready)$/.test(x.status); })[0];
   if (open) return { ok: true, job: aiOut_(open), already: true };
+  // notes and words read from the PDF on the device (the app): Claude only works out the order the song is sung in
+  if (d.omr && d.omr.xml && d.omr.lines && d.omr.lines.length) {
+    try { XmlService.parse(String(d.omr.xml)); } catch (e) { return { ok: false, error: 'The score read from the PDF isn\'t valid MusicXML.' }; }
+    var sfo = aiSub_('Hymnal Scores', ['_Drafts', book]), oname = title + ' - read from PDF.musicxml', oo = sfo.getFilesByName(oname); while (oo.hasNext()) oo.next().setTrashed(true);
+    var of = sfo.createFile(Utilities.newBlob(String(d.omr.xml), 'application/xml', oname));
+    var om = { omrFile: of.getId(), lines: d.omr.lines, pickup: !!d.omr.pickup, tempo: +d.omr.tempo || 0, problems: (d.omr.problems || []).slice(0, 80).map(String), parts: d.omr.parts || [] };
+    var oid = aiBatch_(church, [aiReq_('plan', Utilities.base64Encode(f.getBlob().getBytes()), aiOmrPrompt_(om, title), 32000)]);
+    var sh0 = tab_(AIS, AISHEAD); sh0.appendRow([new Date(), me.name || me.username, title, book, f.getId(), oid, 'waiting', '', '', '', '', church, '', 'omr', '', JSON.stringify(om), 'pdf', '']);
+    return { ok: true, job: aiOut_({ row: sh0.getLastRow(), when: Date.now(), by: me.name || me.username, title: title, book: book, pdf: f.getId(), batch: oid, status: 'waiting', draft: '', midi: '', note: '', done: 0, church: church, stage: 'omr', progress: '', method: 'pdf' }) };
+  }
   // step 1: the first look over the song (Opus 5.5 thinks first, always, and that counts toward max_tokens)
   var id = aiBatch_(church, [aiReq_('plan', Utilities.base64Encode(f.getBlob().getBytes()), AI_PLAN.concat([''], AI_RULES, ['', 'The song: ' + title]).join('\n'), 64000)]);
   var sh = tab_(AIS, AISHEAD); sh.appendRow([new Date(), me.name || me.username, title, book, f.getId(), id, 'waiting', '', '', '', '', church, '', 'plan', '', '']);
@@ -2484,7 +2595,7 @@ function aiTokens_(x, res) {
   var m = String(x.tokens || '').match(/^(\d+)\/(\d+)/), a = m ? +m[1] : 0, b = m ? +m[2] : 0;
   x.tokens = (a + inp) + '/' + (b + (u.output_tokens || 0)) + '/' + (res.message.model || aiModel_());
 }
-function aiOut_(x) { return { id: x.row, when: x.when, by: x.by, title: x.title, book: x.book, pdf: x.pdf, status: x.status, draft: x.draft, midi: x.midi, note: x.note, done: x.done, church: x.church, tokens: x.tokens, cost: aiCost_(x), stage: x.stage || '', progress: x.progress || '' }; }
+function aiOut_(x) { return { id: x.row, when: x.when, by: x.by, title: x.title, book: x.book, pdf: x.pdf, status: x.status, draft: x.draft, midi: x.midi, note: x.note, done: x.done, church: x.church, tokens: x.tokens, cost: aiCost_(x), stage: x.stage || '', progress: x.progress || '', method: x.method || '', reviewed: !!x.reviewed }; }
 function aiSub_(top, path) { var f = folder_(top); path.forEach(function (n) { var it = f.getFoldersByName(n); f = it.hasNext() ? it.next() : f.createFolder(n); }); return f; }
 /** Collects finished scores: each becomes a draft score (.mxl) and a draft MIDI. */
 function aiScoresPoll_() {
@@ -2502,6 +2613,7 @@ function aiScoresPoll_() {
       var results = aiApi_(x.church, b.results_url).split('\n').filter(String).map(function (l) { return JSON.parse(l); });
       results.forEach(function (r) { try { aiTokens_(x, r.result); } catch (e) {} });
       if (x.stage === 'plan') return aiPlanDone_(x, results[0] && results[0].result);
+      if (x.stage === 'omr') { if (aiOmrDone_(x, results[0] && results[0].result)) n++; return; }
       if (x.stage === 'lines') { if (aiLinesDone_(x, results)) n++; return; }
       // made in one go (before the two steps)
       var res = results[0] && results[0].result;
@@ -2647,6 +2759,7 @@ function aiJoin_(xmls, plan, title) {
 }
 function aiScores_(me, d) {
   var got = 0; try { got = aiScoresPoll_(); } catch (e) {}
+  try { aiReviewSync_(); } catch (e) {}
   try { aiRows_().filter(function (x) { return !x.tokens && !x.stage && x.batch && /ready|approved|problem/.test(x.status) && aiKey_(x.church); }).slice(0, 5).forEach(function (x) {
     var b = JSON.parse(aiApi_(x.church, '/v1/messages/batches/' + x.batch)); if (!b.results_url) return;
     aiTokens_(x, JSON.parse(aiApi_(x.church, b.results_url).split('\n').filter(String)[0]).result);
@@ -2681,10 +2794,13 @@ function aiScoreDraft_(me, d) {
 /** Approved: the draft score and MIDI join the others (replacing an earlier one of the same name). */
 function aiScoreApprove_(me, d) {
   var x = aiJob_(d, me); if (!x || x.status !== 'ready') return { ok: false, error: 'Nothing to approve.' };
+  try { aiReviewSync_(); x = aiJob_(d, me); } catch (e) {}
+  if (x.method === 'pdf' && !x.reviewed && !me.super) return { ok: false, error: 'This draft needs its review first (Hymnal Scores › _Drafts › Review queue.md). The Super Admin can approve it anyway.' };
   var to = aiSub_('Hymnal Scores', [x.book]), old = to.getFilesByName(x.title + '.mxl'); while (old.hasNext()) old.next().setTrashed(true);
   DriveApp.getFileById(x.draft).moveTo(to);
   if (x.midi) { var mt = aiSub_('Hymnal MIDI', [x.book]), mname = x.title + ' - All parts.mid', om = mt.getFilesByName(mname); while (om.hasNext()) om.next().setTrashed(true); DriveApp.getFileById(x.midi).moveTo(mt); }
   aiSet_(x, { status: 'approved' });
+  if (x.method === 'pdf') aiReviewSet_(x.row, 'Approved' + (x.reviewed ? '' : ' (without review, by ' + (me.name || me.username) + ')'));
   try { aiCopyrightRow_(x, me); } catch (e) {}
   try { CacheService.getScriptCache().remove('scoresIndex'); } catch (e) {}
   return { ok: true, job: aiOut_(x) };
@@ -2701,6 +2817,7 @@ function aiScoreDiscard_(me, d) {
   var x = aiJob_(d, me); if (!x) return { ok: false, error: 'No such score.' };
   [x.draft, x.midi].forEach(function (id) { if (id && x.status === 'ready') try { DriveApp.getFileById(id).setTrashed(true); } catch (e) {} });
   aiSet_(x, { status: 'discarded' });
+  if (x.method === 'pdf') aiReviewSet_(x.row, 'Discarded');
   return { ok: true };
 }
 /** A MIDI file from MusicXML: one track a part (named as the part), notes as written (Claude writes the route out). */
@@ -3049,7 +3166,7 @@ function ssProcess_(me, items, opts) {
       // its score, from the sheet music, by Claude (a draft to check): the vocal sheet if there is one
       if (r.sheetIds && r.sheetIds.length && aiKey_(me.church)) try {
         var pick = 0; s.pdfs.forEach(function (p, i) { if (p.info.kind === 'vocal' && !pick) pick = i; });
-        var sj = aiScoreStart_(me, { fileId: r.sheetIds[Math.min(pick, r.sheetIds.length - 1)], title: title, book: book });
+        var pk = s.pdfs[Math.min(pick, s.pdfs.length - 1)], sj = aiScoreStart_(me, { fileId: r.sheetIds[Math.min(pick, r.sheetIds.length - 1)], title: title, book: book, omr: pk && pk.it && pk.it.omr });
         if (sj.ok) { r.score = true; r.saved.push('score being made by Claude'); } else r.problems.push('Score: ' + sj.error);
       } catch (e) { r.problems.push('Score: ' + String(e.message || e)); }
       if (opts.known && r.saved.length) { setKnown_(me, { key: ssSongKey_(book, title), known: true, title: title, book: book }); r.known = true; }
@@ -3123,7 +3240,7 @@ function ssInboxRun_(force) {
   if (decks.length) try { slideImagesRun_(200, 0, 1, decks); } catch (e) {}
   return { ok: true, waiting: 0, imported: imported, problems: problems, url: inbox.getUrl() };
 }
-function ssInboxTimer() { try { aiScoresPoll_(); } catch (e) {} return JSON.stringify(ssInboxRun_(false)); }   // (and scores from sheet music Claude has finished)
+function ssInboxTimer() { try { aiScoresPoll_(); aiReviewSync_(); } catch (e) {} return JSON.stringify(ssInboxRun_(false)); }   // (and scores from sheet music Claude has finished)
 // the 10-minute Inbox check (made once, the first time someone imports or opens the Inbox in the app)
 function ssEnsureTimer_() {
   try {

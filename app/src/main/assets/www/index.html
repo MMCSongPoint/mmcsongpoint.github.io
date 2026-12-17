@@ -5430,6 +5430,753 @@ async function prPdf() {
   return prPdfLib;
 }
 
+// ------------------------------------------------------------------ notes read from a SongSelect PDF's shapes
+// pdf.js page -> drawings like pymupdf's page.get_drawings(): { type: 'f'|'s'|'fs', items, rect, width }
+// items: ['l', p1, p2] | ['c', p1, c1, c2, p2] | ['re', {x0,y0,x1,y1}] | ['qu', [p,p,p,p]]
+async function omrDrawings(page, OPS) {
+  const ol = await page.getOperatorList(), vp = page.getViewport({ scale: 1 }), V = vp.transform;
+  const mul = (m, n) => [m[0] * n[0] + m[2] * n[1], m[1] * n[0] + m[3] * n[1], m[0] * n[2] + m[2] * n[3], m[1] * n[2] + m[3] * n[3], m[0] * n[4] + m[2] * n[5] + m[4], m[1] * n[4] + m[3] * n[5] + m[5]];
+  let ctm = [1, 0, 0, 1, 0, 0], lw = 1; const stack = [], out = [];
+  let path = null, cur = null, start = null;   // the path being built, its current point and subpath start
+  const P = (m, x, y) => { const a = mul(V, m); return { x: a[0] * x + a[2] * y + a[4], y: a[1] * x + a[3] * y + a[5] }; };
+  const build = (ops, args) => {
+    const items = []; let i = 0;
+    for (const op of ops) {
+      if (op === OPS.moveTo) { cur = start = P(ctm, args[i], args[i + 1]); i += 2; items.push(['m']); }
+      else if (op === OPS.lineTo) { const p = P(ctm, args[i], args[i + 1]); i += 2; if (!cur) { cur = start = p; items.push(['m']); continue; } items.push(['l', cur, p]); cur = p; }
+      else if (!cur && (op === OPS.curveTo || op === OPS.curveTo2 || op === OPS.curveTo3)) { const n = op === OPS.curveTo ? 6 : 4; cur = start = P(ctm, args[i + n - 2], args[i + n - 1]); i += n; items.push(['m']); }
+      else if (op === OPS.curveTo) { const a = P(ctm, args[i], args[i + 1]), b = P(ctm, args[i + 2], args[i + 3]), p = P(ctm, args[i + 4], args[i + 5]); i += 6; items.push(['c', cur, a, b, p]); cur = p; }
+      else if (op === OPS.curveTo2) { const b = P(ctm, args[i], args[i + 1]), p = P(ctm, args[i + 2], args[i + 3]); i += 4; items.push(['c', cur, cur, b, p]); cur = p; }
+      else if (op === OPS.curveTo3) { const a = P(ctm, args[i], args[i + 1]), p = P(ctm, args[i + 2], args[i + 3]); i += 4; items.push(['c', cur, a, p, p]); cur = p; }
+      else if (op === OPS.closePath) { if (cur && start && (Math.abs(cur.x - start.x) > 1e-6 || Math.abs(cur.y - start.y) > 1e-6)) items.push(['l', cur, start]); cur = start; }
+      else if (op === OPS.rectangle) {
+        const x = args[i], y = args[i + 1], w = args[i + 2], h = args[i + 3]; i += 4;
+        const q = [P(ctm, x, y), P(ctm, x + w, y), P(ctm, x + w, y + h), P(ctm, x, y + h)];
+        const m = mul(V, ctm);
+        if (Math.abs(m[1]) < 1e-9 && Math.abs(m[2]) < 1e-9 || Math.abs(m[0]) < 1e-9 && Math.abs(m[3]) < 1e-9) {
+          const xs = q.map(p => p.x), ys = q.map(p => p.y); items.push(['re', { x0: Math.min(...xs), y0: Math.min(...ys), x1: Math.max(...xs), y1: Math.max(...ys) }]);
+        } else items.push(['qu', q]);
+        cur = start = q[0]; items.push(['m']);
+      }
+    }
+    return items;
+  };
+  const rectOf = items => {
+    let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+    const add = p => { x0 = Math.min(x0, p.x); y0 = Math.min(y0, p.y); x1 = Math.max(x1, p.x); y1 = Math.max(y1, p.y); };
+    for (const it of items) { if (it[0] === 're') { add({ x: it[1].x0, y: it[1].y0 }); add({ x: it[1].x1, y: it[1].y1 }); } else if (it[0] === 'qu') it[1].forEach(add); else it.slice(1).forEach(add); }
+    return { x0, y0, x1, y1 };
+  };
+  const scaleOf = m => Math.sqrt(Math.abs(m[0] * m[3] - m[1] * m[2]));
+  const same = (a, b) => a.length === b.length && a.every((it, k) => it[0] === b[k][0] && JSON.stringify(it.slice(1)) === JSON.stringify(b[k].slice(1)));
+  const { fnArray: F, argsArray: A } = ol;
+  for (let k = 0; k < F.length; k++) {
+    const fn = F[k], a = A[k];
+    if (fn === OPS.save) stack.push([ctm, lw]);
+    else if (fn === OPS.restore) { const s = stack.pop(); if (s) [ctm, lw] = s; }
+    else if (fn === OPS.transform) ctm = mul(ctm, a);
+    else if (fn === OPS.setLineWidth) lw = a[0];
+    else if (fn === OPS.setGState) { for (const [key, v] of a[0]) if (key === 'LW') lw = v; }
+    else if (fn === OPS.constructPath) { const items = build(a[0], a[1]); path = path ? path.concat(items) : items; }
+    else if (fn === OPS.endPath) { path = null; cur = start = null; }
+    else if ([OPS.fill, OPS.eoFill, OPS.stroke, OPS.closeStroke, OPS.fillStroke, OPS.eoFillStroke, OPS.closeFillStroke, OPS.closeEOFillStroke].includes(fn)) {
+      if (!path || !path.some(t => t[0] !== 'm')) { path = null; cur = start = null; continue; }
+      const stroke = fn !== OPS.fill && fn !== OPS.eoFill, fill = fn !== OPS.stroke && fn !== OPS.closeStroke;
+      const width = stroke ? lw * scaleOf(mul(V, ctm)) : null;
+      // a stroked subpath of four lines that closes is a quad (pymupdf); subpath marks go
+      let its = [];
+      if (stroke && !fill) {
+        let sub = [];
+        const flush = () => { if (sub.length === 4 && sub.every(t => t[0] === 'l') && Math.abs(sub[3][2].x - sub[0][1].x) < 1e-6 && Math.abs(sub[3][2].y - sub[0][1].y) < 1e-6) its.push(['qu', [sub[0][1], sub[1][1], sub[2][1], sub[3][1]]]); else its.push(...sub); sub = []; };
+        for (const t of path) { if (t[0] === 'm') flush(); else sub.push(t); } flush();
+      } else its = path.filter(t => t[0] !== 'm');
+      path = its; if (!path.length) { path = null; cur = start = null; continue; }
+      const prev = out[out.length - 1];
+      if (stroke && !fill && prev && prev.type === 'f' && prev.open && same(prev.items, path)) { prev.type = 'fs'; prev.width = width; prev.open = false; }
+      else out.push({ type: fill && stroke ? 'fs' : fill ? 'f' : 's', items: path, rect: rectOf(path), width, open: fill && !stroke });
+      path = null; cur = start = null;
+    } else if (fn === OPS.constructPath === false && (fn === OPS.beginText || fn === OPS.showText)) { const prev = out[out.length - 1]; if (prev) prev.open = false; }
+  }
+  return out;
+}
+
+// SATB notes read straight from a SongSelect vector PDF: a line-for-line port of omr_patched.py (SongMP3Tools\wt_misc_midi),
+// working on drawings shaped like pymupdf's get_drawings (omrDrawings). Returns { measures, problems }.
+function omrAnalyze(pagesDrawings) {
+  const SEMI = [0, 2, 4, 5, 7, 9, 11], STEP_NAMES = 'CDEFGAB', SHARP_ORDER = [3, 0, 4, 1, 5, 2, 6], FLAT_ORDER = [6, 2, 5, 1, 4, 0, 3];
+  const diat = (l, o) => o * 7 + l, TREBLE_BOTTOM = diat(2, 4), BASS_BOTTOM = diat(4, 2);
+  const pyRound = x => { const f = Math.floor(x), d = x - f; if (Math.abs(d - 0.5) < 1e-12) return f % 2 === 0 ? f : f + 1; return Math.round(x); };
+  const fdiv = (a, b) => Math.floor(a / b), pmod = (a, b) => ((a % b) + b) % b;
+  const max = a => Math.max(...a), min = a => Math.min(...a);
+  const clone = o => JSON.parse(JSON.stringify(o));
+  const def = () => new Proxy({}, { get: (t, k) => (typeof k === 'string' && !(k in t) ? (t[k] = []) : t[k]) });
+  const measures = [], problems = [], pending = [];
+  pagesDrawings.forEach((drawings, pno) => {
+    // ---- load_shapes
+    const lines = [], shapes = [];
+    for (const g of drawings) {
+      const r = g.rect, items = g.items, kinds = [...new Set(items.map(i => i[0]))].sort().join('');
+      if (g.type === 's') {
+        if (items.length === 1 && items[0][0] === 'l') { const [, p1, p2] = items[0]; lines.push({ x0: Math.min(p1.x, p2.x), x1: Math.max(p1.x, p2.x), y0: Math.min(p1.y, p2.y), y1: Math.max(p1.y, p2.y), lw: g.width || 0 }); }
+        else if (items.length > 1 && items.length <= 6 && items.every(i => i[0] === 'l')) for (const [, p1, p2] of items) lines.push({ x0: Math.min(p1.x, p2.x), x1: Math.max(p1.x, p2.x), y0: Math.min(p1.y, p2.y), y1: Math.max(p1.y, p2.y), lw: 0.01, multi: true });
+        continue;
+      }
+      const pts = [];
+      for (const it of items) {
+        if (it[0] === 're') pts.push([it[1].x0, it[1].y0], [it[1].x1, it[1].y1]);
+        else if (it[0] === 'qu') it[1].forEach(q => pts.push([q.x, q.y]));
+        else it.slice(1).forEach(q => pts.push([q.x, q.y]));
+      }
+      shapes.push({ x0: r.x0, y0: r.y0, x1: r.x1, y1: r.y1, w: r.x1 - r.x0, h: r.y1 - r.y0, k: kinds, n: items.length, pts, cx: (r.x0 + r.x1) / 2, cy: (r.y0 + r.y1) / 2 });
+    }
+    const staves = findStaves(lines);
+    if (!staves.length) return;
+    const verts = lines.filter(l => l.x1 - l.x0 < 0.05 && l.y1 - l.y0 > 2);
+    const sysGroups = [];
+    for (const st of staves) {
+      let placed = false;
+      for (const grp of sysGroups) {
+        const last = grp[grp.length - 1];
+        for (const v of verts) if (Math.abs(v.x0 - st.x0) < 3 && v.y0 <= last.top + 0.8 && v.y1 >= st.bottom - 0.8) { grp.push(st); placed = true; break; }
+        if (placed) break;
+      }
+      if (!placed) sysGroups.push([st]);
+    }
+    for (const st of staves) st.items = def();
+    for (const sh of shapes) {
+      let best = null, bd = 1e9;
+      for (const st of staves) {
+        if (sh.cx < st.x0 - 5 || sh.cx > st.x1 + 5) continue;
+        const d = st.top <= sh.cy && sh.cy <= st.bottom ? 0 : Math.min(Math.abs(sh.cy - st.top), Math.abs(sh.cy - st.bottom));
+        if (d < bd) { best = st; bd = d; }
+      }
+      if (best === null || bd > 9 * best.sp) continue;
+      const c = classify(sh, best.sp); if (c === null) continue;
+      sh.cls = c; best.items[c].push(sh);
+    }
+    const stemsAll = verts.filter(v => v.lw < 0.6), others = lines.filter(l => l.x1 - l.x0 > 1.5 && l.x1 - l.x0 < 120);
+    for (const st of staves) st.olines = others;
+    const barsAll = verts.filter(v => v.lw >= 0.6);
+    sysGroups.forEach((grp, gi) => {
+      for (const st of grp) {
+        const bx = barsAll.filter(v => v.y0 <= st.top + 0.8 && v.y1 >= st.bottom - 0.8 && v.x0 > st.x0 + 4).map(v => v.x0).sort((a, b) => a - b);
+        const xs = [];
+        for (const x of bx) { if (xs.length && x - xs[xs.length - 1] < 5) xs[xs.length - 1] = x; else xs.push(x); }
+        if (!xs.length || st.x1 - xs[xs.length - 1] > 8) xs.push(st.x1);
+        st.bars = xs;
+      }
+      const nmeas = grp[0].bars.length;
+      for (const st of grp.slice(1)) if (st.bars.length !== nmeas) problems.push(`p${pno + 1} sys${gi + 1}: staves have different barline counts [${grp.map(s => s.bars.length).join(', ')}]`);
+      for (const st of grp) prepareStaff(st, stemsAll, pno, gi);
+      const ranges = [];
+      for (let mi = 0; mi < nmeas; mi++) {
+        const xLeft = mi > 0 ? grp[0].bars[mi - 1] : grp[0].x0, xRight = grp[0].bars[mi], rr = [];
+        grp.forEach(st => {
+          const xl = mi > 0 && mi - 1 < st.bars.length ? st.bars[mi - 1] : (mi === 0 ? st.x0 : xLeft);
+          const xr = mi < st.bars.length ? st.bars[mi] : xRight;
+          assignPitches(st, xl, xr); rr.push([xl, xr]);
+        });
+        ranges.push([xLeft, xRight, rr]);
+      }
+      grp.forEach((st, si) => resolveTies(st, si, grp.length));
+      ranges.forEach(([xLeft, xRight, rr], mi) => {
+        const rd = grp[0].items.repdot, sp0 = grp[0].sp;
+        const m = { num: measures.length + 1, page: pno + 1, system: gi + 1, staves: [], x: [xLeft, xRight], ytop: grp[0].top, ys: grp.map(s => [s.top, s.bottom]),
+          rep_start: (rd.some(d => 0 < d.x0 - xLeft && d.x0 - xLeft < 3 * sp0) && mi > 0) || rd.some(d => 0 < d.x0 - xLeft && d.x0 - xLeft < 3 * sp0 && xLeft > grp[0].x0 + 1),
+          rep_end: rd.some(d => 0 < xRight - d.x1 && xRight - d.x1 < 3 * sp0) };
+        grp.forEach((st, si) => m.staves.push(buildMeasure(st, rr[si][0], rr[si][1], si, grp.length)));
+        measures.push(m);
+      });
+    });
+  });
+  finalize();
+  return { measures, problems };
+
+  function findStaves(lines) {
+    const horiz = lines.filter(l => l.y1 - l.y0 < 0.05 && l.x1 - l.x0 > 10 && l.lw < 0.45);
+    const rows = new Map();
+    for (const l of horiz) { const k = Math.round(l.y0 * 10) / 10; if (!rows.has(k)) rows.set(k, []); rows.get(k).push(l); }
+    const ys = [...rows.keys()].sort((a, b) => a - b), merged = [];
+    for (const y of ys) { if (merged.length && Math.abs(y - merged[merged.length - 1][0]) < 0.25) merged[merged.length - 1][1].push(...rows.get(y)); else merged.push([y, [...rows.get(y)]]); }
+    const staves = [], used = new Set();
+    for (let i = 0; i < merged.length - 4; i++) {
+      if (used.has(i)) continue;
+      const grp = merged.slice(i, i + 5), d = [0, 1, 2, 3].map(j => grp[j + 1][0] - grp[j][0]);
+      if (max(d) - min(d) > 0.2 || !(2.5 < d[0] && d[0] < 8)) continue;
+      const x0 = max(grp.map(g => min(g[1].map(l => l.x0)))), x1 = min(grp.map(g => max(g[1].map(l => l.x1))));
+      if (x1 - x0 < 30) continue;
+      const st = { lines: grp.map(g => g[0]) }; st.top = st.lines[0]; st.bottom = st.lines[4]; st.sp = (st.bottom - st.top) / 4; st.x0 = x0; st.x1 = x1;
+      staves.push(st); for (let j = i; j < i + 5; j++) used.add(j);
+    }
+    staves.sort((a, b) => a.top - b.top);
+    return staves;
+  }
+  function classify(sh, sp) {
+    const w = sh.w / sp, h = sh.h / sp, k = sh.k, n = sh.n;
+    if (k === 'c') {
+      if (n === 4 && 1.0 < w && w < 1.45 && 0.85 < h && h < 1.25) return 'nh_fill';
+      if (n === 9 && 1.0 < w && w < 1.45 && 0.85 < h && h < 1.25) return 'nh_half';
+      if (n === 4 && 0.8 < w && w <= 1.05 && 0.6 < h && h <= 0.88) return 'cue_fill';
+      if (n === 9 && 0.8 < w && w <= 1.05 && 0.6 < h && h <= 0.88) return 'cue_half';
+      if (n === 8 && 0.25 < w && w < 0.6 && 0.25 < h && h < 0.6) return 'dot';
+      if (n === 4 && 0.3 < w && w < 0.6 && 0.3 < h && h < 0.6) return 'repdot';
+      if (n === 2) return 'curve';
+    }
+    if (k === 'cl') {
+      if (n === 17 && 1.4 < w && w < 1.9) return 'nh_whole';
+      if (n === 17 && 1.0 < w && w <= 1.4) return 'cue_whole';
+      if (n === 37 && 2.6 < h && h < 3.4) return 'rest4';
+      if (n === 19 && 1.4 < h && h < 2.1) return 'rest8';
+      if (n === 25 && 2.2 < h && h < 3.0) return 'rest16';
+      if (n === 8 && 1.0 < w && w < 1.4 && 0.4 < h && h < 0.7) return 'rest_hw';
+      if (n === 18 && 2.2 < h && h < 2.9) return 'flat';
+      if (n === 15 && 2.4 < h && h < 3.0) return 'flag8';
+      if (n === 22 && 2.8 < h && h < 3.4) return 'flag16';
+      if (n === 15 && 1.8 < h && h <= 2.4) return 'cueflag8';
+      if (n === 29 && 0.8 < w && w < 1.25 && 1.1 < h && h < 1.5) return 'tup3';
+      if (n === 72) return 'gclef';
+      if (n === 40) return 'fclef';
+    }
+    if (k === 'l' && n === 32 && 2.5 < h && h < 3.0) return 'sharp';
+    if (k === 'l' && n === 12 && 2.6 < h && h < 3.1) return 'natural';
+    if (k === 'l' && n === 4 && h < 1.6 && w > 0.8) return 'beam';
+    if (k === 're' && n === 1 && 0.28 < h && h < 0.7 && w > 0.8) return 'beam';
+    return null;
+  }
+  function polyYRangeAt(sh, x) {
+    const pts = sh.pts;
+    if (!pts.length || sh.k === 're') return [sh.y0, sh.y1];
+    const xs = [...new Set(pts.map(p => Math.round(p[0] * 100) / 100))].sort((a, b) => a - b), xl = xs[0], xr = xs[xs.length - 1];
+    const left = pts.filter(p => Math.abs(p[0] - xl) < 0.3).map(p => p[1]), right = pts.filter(p => Math.abs(p[0] - xr) < 0.3).map(p => p[1]);
+    if (!left.length || !right.length || xr - xl < 0.1) return [sh.y0, sh.y1];
+    const t = Math.min(1, Math.max(0, (x - xl) / (xr - xl)));
+    return [min(left) + t * (min(right) - min(left)), max(left) + t * (max(right) - max(left))];
+  }
+  function prepareStaff(st, stemsAll, pno, gi) {
+    const sp = st.sp, it = st.items;
+    const clefs = [...it.gclef, ...it.fclef].sort((a, b) => a.x0 - b.x0);
+    st.clef = 'G';
+    if (clefs.length && clefs[0].x0 < st.x0 + 6 * sp) st.clef = clefs[0].cls === 'gclef' ? 'G' : 'F';
+    const bottomD = st.clef === 'G' ? TREBLE_BOTTOM : BASS_BOTTOM; st.bottom_d = bottomD;
+    const heads = [];
+    for (const c of ['nh_fill', 'nh_half', 'nh_whole', 'cue_fill', 'cue_half', 'cue_whole']) for (const h of it[c]) {
+      h.kind = c; h.step = pyRound((st.bottom - h.cy) / (sp / 2)); h.d = bottomD + h.step; h.stems = []; h.acc = null; h.dot = 0;
+      if (heads.some(o => Math.abs(o.x0 - h.x0) < 0.5 && Math.abs(o.cy - h.cy) < 0.5)) continue;
+      heads.push(h);
+    }
+    heads.sort((a, b) => a.x0 - b.x0); st.heads = heads;
+    const accs = [];
+    for (const c of ['sharp', 'flat', 'natural']) for (const a of it[c]) {
+      const ay = c === 'flat' ? a.y1 - 0.70 * sp : a.cy; a.ay = ay; a.step = pyRound((st.bottom - ay) / (sp / 2)); a.used = false; accs.push(a);
+    }
+    const clefEnd = Math.max(st.x0, ...clefs.filter(cf => cf.x0 < st.x0 + 6 * sp).map(cf => cf.x1));
+    const clefEnd2 = clefs.some(cf => cf.x0 < st.x0 + 6 * sp) ? max(clefs.filter(cf => cf.x0 < st.x0 + 6 * sp).map(cf => cf.x1)) : st.x0;
+    let chainEnd = clefEnd2; const shift = st.clef === 'G' ? 0 : -2, pat = { sharp: [8, 5, 9, 6, 3, 7, 4], flat: [4, 7, 3, 6, 2, 5, 1] };
+    let kind = null, nk = 0;
+    for (const a of [...accs].sort((p, q) => p.x0 - q.x0)) {
+      if (a.x0 < clefEnd2 - 0.5) continue;
+      if (a.x0 - chainEnd > (nk === 0 ? 4 : 1.6) * sp) break;
+      if (a.cls === 'natural' || (kind && a.cls !== kind) || nk >= 7) break;
+      kind = a.cls;
+      if (a.step !== pat[kind][nk] + shift) break;
+      a.keysig = true; nk++; chainEnd = a.x1;
+    }
+    st.startkey = kind === 'sharp' ? nk : -nk;
+    for (const h of heads) {
+      const cand = accs.filter(a => !a.keysig && a.step === h.step && h.x0 - 3.2 * sp <= a.x1 && a.x1 <= h.x0 + 0.3 * sp);
+      if (cand.length) { const a = cand.reduce((p, q) => (q.x1 > p.x1 ? q : p)); h.acc = { sharp: 1, flat: -1, natural: 0 }[a.cls]; a.used = true; }
+    }
+    const free = accs.filter(a => !a.used && !a.keysig).sort((p, q) => p.x0 - q.x0), keyevents = [];
+    for (const a of free) { const ke = keyevents[keyevents.length - 1]; if (ke && a.x0 - ke.xend < 2.2 * sp) { ke.accs.push(a); ke.xend = a.x1; } else keyevents.push({ x: a.x0, xend: a.x1, accs: [a] }); }
+    st.keys = [[st.x0, st.startkey]];
+    const firstHead = heads.length ? min(heads.map(h => h.x0)) : st.x1;
+    for (const ke of keyevents) {
+      const ns = ke.accs.filter(a => a.cls === 'sharp').length, nf = ke.accs.filter(a => a.cls === 'flat').length;
+      const nearBar = st.bars.some(b => 0 <= ke.x - b && ke.x - b < 3.5 * sp);
+      if (ke.x < firstHead && ke.x < chainEnd + 3 * sp) problems.push(`p${pno + 1} sys${gi + 1}: extra accidental(s) next to the key signature (ignored)`);
+      else if (nearBar && ke.accs.length >= 1) st.keys.push([ke.x, ns - nf]);
+      else problems.push(`p${pno + 1} sys${gi + 1}: stray accidental(s) at x=${Math.round(ke.x)} not next to a note (ignored)`);
+    }
+    if (!st.keys.length || st.keys[0][0] > st.x0 + 12 * sp) st.keys.unshift([st.x0, 0]);
+    for (const dt of it.dot) {
+      const cand = heads.filter(h => h.x1 - 0.2 * sp <= dt.x0 && dt.x0 <= h.x1 + 2.6 * sp && Math.abs(h.cy - dt.cy) < 0.8 * sp);
+      if (cand.length) { const h = cand.reduce((p, q) => (((dt.x0 - q.x1) + 2 * Math.abs(q.cy - dt.cy)) < ((dt.x0 - p.x1) + 2 * Math.abs(p.cy - dt.cy)) ? q : p)); h.dot = 1; (h.dotpos = h.dotpos || []).push([dt.x0, dt.cy]); }
+    }
+    for (const h of heads) { const dp = h.dotpos || []; if (dp.some(p => dp.some(q => Math.abs(p[0] - q[0]) > 0.3 * sp && Math.abs(p[1] - q[1]) < 0.3 * sp))) h.dot = 2; }
+    const stems = stemsAll.filter(v => st.x0 <= v.x0 && v.x0 <= st.x1 && v.y1 - v.y0 > 1.5 * sp && v.y1 > st.top - 7 * sp && v.y0 < st.bottom + 7 * sp);
+    st.stems = [];
+    for (const v of stems) {
+      const att = heads.filter(h => h.kind !== 'nh_whole' && h.kind !== 'cue_whole' && (Math.abs(h.x1 - v.x0) < 0.9 || Math.abs(h.x0 - v.x0) < 0.9) && v.y0 - 0.35 * sp <= h.cy && h.cy <= v.y1 + 0.35 * sp);
+      if (!att.length) continue;
+      const lo = max(att.map(h => h.cy)), hi = min(att.map(h => h.cy)), up = Math.abs(lo - v.y1) < Math.abs(hi - v.y0);
+      const stem = { x: v.x0, y0: v.y0, y1: v.y1, up, heads: att };
+      const freeY = up ? v.y0 : v.y1, levels = [];
+      for (const b of it.beam) if (b.x0 - 0.6 <= v.x0 && v.x0 <= b.x1 + 0.6) {
+        const [t, bt] = polyYRangeAt(b, v.x0);
+        if ((up && v.y0 - 0.8 <= t && t <= v.y0 + 2.8 * sp) || (!up && v.y1 - 2.8 * sp <= bt && bt <= v.y1 + 0.8)) { const lv = (t + bt) / 2; if (!levels.some(q => Math.abs(lv - q) < 0.35 * sp)) levels.push(lv); }
+      }
+      const nb = levels.length; let nf = 0;
+      for (const [c, val] of [['flag8', 1], ['flag16', 2], ['cueflag8', 1]]) for (const f of it[c]) if (Math.abs(f.x0 - v.x0) < 1.0 && f.y0 - 1 <= freeY && freeY <= f.y1 + 1) nf = Math.max(nf, val);
+      stem.beams = Math.max(nb, nf);
+      for (const h of att) h.stems.push(stem);
+      st.stems.push(stem);
+    }
+    for (const h of heads) if ((h.kind === 'nh_fill' || h.kind === 'nh_half') && !h.stems.length) problems.push(`p${pno + 1} sys${gi + 1}: stemless notehead at x=${Math.round(h.x0)} y=${Math.round(h.cy)}`);
+    const rests = [], mid = (st.top + st.bottom) / 2;
+    for (const c of ['rest4', 'rest8', 'rest16', 'rest_hw']) for (const r of it[c]) {
+      r.kind = c;
+      if (c === 'rest_hw') { const tops = min(st.lines.map(y => Math.abs(r.y0 - y))), bots = min(st.lines.map(y => Math.abs(r.y1 - y))); r.kind = tops < bots ? 'rest1' : 'rest2'; }
+      r.pos = (mid - r.cy) / sp; rests.push(r);
+    }
+    st.rests = rests;
+    st.ties = [];
+    for (const cv of it.curve) {
+      if (cv.w < 1.2 * sp) continue;
+      const ymid = cv.cy, pts = cv.pts;
+      if (pts.length) { const tl = pts.reduce((p, q) => (q[0] < p[0] ? q : p)), tr = pts.reduce((p, q) => (q[0] > p[0] ? q : p)); if (Math.abs(tl[1] - tr[1]) > 0.6 * sp) continue; }
+      const start = heads.filter(h => cv.x0 - 2.8 * sp <= h.x1 && h.x1 <= cv.x0 + 0.6 * sp && Math.abs(h.cy - ymid) < 1.3 * sp);
+      const end = heads.filter(h => cv.x1 - 0.6 * sp <= h.x0 && h.x0 <= cv.x1 + 1.2 * sp && Math.abs(h.cy - ymid) < 1.3 * sp);
+      st.ties.push({ x0: cv.x0, x1: cv.x1, y: ymid, start, end });
+    }
+  }
+  function keyAt(st, x) { let k = 0; for (const [kx, kv] of st.keys) if (kx <= x) k = kv; return k; }
+  function resolveTies(st, si, nst) {
+    const sp = st.sp, slot = si + ',' + nst;
+    const real = st.heads.filter(h => !h.kind.startsWith('cue')), firstX = real.length ? min(real.map(h => h.x0)) : null;
+    for (const key of [...pending]) {
+      if (key.slot !== slot) continue;
+      pending.splice(pending.indexOf(key), 1);
+      const hstart = key.h;
+      const cands = st.heads.filter(h => h.d === hstart.d && !h.kind.startsWith('cue') && firstX !== null && h.x0 - firstX < 3 * sp);
+      if (cands.length) { const h = cands.reduce((p, q) => (q.x0 < p.x0 ? q : p)); h.tin = true; h.midi = hstart.midi; h.name = hstart.name; hstart.tout = true; }
+    }
+    for (const t of st.ties) for (const hs of t.start) {
+      const ends = t.end.filter(he => he.d === hs.d && he !== hs);
+      if (ends.length) { const he = ends.reduce((p, q) => (q.x0 < p.x0 ? q : p)); hs.tout = true; he.tin = true; he.midi = hs.midi; he.name = hs.name; }
+      else if (!t.end.length && t.x1 > st.x1 - 3 * sp) pending.push({ slot, d: hs.d, h: hs });
+    }
+  }
+  function assignPitches(st, xl, xr) {
+    const heads = st.heads.filter(h => xl < h.cx && h.cx < xr);
+    const key = keyAt(st, xl > st.x0 + 1 ? (xl + xr) / 2 : xr - 1);
+    st.mkey = st.mkey || new Map(); st.mkey.set(xl + ',' + xr, key);
+    const memo = {};
+    for (const h of [...heads].sort((a, b) => a.x0 - b.x0)) {
+      const letter = pmod(h.d, 7), octave = fdiv(h.d, 7);
+      if (h.acc !== null) memo[h.d] = h.acc;
+      let alt;
+      if (h.d in memo) alt = memo[h.d];
+      else { alt = 0; if (key > 0 && SHARP_ORDER.slice(0, key).includes(letter)) alt = 1; if (key < 0 && FLAT_ORDER.slice(0, -key).includes(letter)) alt = -1; }
+      h.alt = alt; h.midi = 12 * (octave + 1) + SEMI[letter] + alt; h.name = STEP_NAMES[letter] + ({ 1: '#', '-1': 'b', 0: '' })[alt] + octave;
+    }
+  }
+  function buildMeasure(st, xl, xr, si, nst) {
+    const sp = st.sp, heads = st.heads.filter(h => xl < h.cx && h.cx < xr && !h.kind.startsWith('cue')), cues = st.heads.filter(h => xl < h.cx && h.cx < xr && h.kind.startsWith('cue'));
+    const key = st.mkey.get(xl + ',' + xr), events = [];
+    for (const stm of st.stems) {
+      if (!(xl < stm.x && stm.x < xr)) continue;
+      let hs = stm.heads.filter(h => !h.kind.startsWith('cue')), silent = false;
+      if (!hs.length) { hs = stm.heads; silent = true; }
+      const hollow = hs.some(h => h.kind === 'nh_half' || h.kind === 'cue_half');
+      let dur = hollow ? 2.0 : 1.0 / (2 ** stm.beams);
+      const md = max(hs.map(h => h.dot)); if (md) dur *= md === 2 ? 1.75 : 1.5;
+      events.push({ x: min(hs.map(h => h.x0)), dir: stm.up ? 'U' : 'D', dur, notes: silent ? [] : hs.map(h => h.midi), names: silent ? ['(' + hs.map(h => h.name).join('/') + ')'] : hs.map(h => h.name), rest: silent, cue: silent,
+        tin: hs.map(h => !!h.tin), tout: hs.map(h => !!h.tout) });
+    }
+    const wholes = heads.filter(h => h.kind === 'nh_whole'), doneW = new Set();
+    for (const h of wholes) {
+      if (doneW.has(h)) continue;
+      const others = wholes.filter(o => o !== h && Math.abs(o.x0 - h.x0) < 2 * sp);
+      if (others.length >= 2) {
+        const grp = [h, ...others].sort((a, b) => a.cy - b.cy); grp.forEach(q => doneW.add(q));
+        const x = min(grp.map(q => q.x0)), top = grp[0], rest = grp.slice(1);
+        events.push({ x, dir: 'U', fixed: true, whole: true, dur: 4.0 * (top.dot ? 1.5 : 1), notes: [top.midi], names: [top.name], rest: false, tin: [!!top.tin], tout: [!!top.tout] });
+        events.push({ x, dir: 'D', fixed: true, whole: true, dur: 4.0 * (top.dot ? 1.5 : 1), notes: rest.map(q => q.midi), names: rest.map(q => q.name), rest: false, tin: rest.map(q => !!q.tin), tout: rest.map(q => !!q.tout) });
+        continue;
+      }
+      const d = !others.length ? 'B' : (h.cy < min(others.map(o => o.cy)) ? 'U' : 'D');
+      events.push({ x: h.x0, dir: d, fixed: !!others.length, whole: true, dur: 4.0 * (h.dot ? 1.5 : 1), notes: [h.midi], names: [h.name], rest: false, tin: [!!h.tin], tout: [!!h.tout] });
+    }
+    for (const r of st.rests) {
+      if (!(xl < r.cx && r.cx < xr)) continue;
+      let dur = { rest4: 1, rest8: 0.5, rest16: 0.25, rest2: 2, rest1: 'M' }[r.kind];
+      const d = r.pos > 0.9 ? 'U' : r.pos < -0.9 ? 'D' : 'B';
+      const dots = st.items.dot.filter(dd => r.x1 - 0.2 * sp <= dd.x0 && dd.x0 <= r.x1 + 1.5 * sp && Math.abs(dd.cy - r.cy) < 1.2 * sp);
+      if (dots.length && dur !== 'M') dur *= 1.5;
+      events.push({ x: r.x0, dir: d, fixed: d !== 'B', dur, notes: [], names: [], rest: true, tin: [], tout: [] });
+    }
+    events.sort((a, b) => a.x - b.x);
+    for (const tp of st.items.tup3) {
+      if (!(xl < tp.cx && tp.cx < xr)) continue;
+      const segs = st.olines.filter(l => Math.abs((l.y0 + l.y1) / 2 - tp.cy) < 2.2 * sp && (Math.abs(l.x1 - tp.x0) < 2.5 * sp || Math.abs(l.x0 - tp.x1) < 2.5 * sp));
+      let a, b;
+      if (segs.length >= 2) { a = min(segs.map(l => l.x0)); b = max(segs.map(l => l.x1)); }
+      else {
+        const bm = st.items.beam.filter(bb => bb.x0 - 1 <= tp.cx && tp.cx <= bb.x1 + 1 && Math.abs(bb.cy - tp.cy) < 3 * sp);
+        if (bm.length) { const bb = bm.reduce((p, q) => (q.w > p.w ? q : p)); a = bb.x0; b = bb.x1; } else { a = tp.cx - 3 * sp; b = tp.cx + 3 * sp; }
+      }
+      for (const e of events) if (a - 1.5 * sp <= e.x && e.x <= b + 0.5 && e.dur !== 'M') { e.dur = e.dur * 2 / 3; e.tup = true; }
+    }
+    for (const e of events) if (e.rest && e.dir === 'B' && e.dur !== 'M')
+      for (const o of events) if (!o.rest && (o.dir === 'U' || o.dir === 'D') && o.fixed === undefined && Math.abs(o.x - e.x) < 1.2 * sp) { e.dir = o.dir === 'U' ? 'D' : 'U'; e.fixed = true; break; }
+    for (const e of events) if (e.rest && e.fixed && (e.dir === 'U' || e.dir === 'D')) {
+      const opp = e.dir === 'U' ? 'D' : 'U';
+      if (!events.some(o => o !== e && !o.rest && Math.abs(o.x - e.x) < 2.2 * sp && (o.dir === opp || (o.dir === 'B' && o.notes.length === 1)))) { e.dir = 'B'; e.fixed = false; }
+    }
+    for (const e of events) {
+      if (e.fixed !== undefined) continue;
+      const opp = e.dir === 'U' ? 'D' : 'U';
+      e.fixed = events.some(o => o !== e && o.dir === opp && (!o.rest || o.fixed) && Math.abs(o.x - e.x) < 1.6 * sp);
+      if (!e.fixed && !e.whole) for (const o of events) if (o.whole && o.dir === 'B' && Math.abs(o.x - e.x) < 2 * sp) { o.dir = opp; o.fixed = true; e.fixed = true; }
+      e.sdir = e.dir;
+      if (!e.fixed) e.dir = 'B';
+    }
+    return { si, nst, clef: st.clef, key, events, cues: cues.map(h => h.name), sp };
+  }
+  function solveLanes(sv, L) {
+    const sp = sv.sp || 5.0, n0 = sv.events.length;
+    if (n0 > 22) return false;
+    const evs = sv.events.map(e => (e.dur === 'M' ? Object.assign({}, e, { dur: L }) : e)), n = evs.length;
+    const opts = evs.map(e => {
+      if (e.fixed && (e.dir === 'U' || e.dir === 'D')) return [e.dir];
+      if (e.rest || e.whole) return ['B', 'U', 'D'];
+      const sd = e.sdir === undefined ? 'B' : e.sdir; return sd === 'B' ? ['B'] : ['B', sd];
+    });
+    const best = [null, 1e9], assign = new Array(n).fill(null), ons = new Array(n).fill(0);
+    const okX = (i, d, on) => {
+      for (let j = 0; j < i; j++) {
+        if (assign[j] === d || assign[j] === 'B' || d === 'B') continue;
+        const dx = evs[i].x - evs[j].x;
+        if (Math.abs(ons[j] - on) < 1e-6) { if (dx > 2.6 * sp) return false; }
+        else if (ons[j] > on + 1e-6) return false;
+        else if (dx < 0.6 * sp && ons[j] < on - 1e-6) return false;
+      }
+      return true;
+    };
+    const rec = (i, tU, tD, cost) => {
+      if (cost >= best[1] || tU > L + 1e-6 || tD > L + 1e-6) return;
+      if (i === n) { let c = cost; if (Math.abs(Math.max(tU, tD) - L) > 1e-6) return; if (Math.abs(tU - tD) > 1e-6) c += 2; if (c < best[1]) { best[0] = [...assign]; best[1] = c; } return; }
+      const e = evs[i];
+      for (const d of opts[i]) {
+        if (d === 'B') { let c = cost; const t = Math.max(tU, tD); if (Math.abs(tU - tD) > 1e-6) c += 2; if (!okX(i, d, t)) continue; assign[i] = d; ons[i] = t; rec(i + 1, t + e.dur, t + e.dur, c); }
+        else if (d === 'U') { if (!okX(i, d, tU)) continue; assign[i] = d; ons[i] = tU; rec(i + 1, tU + e.dur, tD, cost + 1); }
+        else { if (!okX(i, d, tD)) continue; assign[i] = d; ons[i] = tD; rec(i + 1, tU, tD + e.dur, cost + 1); }
+      }
+    };
+    rec(0, 0.0, 0.0, 0);
+    if (best[0] === null) return false;
+    sv.solved = best[0]; return true;
+  }
+  function timeLanes(sv, L) {
+    let tU = 0.0, tD = 0.0; const sol = sv.solved;
+    sv.events.forEach((e, i) => {
+      const dur = e.dur === 'M' ? L : e.dur; e.dur = dur;
+      let d = e.dir;
+      if (sol) { d = sol[i]; if (d === 'B') tU = tD = Math.max(tU, tD); }
+      else if (d === 'B' && Math.abs(tU - tD) > 1e-6) d = tU < tD ? 'U' : 'D';
+      e.lane = d;
+      if (d === 'U') { e.on = tU; tU += dur; } else if (d === 'D') { e.on = tD; tD += dur; } else { e.on = tU; tU += dur; tD = tU; }
+    });
+    return [tU, tD];
+  }
+  function realign(sv, anchors, L) {
+    timeLanes(sv, L);
+    for (const ln of ['U', 'D']) {
+      const seq = sv.events.filter(e => e.lane === ln || e.lane === 'B');
+      if (!seq.length) continue;
+      const pts = [];
+      seq.forEach((e, i) => { const an = anchors.filter(([x]) => Math.abs(x - e.x) < 1.5).map(a => a[1]); if (an.length) pts.push([i, an[0]]); });
+      if (!pts.length || pts[0][0] !== 0) pts.unshift([0, 0.0]);
+      pts.push([seq.length, L]);
+      for (let k = 0; k + 1 < pts.length; k++) {
+        const [i0, t0] = pts[k], [i1, t1] = pts[k + 1], grp = seq.slice(i0, i1);
+        if (!grp.length) continue;
+        const diff = grp.reduce((s, e) => s + e.dur, 0) - (t1 - t0);
+        if (Math.abs(diff) > 1e-6) { const lg = grp.reduce((p, q) => (q.dur > p.dur ? q : p)); if (lg.dur - diff > 0) lg.dur -= diff; }
+      }
+      timeLanes(sv, L);
+    }
+  }
+  function mode(a) { const c = new Map(); let best = null, bc = 0; for (const v of a) { const n = (c.get(v) || 0) + 1; c.set(v, n); } for (const v of a) if (c.get(v) > bc) { bc = c.get(v); best = v; } return best; }
+  function finalize() {
+    const sums = [];
+    for (const m of measures) for (const sv of m.staves) { const tmp = clone(sv); if (tmp.events.some(e => e.dur === 'M')) continue; const [tU, tD] = timeLanes(tmp, 0); sums.push(Math.max(tU, tD)); }
+    const meter = sums.length ? mode(sums) : 4;
+    measures.forEach((m, idx) => {
+      const nv = new Map();
+      for (const sv of m.staves) {
+        if (!sv.events.some(e => e.dur === 'M')) nv.set(sv.si, Math.max(...timeLanes(clone(sv), 0)));
+        else if (sv.events.length > 1 && sv.events.some(e => !e.rest)) nv.set(sv.si, Math.max(...timeLanes(clone(sv), meter)));
+      }
+      for (const sv of m.staves) {
+        if (!nv.has(sv.si) || Math.abs(nv.get(sv.si) - meter) < 1e-6) continue;
+        const others = [...nv].filter(([k]) => k !== sv.si).map(([, v]) => v), targets = [];
+        if (nv.get(sv.si) > meter) targets.push(meter);
+        targets.push(...[...new Set(others.filter(v => v < nv.get(sv.si) - 1e-6))].sort((a, b) => b - a));
+        for (const T of targets) if (solveLanes(sv, T)) break;
+      }
+      const lens = [];
+      for (const sv of m.staves) { if (sv.events.some(e => e.dur === 'M')) continue; const [tU, tD] = timeLanes(clone(sv), 0); lens.push(Math.max(tU, tD)); }
+      let L = lens.length ? Math.max(...lens) : meter;
+      if (L === 0) L = meter;
+      if (0 < meter - L && meter - L < 0.5 && idx !== 0 && idx !== measures.length - 1) { problems.push(`m${m.num}: bar came out ${fmt(L)} beats, padded to ${fmt(meter)}`); L = meter; }
+      if (L < meter && m.staves.some(sv => sv.cues.length)) L = meter;
+      m.len = L; m.meter = meter;
+      if (lens.length === m.staves.length && lens.length > 1 && Math.abs(L - meter) > 1e-6 && lens.some(x => Math.abs(x - meter) < 1e-6)) {
+        L = meter;
+        const good = m.staves.filter(sv => Math.abs(Math.max(...timeLanes(clone(sv), 0)) - meter) < 1e-6), anchors = [];
+        for (const sv of good) { timeLanes(sv, L); anchors.push(...sv.events.filter(e => !e.rest).map(e => [e.x, e.on])); }
+        for (const sv of m.staves) { if (good.includes(sv)) continue; realign(sv, anchors, L); problems.push(`m${m.num}: staff${sv.si + 1} rhythm was ambiguous; lined it up with the other staff`); }
+      }
+      m.len = L;
+      for (const sv of m.staves) {
+        const [tU, tD] = timeLanes(sv, L), hasU = sv.events.some(e => e.lane === 'U' || e.lane === 'B'), hasD = sv.events.some(e => e.lane === 'D' || e.lane === 'B');
+        for (const [ln, t, has] of [['U', tU, hasU], ['D', tD, hasD]]) if (has && Math.abs(t - L) > 1e-6) problems.push(`m${m.num} (p${m.page} sys${m.system}) staff${sv.si + 1} ${ln === 'U' ? 'upper' : 'lower'} voice sums to ${fmt(t)} but bar is ${fmt(L)}`);
+      }
+      const evs = [];
+      for (const sv of m.staves) for (const e of sv.events) if (!e.rest) evs.push([e.x, e.on, sv.si, e.lane]);
+      evs.sort((p, q) => p[0] - q[0] || p[1] - q[1] || p[2] - q[2] || (p[3] < q[3] ? -1 : p[3] > q[3] ? 1 : 0));
+      for (let i = 0; i < evs.length; i++) for (let j = i + 1; j < evs.length; j++) {
+        if (evs[j][0] - evs[i][0] > 1.2) break;
+        if (Math.abs(evs[i][1] - evs[j][1]) > 1e-6) problems.push(`m${m.num}: notes lined up at x=${evs[i][0].toFixed(0)} get different beats ${fmt(evs[i][1])} vs ${fmt(evs[j][1])} (staff${evs[i][2] + 1}${evs[i][3]} / staff${evs[j][2] + 1}${evs[j][3]})`);
+      }
+      if (Math.abs(L - meter) > 1e-6 && idx !== 0 && idx !== measures.length - 1) problems.push(`m${m.num} (p${m.page} sys${m.system}): bar length ${fmt(L)} differs from meter ${fmt(meter)}`);
+    });
+  }
+  function fmt(v) { return String(+v.toPrecision(6)); }
+}
+
+// A score (MusicXML, as printed: repeats not written out) from a SongSelect vector PDF: notes from the PDF's shapes
+// (omrAnalyze), words, chord symbols, section names and tempo from its text. lib: pdf.js. Returns
+// { ok, xml, lines: [{ page, line, from, to }], pickup, tempo, problems, parts } or { ok: false, why }.
+async function omrScore(buf, lib) {
+  const pdf = await lib.getDocument({ data: new Uint8Array(buf) }).promise, pages = [], texts = [];
+  for (let pn = 1; pn <= Math.min(pdf.numPages, 12); pn++) {
+    const page = await pdf.getPage(pn), vp = page.getViewport({ scale: 1 });
+    pages.push(await omrDrawings(page, lib.OPS));
+    const tc = await page.getTextContent();
+    texts.push(tc.items.filter(it => it.str && it.str.trim() && !/ccli|©|copyright|terms of use|for use solely|all rights reserved|songselect|www\.|public domain/i.test(it.str)).map(it => { const m = lib.Util.transform(vp.transform, it.transform); return { x: m[4], y: m[5], h: Math.hypot(m[2], m[3]), w: it.width, s: it.str, f: it.fontName }; }));
+  }
+  const R = omrAnalyze(pages);
+  // a sliver of a bar with nothing in it (after the last barline) isn't a measure
+  const ms = R.measures.filter(m => !(m.x[1] - m.x[0] < 20 && !m.staves.some(sv => sv.events.some(e => e.notes.length))));
+  if (!ms.length || !ms.some(m => m.staves.some(sv => sv.events.some(e => e.notes.length)))) return { ok: false, why: 'No printed music found in the PDF (a scanned picture?)' };
+  const pickup = ms.length > 1 && ms[0].len < ms[1].len - 1e-6, first = pickup ? 0 : 1;
+  const numOf = new Map(); ms.forEach((m, i) => numOf.set(m.num, first + i));
+  const problems = R.problems.map(p => p.replace(/\bm(\d+)\b/g, (a, n) => numOf.has(+n) ? 'm' + numOf.get(+n) : a));
+  // ---- parts
+  const nst = Math.max(...ms.map(m => m.staves.length));
+  let maxN = 1, split = false;
+  for (const m of ms) for (const sv of m.staves) for (const e of sv.events) if (!e.rest) { maxN = Math.max(maxN, e.notes.length); if (e.lane === 'U' || e.lane === 'D') split = true; }
+  const staffNames = (m, sv) => {
+    if (nst === 1) return maxN === 1 && !split ? ['Soprano'] : maxN >= 3 ? ['Soprano', 'Alto', 'Tenor'] : ['Soprano', 'Alto'];
+    const gs = m.staves.filter(x => x.clef === 'G').map(x => x.si), fs = m.staves.filter(x => x.clef === 'F').map(x => x.si);
+    if (fs.length) { if (fs.includes(sv.si)) return ['Tenor', 'Bass']; if (gs.length >= 2 && sv.si === gs[0]) return ['Lead']; return ['Soprano', 'Alto']; }
+    return ['Soprano', 'Alto'];
+  };
+  const ORDER = ['Lead', 'Soprano', 'Alto', 'Tenor', 'Bass'], used = new Set();
+  // notes per part per measure: { on, dur, midi, name, tin, lyr: {} }
+  const P = {}; ORDER.forEach(n => { P[n] = ms.map(() => []); });
+  const onsetParts = ms.map(() => new Map());   // measure -> "si|on" -> [part names starting a note there]
+  ms.forEach((m, mi) => {
+    for (const sv of m.staves) {
+      const nms = staffNames(m, sv);
+      for (const e of sv.events) {
+        if (e.rest || !e.notes.length) continue;
+        const pairs = e.notes.map((n, k) => ({ midi: n, name: e.names[k], tin: e.tin[k] })).sort((a, b) => b.midi - a.midi);
+        const top = pairs[0], bot = pairs[pairs.length - 1], add = (nm, p) => {
+          const L = P[nm][mi]; if (L.some(q => Math.abs(q.on - e.on) < 1e-6)) return;
+          L.push({ on: e.on, dur: e.dur, midi: p.midi, name: p.name, tin: p.tin, lyr: {}, x: e.x }); used.add(nm);
+          const k = sv.si + '|' + e.on.toFixed(4); if (!onsetParts[mi].has(k)) onsetParts[mi].set(k, []); onsetParts[mi].get(k).push(nm);
+        };
+        if (nms.length === 1) add(nms[0], top);
+        else if (nms.length === 3) { add(nms[0], top); add(nms[1], pairs.length > 2 ? pairs[1] : bot); add(nms[2], bot); }   // three voices on one staff
+        else if (e.lane === 'U') add(nms[0], top);
+        else if (e.lane === 'D') add(nms[1], bot);
+        else { add(nms[0], top); add(nms[1], pairs.length === 1 ? top : bot); }
+      }
+    }
+  });
+  const parts = ORDER.filter(n => used.has(n));
+  // ---- systems: their staves and measures
+  const sysKey = m => m.page + '|' + m.system, systems = [];
+  ms.forEach((m, mi) => { const s = systems[systems.length - 1]; if (s && s.key === sysKey(m)) s.mis.push(mi); else systems.push({ key: sysKey(m), page: m.page, mis: [mi], ys: m.ys, x0: m.x[0] }); });
+  systems.forEach(s => { s.x1 = ms[s.mis[s.mis.length - 1]].x[1]; s.sp = (s.ys[0][1] - s.ys[0][0]) / 4; });
+  const lines = []; systems.forEach(s => { const onPage = systems.filter(t => t.page === s.page); lines.push({ page: s.page, line: onPage.indexOf(s) + 1, from: first + s.mis[0], to: first + s.mis[s.mis.length - 1] }); });
+  // ---- text
+  const PUA = { '\uea64': 'b', '\uea66': '#' };
+  const LABEL = /^(verse|chorus|pre-?chorus|bridge|tag|intro|outro|ending|interlude|instrumental|refrain|coda|vamp|turnaround)(\s+\d+[a-z]?)?$/i;
+  const CHORD = /^[A-G][b#]?(?:m|maj|min|dim|aug|sus|add|M|°|ø|\+|-)?\d*(?:(?:sus|add|maj|m|b|#|no)\d*|\([^)]*\))*(?:\/[A-G][b#]?)?$/;
+  let tempo = 0; const openHy = {};   // a word hyphenated at the end of a line: its next syllable starts the next line (per staff and verse)
+  const harm = ms.map(() => []), dirs = ms.map(() => []), lyr = [];   // lyr: { mi, on, si, num, text, syllabic, extend }
+  systems.forEach((s, k) => {
+    const pageSys = systems.filter(t => t.page === s.page), pi = pageSys.indexOf(s), prev = pageSys[pi - 1], next = pageSys[pi + 1];
+    const top = s.ys[0][0], bottom = s.ys[s.ys.length - 1][1], sp = s.sp;
+    const T = texts[s.page - 1], D = pages[s.page - 1];
+    // where a text belongs: above this system (chords, labels, directions), between its staves or below its last one (words)
+    const belongsAbove = t => t.y < top && t.y > top - 9.5 * sp && t.y > (prev ? prev.ys[prev.ys.length - 1][1] : -1) && (t.y > top - 5.2 * sp || !prev || t.y > prev.ys[prev.ys.length - 1][1] + 0.6 * (top - prev.ys[prev.ys.length - 1][1]));
+    const belowLimit = next ? next.ys[0][0] : Infinity;
+    const isWordsOf = (t, si) => {
+      const sb = s.ys[si][1], nt = si + 1 < s.ys.length ? s.ys[si + 1][0] : belowLimit;
+      if (!(t.y > sb && t.y < nt)) return false;
+      if (si + 1 < s.ys.length) return true;
+      if (!next) return t.y < sb + 14 * sp;
+      return !(t.y > nt - 5.2 * sp || t.y > sb + 0.6 * (nt - sb));
+    };
+    const inX = t => t.x >= s.x0 - 2 && t.x <= s.x1 + 2;
+    // chord symbols, section names, tempo, directions
+    const above0 = T.filter(t => inX(t) && belongsAbove(t)).sort((a, b) => a.y - b.y), arows = [], toks = [];
+    for (const t of above0) { const r = arows.find(r => Math.abs(r.y - t.y) < 1.5); if (r) r.items.push(t); else arows.push({ y: t.y, items: [t] }); }
+    const above = arows.flatMap(r => r.items.sort((a, b) => a.x - b.x));
+    for (const t of above) {
+      const last = toks[toks.length - 1], str = [...t.s].map(c => PUA[c] !== undefined ? PUA[c] : c).join('');
+      if (last && Math.abs(last.y - t.y) < 1.5 && t.x - last.xe < 3 && t.x - last.xe > -1) { last.s += (t.x - last.xe > 1.5 && /^[A-G(]/.test(str) ? ' ' : '') + str; last.xe = t.x + t.w; }
+      else toks.push({ x: t.x, xe: t.x + t.w, y: t.y, s: str });
+    }
+    // a run of chords in one text ("Dsus D", "Fm7Ab/Bb"): one chord from each root letter on (a letter after "/" is a bass note)
+    for (let i = toks.length - 1; i >= 0; i--) {
+      const tk = toks[i], str = tk.s.replace(/[\ue000-\uf8ff]/g, '');
+      if (/=\s*\d/.test(str) || LABEL.test(str.trim())) continue;
+      const cuts = []; for (let k = 0; k < str.length; k++) if (/[A-G]/.test(str[k]) && (k === 0 || !/[\/A-Za-z]/.test(str[k - 1]) || /[\d)#b]/.test(str[k - 1]) && str[k - 1] !== undefined && !/\//.test(str[k - 1]))) cuts.push(k);
+      if (cuts.length < 2 && !/[()]/.test(str)) continue;
+      const parts = (cuts.length ? cuts : [0]).map((c, n) => ({ c, s: str.slice(c, n + 1 < cuts.length ? cuts[n + 1] : str.length) }));
+      if (!parts.every(pt => CHORD.test(pt.s.replace(/[()\s]/g, '')) || !pt.s.replace(/[()\s]/g, ''))) continue;   // words, not chords
+      const per = (tk.xe - tk.x) / Math.max(1, str.length);
+      toks.splice(i, 1, ...parts.map(pt => ({ x: tk.x + pt.c * per, xe: tk.x + (pt.c + pt.s.length) * per, y: tk.y, s: pt.s.replace(/[()\s]/g, '') })).filter(q => q.s));
+    }
+    for (const tk of toks) {
+      const str = tk.s.replace(/[\ue000-\uf8ff]/g, '').trim(); if (!str) continue;
+      const mi = s.mis.find(i => tk.x >= ms[i].x[0] - 2 && tk.x < ms[i].x[1]); if (mi === undefined) continue;
+      const tm = /=\s*(\d{2,3})/.exec(tk.s); if (tm) { if (!tempo) tempo = +tm[1]; continue; }
+      const evs = ms[mi].staves.flatMap(sv => sv.events.filter(e => !e.rest)); const near = evs.length ? evs.reduce((p, q) => Math.abs(q.x - tk.x) < Math.abs(p.x - tk.x) ? q : p) : null;
+      const on = near ? near.on : 0;
+      if (LABEL.test(str)) dirs[mi].push({ on, rehearsal: str.toLowerCase().replace(/(^|\s)\S/g, c => c.toUpperCase()).replace(/^Pre-?chorus/i, 'Pre-Chorus') });
+      else if (CHORD.test(str)) harm[mi].push({ on, text: str });
+      else if (!/^\d+$/.test(str) && tk.y > top - 5.2 * sp) dirs[mi].push({ on, words: str });   // (not the title or credits)
+    }
+    // words: rows under each staff
+    s.ys.forEach((yy, si) => {
+      const hs = T.map(t => t.h).sort((a, b) => a - b), hMed = hs[hs.length >> 1] || 10;
+      const W = T.filter(t => inX(t) && isWordsOf(t, si) && !/^[\ue000-\uf8ff]+$/.test(t.s.trim()) && t.h > 0.75 * hMed).sort((a, b) => a.y - b.y);
+      const rows = []; for (const t of W) { const r = rows.find(r => Math.abs(r.y - t.y) < 2); if (r) r.items.push(t); else rows.push({ y: t.y, items: [t] }); }
+      rows.sort((a, b) => a.y - b.y);
+      // the onsets on this staff, left to right
+      const ons = []; s.mis.forEach(mi => { const sv = ms[mi].staves.find(v => v.si === si); if (sv) for (const e of sv.events) if (!e.rest && e.notes.length && !ons.some(o => o.mi === mi && Math.abs(o.on - e.on) < 1e-6)) ons.push({ mi, on: e.on, cx: e.x + 0.6 * sp }); });
+      ons.sort((a, b) => a.cx - b.cx);
+      // hyphens (small filled bars) and word extender lines in the rows
+      const marks = D.filter(g => g.type !== 's' && g.items.length === 1 && g.items[0][0] === 're' && g.rect.y1 - g.rect.y0 < 1.0).map(g => g.rect)
+        .concat(D.filter(g => g.type === 's' && g.items.length === 1 && g.items[0][0] === 'l' && Math.abs(g.items[0][1].y - g.items[0][2].y) < 0.05).map(g => g.rect));
+      rows.forEach((row, ri) => {
+        const its = row.items.filter(t => !(/^\d+\.$/.test(t.s.trim()) && t === row.items.reduce((p, q) => (q.x < p.x ? q : p)))).sort((a, b) => a.x - b.x);
+        const hy = marks.filter(r => r.y0 > row.y - 0.75 * row.items[0].h && r.y1 < row.y + 0.2 && r.x1 - r.x0 < 4.2);
+        const ex = marks.filter(r => r.y0 > row.y - 0.3 * row.items[0].h && r.y1 < row.y + 1.5 && r.x1 - r.x0 >= 4.2);
+        let last = -1;
+        its.forEach((t, k) => {
+          const c = t.x + t.w / 2; let best = -1, bd = Infinity;
+          for (let j = last + 1; j < ons.length; j++) { const d = Math.abs(ons[j].cx - c); if (d < bd) { bd = d; best = j; } }
+          if (best < 0) return;
+          last = best;
+          const nx = its[k + 1], pv = its[k - 1];
+          const hyAfter = nx ? hy.some(r => r.x0 >= t.x + t.w - 1 && r.x1 <= nx.x + 1) : hy.some(r => r.x0 >= t.x + t.w - 1),
+            hyBefore = pv ? hy.some(r => r.x0 >= pv.x + pv.w - 1 && r.x1 <= t.x + 1) : !!openHy[si + '|' + (ri + 1)];
+          if (!nx) openHy[si + '|' + (ri + 1)] = hyAfter;
+          const syl = hyAfter ? (hyBefore ? 'middle' : 'begin') : (hyBefore ? 'end' : 'single');
+          const extend = ex.some(r => r.x0 >= t.x + t.w - 1.5 && r.x0 <= t.x + t.w + 3);
+          lyr.push({ mi: ons[best].mi, on: ons[best].on, si, num: ri + 1, text: t.s.trim(), syllabic: syl, extend });
+        });
+      });
+    });
+  });
+  // put the words on the notes: every part on that staff starting a note there; a lower staff with no words of its own
+  // at a beat takes the upper staff's (parts singing together share the words)
+  const own = new Set();
+  for (const L of lyr) {
+    const sv0 = ms[L.mi].staves.find(v => v.si === L.si); if (!sv0) continue;
+    for (const nm of staffNames(ms[L.mi], sv0)) { const n = P[nm][L.mi].find(q => Math.abs(q.on - L.on) < 1e-6); if (n) { n.lyr[L.num] = L; own.add(nm + '|' + L.mi + '|' + L.on.toFixed(4)); } }
+  }
+  for (const L of lyr) {
+    const m = ms[L.mi], sv0 = m.staves.find(v => v.si === L.si); if (!sv0) continue;
+    const mine = staffNames(m, sv0);
+    for (const sv of m.staves) {
+      const nms = staffNames(m, sv); if (nms.some(n => mine.includes(n))) continue;
+      for (const nm of nms) { const n = P[nm][L.mi].find(q => Math.abs(q.on - L.on) < 1e-6); if (!n) continue;
+        const mine2 = lyr.filter(o => o.mi === L.mi && o.si === sv.si);   // words of its own here: none borrowed where they're sung
+        if (mine2.length && L.on >= Math.min(...mine2.map(o => o.on)) - 1e-6 && L.on <= Math.max(...mine2.map(o => o.on)) + 1e-6) continue;
+        if (!n.lyr[L.num]) n.lyr[L.num] = L; }
+    }
+  }
+  // ---- MusicXML
+  const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  const DIV = 12, PIECES = [[48, 'whole', 0, 0], [42, 'half', 2, 0], [36, 'half', 1, 0], [24, 'half', 0, 0], [21, 'quarter', 2, 0], [18, 'quarter', 1, 0], [16, 'half', 0, 1], [12, 'quarter', 0, 0], [9, 'eighth', 1, 0], [8, 'quarter', 0, 1], [6, 'eighth', 0, 0], [4, 'eighth', 0, 1], [3, '16th', 0, 0], [2, '16th', 0, 1], [1, '32nd', 0, 1]];
+  const pieces = (d, rest) => { const out = []; while (d > 0) { const p = PIECES.find(q => q[0] <= d && !(rest && q[2] === 2)); out.push(p); d -= p[0]; } return out; };
+  const timesig = L => { for (const [n, d] of [[4, 4], [3, 4], [2, 4], [6, 4], [5, 4], [1, 4], [7, 4]]) if (Math.abs(L - n * 4 / d) < 1e-6) return [n, d]; for (const n of [3, 6, 9, 12, 5, 7, 1, 11, 13]) if (Math.abs(L - n / 2) < 1e-6) return [n, 8]; for (let n = 1; n < 32; n++) if (Math.abs(L - n / 4) < 1e-6) return [n, 16]; return [4, 4]; };
+  const SHARPS = 'FCGDAEB', KIND = [[/^$/, 'major'], [/^m$|^min$|^-$/, 'minor'], [/^7$/, 'dominant'], [/^maj7$|^ma7$|^M7$|^Δ7?$/, 'major-seventh'], [/^m7$|^min7$/, 'minor-seventh'], [/^(sus|sus4)$/, 'suspended-fourth'], [/^(sus2|2sus|2)$/, 'suspended-second'], [/^dim7?$|^°7?$/, 'diminished'], [/^aug$|^\+$/, 'augmented'], [/^6$/, 'major-sixth'], [/^m6$/, 'minor-sixth'], [/^9$/, 'dominant-ninth'], [/^m7b5$|^ø7?$/, 'half-diminished']];
+  const harmonyXml = (text, off) => {
+    const m = /^([A-G])([b#]?)(.*?)(?:\/([A-G])([b#]?))?$/.exec(text); if (!m) return '';
+    const alt = c => (c === 'b' ? '<root-alter>-1</root-alter>' : c === '#' ? '<root-alter>1</root-alter>' : '');
+    const suf = m[3], kind = (KIND.find(([re]) => re.test(suf)) || [0, 'major'])[1];
+    return `<harmony print-frame="no"><root><root-step>${m[1]}</root-step>${alt(m[2])}</root><kind text="${esc(suf)}"${KIND.some(([re]) => re.test(suf)) ? '' : ' use-symbols="no"'}>${kind}</kind>${m[4] ? `<bass><bass-step>${m[4]}</bass-step>${m[5] === 'b' ? '<bass-alter>-1</bass-alter>' : m[5] === '#' ? '<bass-alter>1</bass-alter>' : ''}</bass>` : ''}${off ? `<offset>${off}</offset>` : ''}</harmony>`;
+  };
+  const partXml = (nm, pi) => {
+    const clef = (nm === 'Tenor' && nst > 1) || nm === 'Bass' ? '<clef><sign>F</sign><line>4</line></clef>' : '<clef><sign>G</sign><line>2</line></clef>';
+    let out = '', key = null, time = null;
+    ms.forEach((m, mi) => {
+      const L = Math.round(m.len * DIV), fifths = (m.staves[0] || {}).key || 0, ts = timesig(m.len), last = mi === ms.length - 1;
+      out += `<measure number="${first + mi}"${pickup && mi === 0 ? ' implicit="yes"' : ''}>`;
+      let at = '';
+      if (mi === 0) at += `<divisions>${DIV}</divisions>`;
+      if (fifths !== key) { at += `<key><fifths>${fifths}</fifths></key>`; key = fifths; }
+      const showTime = mi === 0 ? timesig(ms.length > 1 && pickup ? ms[1].len : m.len) : (!last && (ts[0] !== time[0] || ts[1] !== time[1])) ? ts : null;
+      if (showTime) { at += `<time><beats>${showTime[0]}</beats><beat-type>${showTime[1]}</beat-type></time>`; time = showTime; }
+      if (mi === 0) at += clef;
+      if (at) out += `<attributes>${at}</attributes>`;
+      if (m.rep_start) out += '<barline location="left"><bar-style>heavy-light</bar-style><repeat direction="forward"/></barline>';
+      // the first part carries the chord symbols, section names, tempo and other directions
+      const top = pi === 0, H = top ? harm[mi].slice() : [], Dd = top ? dirs[mi].slice() : [];
+      if (top && mi === 0 && tempo) out += `<direction placement="above"><direction-type><metronome><beat-unit>quarter</beat-unit><per-minute>${tempo}</per-minute></metronome></direction-type><sound tempo="${tempo}"/></direction>`;
+      const notes = P[nm][mi].slice().sort((a, b) => a.on - b.on);
+      // the measure's time line: notes and the rests between them
+      const segs = []; let t = 0;
+      for (const n of notes) { const a = Math.round(n.on * DIV); if (a > t) segs.push({ rest: true, a: t, d: a - t }); const d = Math.max(1, Math.round(n.dur * DIV)); const nx = notes[notes.indexOf(n) + 1]; const end = nx ? Math.min(a + d, Math.round(nx.on * DIV)) : Math.min(a + d, Math.max(L, a + d)); segs.push({ n, a, d: Math.max(1, end - a) }); t = a + Math.max(1, end - a); }
+      if (t < L) segs.push({ rest: true, a: t, d: L - t });
+      const memo = {};
+      segs.forEach(sg => {
+        for (const h of H.filter(h => Math.round(h.on * DIV) < sg.a + sg.d && !h.done)) { out += harmonyXml(h.text, Math.max(0, Math.round(h.on * DIV) - sg.a)); h.done = true; }
+        for (const d of Dd.filter(d => Math.round(d.on * DIV) < sg.a + sg.d && !d.done)) { out += `<direction placement="above"><direction-type>${d.rehearsal ? `<rehearsal>${esc(d.rehearsal)}</rehearsal>` : `<words>${esc(d.words)}</words>`}</direction-type></direction>`; d.done = true; }
+        if (sg.rest) {
+          if (sg.a === 0 && sg.d === L && !notes.length) { out += `<note><rest measure="yes"/><duration>${L}</duration><voice>1</voice></note>`; return; }
+          for (const p of pieces(sg.d, true)) out += `<note><rest/><duration>${p[0]}</duration><voice>1</voice><type>${p[1]}</type>${'<dot/>'.repeat(p[2])}${p[3] ? '<time-modification><actual-notes>3</actual-notes><normal-notes>2</normal-notes></time-modification>' : ''}</note>`;
+          return;
+        }
+        const n = sg.n, nm2 = /^([A-G])(#|b)?(-?\d+)$/.exec(n.name) || [0, 'C', '', '4'];
+        const step = nm2[1], alter = nm2[2] === '#' ? 1 : nm2[2] === 'b' ? -1 : 0, oct = nm2[3];
+        const kAlt = fifths > 0 ? (SHARPS.slice(0, fifths).includes(step) ? 1 : 0) : fifths < 0 ? (SHARPS.split('').reverse().join('').slice(0, -fifths).includes(step) ? -1 : 0) : 0;
+        const cur = (step + oct) in memo ? memo[step + oct] : kAlt, acc = alter !== cur ? (alter === 1 ? 'sharp' : alter === -1 ? 'flat' : 'natural') : ''; memo[step + oct] = alter;
+        const tieIn = n.tieIn, ps = pieces(sg.d);
+        ps.forEach((p, k) => {
+          const tStart = k < ps.length - 1 || !!n.tieOut, tStop = k > 0 || tieIn;
+          let x = `<note><pitch><step>${step}</step>${alter ? `<alter>${alter}</alter>` : ''}<octave>${oct}</octave></pitch><duration>${p[0]}</duration>${tStop ? '<tie type="stop"/>' : ''}${tStart ? '<tie type="start"/>' : ''}__TIE${k}__<voice>1</voice><type>${p[1]}</type>${'<dot/>'.repeat(p[2])}${k === 0 && acc ? `<accidental>${acc}</accidental>` : ''}${p[3] ? '<time-modification><actual-notes>3</actual-notes><normal-notes>2</normal-notes></time-modification>' : ''}`;
+          const nots = (tStop ? '<tied type="stop"/>' : '') + (tStart ? '<tied type="start"/>' : '');
+          x += nots ? `<notations>${nots}</notations>` : '';
+          if (k === 0) for (const num of Object.keys(n.lyr).sort((a, b) => a - b)) { const L2 = n.lyr[num]; x += `<lyric number="${num}"><syllabic>${L2.syllabic}</syllabic><text>${esc(L2.text)}</text>${L2.extend ? '<extend/>' : ''}</lyric>`; }
+          x += '</note>';
+          out += x.replace(`__TIE${k}__`, '');
+        });
+      });
+      if (m.rep_end) out += '<barline location="right"><bar-style>light-heavy</bar-style><repeat direction="backward"/></barline>';
+      else if (last) out += '<barline location="right"><bar-style>light-heavy</bar-style></barline>';
+      out += '</measure>';
+    });
+    return out;
+  };
+  // a tie into a note from the one before it (across a barline too): the earlier note holds on into it
+  for (const nm of parts) { let prev = null; P[nm].forEach(L => L.slice().sort((a, b) => a.on - b.on).forEach(n => { n.tieIn = !!(n.tin && prev && prev.midi === n.midi); if (n.tieIn) prev.tieOut = true; prev = n; })); }
+  const partBody = nm => partXml(nm, parts.indexOf(nm));
+  const xml = '<?xml version="1.0" encoding="UTF-8"?>\n<score-partwise version="3.1"><part-list>' + parts.map((nm, i) => `<score-part id="P${i + 1}"><part-name>${nm}</part-name></score-part>`).join('') + '</part-list>'
+    + parts.map((nm, i) => `<part id="P${i + 1}">${partBody(nm)}</part>`).join('') + '</score-partwise>';
+  return { ok: true, xml, lines, pickup, tempo, problems, parts, measures: ms.length };
+}
+
 // A sheet-music PDF (SongSelect's vocal or lead sheet) cut into its systems (each line of music with its words), for
 // music slides. Staves are found from their five long lines; staves joined by a barline at the left edge are one system.
 // The title, credits, page headers and CCLI footer (text in the PDF) are blanked first. Returns PNG pieces in order, or
@@ -12807,6 +13554,8 @@ $('#ssGo').onclick = async () => {
         catch { noMusic.push(f.name); }
         busy(true, 'Importing…', 'Filing the files and making the slides. This can take a minute.');
       }
+      // a vocal or lead sheet's notes and words, read from the PDF's shapes (its score: Claude only works out the order sung)
+      if (/\.pdf$/i.test(f.name) && /vocal|lead|choral|satb/i.test(f.name)) { busy(true, 'Reading the notes…', f.name); const o = await aiReadPdf(await f.arrayBuffer()); if (o) item.omr = o; busy(true, 'Importing…', 'Filing the files and making the slides. This can take a minute.'); }
       files.push(item);
     }
     r = await api('ssImport', { files, book, known, replace });
@@ -12958,19 +13707,22 @@ function aiRender() {
     : `<div class="ssres"><b>Add your church's Claude API key</b><div><small>Each church uses its own key, so the scores your church starts are billed to your church's Anthropic account. From <a href="https://console.anthropic.com/settings/keys" target="_blank" rel="noopener">console.anthropic.com</a> › API Keys. It's kept on the server and never shown again. Each score uses API credits, billed by Anthropic separately from any Claude subscription (see Billing in the console).</small></div>
        <div style="display:flex;gap:6px;margin-top:8px"><input id="aiKeyIn" type="password" autocomplete="off" placeholder="sk-ant-…" style="flex:1;min-width:0"><button class="pbtn" id="aiKeySave">Save</button></div></div>`;
   const st = { sending: 'Starting…', waiting: 'Claude is writing it…', ready: aiS.lib ? 'Ready to check' : 'Ready: waiting for Martindale to approve it', problem: 'Problem', approved: 'Approved' };
-  const row = j => `<div class="ssres" data-id="${j.id}"><b>${esc(j.title)}</b> <small>${esc(bookLabel(j.book))} · ${esc(st[j.status] || j.status)}${aiS.lib && j.church && j.church !== (auth.user && auth.user.church) ? ' · ' + esc(j.church) : ''}</small>
-    ${j.status === 'waiting' || j.status === 'sending' ? (j.status === 'sending' ? `<div class="aiprog"><i></i></div><div><small>Sending the sheet music to Claude…</small></div>`
+  const stOf = j => j.method === 'pdf' && j.status === 'waiting' ? 'Being made from the PDF…' : j.method === 'pdf' && j.status === 'ready' ? (j.reviewed ? 'Reviewed · ready to approve' : 'Needs review') : (st[j.status] || j.status);
+  const canOk = j => aiS.lib && (j.method !== 'pdf' || j.reviewed || isSuper());
+  const row = j => `<div class="ssres" data-id="${j.id}"><b>${esc(j.title)}</b> <small>${esc(bookLabel(j.book))} · ${j.method === 'pdf' && j.status === 'ready' && !j.reviewed ? '<b style="color:var(--accent,#c33)">Needs review</b>' : esc(stOf(j))}${aiS.lib && j.church && j.church !== (auth.user && auth.user.church) ? ' · ' + esc(j.church) : ''}</small>
+    ${j.status === 'waiting' || j.status === 'sending' ? (j.status === 'sending' ? `<div class="aiprog"><i></i></div><div><small>${j.reading ? 'Step 1: reading the notes and words from the PDF on this device…' : 'Sending…'}</small></div>`
       : (() => {
         // two steps: Claude looks over the song (up to 10%), then reads its lines of music (the batch says how many are done)
         const g = /^(\d+)\/(\d+)$/.exec(j.progress || ''), e = aiExpect();
         let p, what;
         if (j.stage === 'lines' && g) { const d = +g[1], t = +g[2]; p = Math.round(10 + 88 * d / t); what = `Step 2 of 2: ${d} of ${t} lines of music read`; }
+        else if (j.stage === 'omr') { p = Math.max(12, Math.round(10 + 0.85 * aiPct(Date.now() - j.when, 3 * 60000))); what = 'Notes and words read from the PDF ✓ · Step 2 of 2: Claude is working out the order the song is sung (repeats, endings, D.S.), then the server writes it out'; }
         else if (j.stage === 'plan') { p = Math.max(1, Math.round(aiPct(Date.now() - j.when, 4 * 60000) / 10)); what = 'Step 1 of 2: Claude is looking over the song'; }
         else { p = aiPct(Date.now() - j.when, e.ms); what = e.n ? `earlier scores took about ${aiAgo(Date.now() - e.ms)}` : 'a first guess until a score has finished'; }
         return `<div class="aiprog"><b style="width:${p}%"></b></div><div><small><b>${p}%</b> · ${what} · working for ${aiAgo(j.when)}; this page checks by itself</small></div>`;
       })()) : ''}
     ${j.status === 'sending' ? '' : `<div><small>Started by ${esc(j.by)} · ${esc(aiWhen(j.when))}${j.done ? ' · done ' + esc(aiWhen(j.done)) : ''}${j.cost != null ? ` · cost about $${j.cost.toFixed(2)}` : j.tokens ? ' · ' + esc(j.tokens.split('/').slice(0, 2).map(Number).map(n => n.toLocaleString()).join(' in / ')) + ' out tokens' : ''}${j.note ? ' · ' + esc(j.note) : ''}</small></div>`}
-    ${j.status === 'sending' ? '' : `<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">${j.status === 'ready' ? '<button class="pbtn ghost" data-x="prev">Preview</button>' + (j.midi ? `<button class="pbtn ghost" data-x="midi">${aiPlay.id === j.id ? '■ Stop' : '▶ Play MIDI'}</button>` : '') + (aiS.lib ? '<button class="pbtn" data-x="ok">Approve</button>' : '') : ''}
+    ${j.status === 'sending' ? '' : `<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">${j.status === 'ready' ? '<button class="pbtn ghost" data-x="prev">Preview</button>' + (j.midi ? `<button class="pbtn ghost" data-x="midi">${aiPlay.id === j.id ? '■ Stop' : '▶ Play MIDI'}</button>` : '') + (canOk(j) ? `<button class="pbtn" data-x="ok">${j.method === 'pdf' && !j.reviewed ? 'Approve Without Review' : 'Approve'}</button>` : '') : ''}
       ${j.pdf ? `<a class="pbtn ghost" href="https://drive.google.com/file/d/${esc(j.pdf)}/view" target="_blank" rel="noopener">Sheet Music</a>` : ''}
       ${j.status === 'problem' ? '<button class="pbtn ghost" data-x="again">Try Again</button>' : ''}${j.status !== 'approved' ? '<button class="pbtn ghost" data-x="drop">Discard</button>' : ''}</div>`}</div>`;
   const live = aiS.jobs.filter(j => j.status !== 'approved'), done = aiS.jobs.filter(j => j.status === 'approved').slice(0, 10), c = aiCandidates();
@@ -12997,6 +13749,22 @@ async function aiPlayMidi(j, b) {
   mp.forSong = { key, title: j.title, collection: j.book, parts: [] };
   mp.addEventListener('ended', () => { if (aiPlay.mp === mp) { aiStopMidi(); aiRender(); } });
   aiPlay.mp = mp; aiPlay.id = j.id; mp.load(key); mp.play(); aiRender();
+}
+// the PDF read on this device: { xml, lines, pickup, tempo, problems, parts } (null when it holds no printed music)
+async function aiReadPdf(buf) {
+  try { const o = await omrScore(buf, await prPdf()); return o.ok ? { xml: o.xml, lines: o.lines, pickup: o.pickup, tempo: o.tempo, problems: o.problems.slice(0, 80), parts: o.parts } : null; }
+  catch (e) { console.warn('PDF reading', e); return null; }
+}
+async function aiPdfBytes(id) {
+  try { const r = await fetch(mediaUrl(id)); if (r.ok) return await r.arrayBuffer(); } catch {}
+  return await (await fetch(await relayFile(id))).arrayBuffer();
+}
+// starts a score: the notes come from the PDF when it has printed music, otherwise Claude reads the page
+async function aiStartScore(d, tmp) {
+  let omr = null;
+  try { const buf = await aiPdfBytes(d.fileId); omr = await aiReadPdf(buf); } catch {}
+  if (tmp) { tmp.reading = false; aiRender(); }
+  return api('aiScoreStart', Object.assign({}, d, omr ? { omr } : {}));
 }
 async function aiPreview(j) {
   const box = $('#aiPrev'); box.innerHTML = `<div class="ssres"><b>${esc(j.title)}</b> <small>draft</small> <button class="pbtn ghost" id="aiPrevClose" style="float:right">Close</button><div id="aiPrevOut" style="margin-top:8px"><div class="vmsg">Loading…</div></div></div>`;
@@ -13036,9 +13804,9 @@ $('#aiPanel').addEventListener('click', async e => {
   const go = async (a, d, msg) => { b.disabled = true; let r; try { r = await api(a, d); } catch {} b.disabled = false; if (!r || !r.ok) { toast((r && r.error) || 'Couldn\'t do that', 4500); return null; } if (msg) toast(msg, 3500); return r; };
   if (b.dataset.x === 'make') {
     const s = songs.find(x => x.key === t.closest('[data-song]').dataset.song); if (!s) return;
-    const tmp = { id: 'tmp' + Date.now(), title: s.title, book: s.collection, status: 'sending', when: Date.now(), by: '' };
+    const tmp = { id: 'tmp' + Date.now(), title: s.title, book: s.collection, status: 'sending', reading: true, when: Date.now(), by: '' };
     aiS.jobs.unshift(tmp); aiRender();
-    let r; try { r = await api('aiScoreStart', { fileId: aiSheet(s).id, title: s.title, book: s.collection }); } catch {}
+    let r; try { r = await aiStartScore({ fileId: aiSheet(s).id, title: s.title, book: s.collection }, tmp); } catch {}
     const i = aiS.jobs.indexOf(tmp);
     if (r && r.ok && r.job) { if (i >= 0) aiS.jobs[i] = r.job; toast('Claude is writing the score', 3000); } else { if (i >= 0) aiS.jobs.splice(i, 1); toast((r && r.error) || 'Couldn\'t start it', 4500); }
     aiRender();
@@ -13047,7 +13815,8 @@ $('#aiPanel').addEventListener('click', async e => {
   else if (b.dataset.x === 'midi') aiPlayMidi(j, b);
   else if (b.dataset.x === 'ok') { if (await go('aiScoreApprove', { id: j.id }, 'Approved: the score and MIDI are in with the others')) { $('#aiPrev').innerHTML = ''; loadScores(true); aiLoad(); } }
   else if (b.dataset.x === 'drop') { if (!confirm(`Throw away the draft of ${j.title}?`)) return; if (await go('aiScoreDiscard', { id: j.id })) { $('#aiPrev').innerHTML = ''; aiLoad(); } }
-  else if (b.dataset.x === 'again') { if (await go('aiScoreStart', { fileId: j.pdf, title: j.title, book: j.book }, 'Started again')) { await api('aiScoreDiscard', { id: j.id }).catch(() => {}); aiLoad(); } }
+  else if (b.dataset.x === 'again') { b.disabled = true; b.textContent = 'Reading the PDF…'; let r; try { r = await aiStartScore({ fileId: j.pdf, title: j.title, book: j.book }); } catch {}
+    if (r && r.ok) { toast('Started again', 3000); await api('aiScoreDiscard', { id: j.id }).catch(() => {}); aiLoad(); } else { toast((r && r.error) || 'Couldn\'t start it', 4500); aiRender(); } }
 });
 $('#sqBtn').onclick = async () => { closeSheet(); openPanel('sqPanel'); renderSlideQueue(); await loadSlideQueue(); renderSlideQueue(); };
 $('#sqReload').onclick = async () => { await loadSlideQueue(); renderSlideQueue(); toast('Checked'); };
