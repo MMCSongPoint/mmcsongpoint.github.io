@@ -1109,6 +1109,9 @@
   .sheet-bg { position: fixed; inset: 0; background: var(--scrim); display: none; z-index: 70; }
   .sheet-bg.show { display: block; }
   /* Settings › Super Admin: the Super Admin's own tools, on a screen of their own in Settings */
+  .aiprog { height: 6px; border-radius: 3px; background: color-mix(in srgb, var(--accent, #c33) 18%, transparent); overflow: hidden; margin: 8px 0 4px; position: relative; }
+  .aiprog i { position: absolute; top: 0; bottom: 0; width: 35%; border-radius: 3px; background: var(--accent, #c33); animation: aiprog 1.6s ease-in-out infinite; }
+  @keyframes aiprog { 0% { left: -35%; } 100% { left: 100%; } }
   #saBox { display: none; } #sheet.sa > :not(h3):not(#saBox) { display: none !important; } #sheet.sa #saBox { display: block; }
   .sheet { position: fixed; left: 0; right: 0; bottom: 0; background: var(--panel); border-radius: 18px 18px 0 0; padding: 18px 18px calc(22px + env(safe-area-inset-bottom)); z-index: 71; transform: translateY(110%); transition: transform .2s; max-width: 900px; margin: 0 auto; max-height: calc(100vh - 44px - env(safe-area-inset-top)); max-height: calc(100dvh - 44px - env(safe-area-inset-top)); overflow-y: auto; overscroll-behavior: contain; box-sizing: border-box; }
   .sheet.show { transform: none; }
@@ -12932,9 +12935,10 @@ function renderSlideQueue() {
 }
 // ---- scores from sheet music (Claude): drafts to check, approve or throw away (Super Admin)
 let aiS = { jobs: [], hasKey: false, model: '' };
+const aiAgo = t => { const m = Math.max(0, Math.round((Date.now() - t) / 60000)); return m < 1 ? 'under a minute' : m < 60 ? m + ' min' : Math.floor(m / 60) + ' h ' + (m % 60) + ' min'; };
 const aiWhen = t => { const d = new Date(t); return !t || isNaN(d) ? '' : d.toLocaleString(undefined, { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' }); };
 // songs with sheet music and a book that keeps scores, but no score yet
-const aiCandidates = () => songs.filter(s => s.sheets && s.sheets.length && scoreBook(s.collection) && !isTextDoc(s) && !hasScoreFor(s) && !aiS.jobs.some(j => j.title === s.title && j.book === s.collection && /waiting|ready/.test(j.status)))
+const aiCandidates = () => songs.filter(s => s.sheets && s.sheets.length && scoreBook(s.collection) && !isTextDoc(s) && !hasScoreFor(s) && !aiS.jobs.some(j => j.title === s.title && j.book === s.collection && /sending|waiting|ready/.test(j.status)))
   .sort((a, b) => String(a.collection).localeCompare(b.collection) || String(a.title).localeCompare(b.title));
 const aiSheet = s => s.sheets.find(f => /vocal|choral|satb/i.test(f.name)) || s.sheets.find(f => /lead/i.test(f.name)) || s.sheets[0];
 function aiRender() {
@@ -12942,20 +12946,21 @@ function aiRender() {
     ? `<p class="m">Your church's Claude API key: <b>set</b> · model ${esc(aiS.model)} <button class="pbtn ghost" id="aiKeyChange">Change</button> <button class="pbtn ghost" id="aiKeyClear">Remove</button></p>`
     : `<div class="ssres"><b>Add your church's Claude API key</b><div><small>Each church uses its own key, so the scores your church starts are billed to your church's Anthropic account. From <a href="https://console.anthropic.com/settings/keys" target="_blank" rel="noopener">console.anthropic.com</a> › API Keys. It's kept on the server and never shown again. Each score uses API credits, billed by Anthropic separately from any Claude subscription (see Billing in the console).</small></div>
        <div style="display:flex;gap:6px;margin-top:8px"><input id="aiKeyIn" type="password" autocomplete="off" placeholder="sk-ant-…" style="flex:1;min-width:0"><button class="pbtn" id="aiKeySave">Save</button></div></div>`;
-  const st = { waiting: 'Claude is writing it…', ready: aiS.lib ? 'Ready to check' : 'Ready: waiting for Martindale to approve it', problem: 'Problem', approved: 'Approved' };
+  const st = { sending: 'Starting…', waiting: 'Claude is writing it…', ready: aiS.lib ? 'Ready to check' : 'Ready: waiting for Martindale to approve it', problem: 'Problem', approved: 'Approved' };
   const row = j => `<div class="ssres" data-id="${j.id}"><b>${esc(j.title)}</b> <small>${esc(bookLabel(j.book))} · ${esc(st[j.status] || j.status)}${aiS.lib && j.church && j.church !== (auth.user && auth.user.church) ? ' · ' + esc(j.church) : ''}</small>
-    <div><small>Started by ${esc(j.by)} · ${esc(aiWhen(j.when))}${j.done ? ' · done ' + esc(aiWhen(j.done)) : ''}${j.note ? ' · ' + esc(j.note) : ''}</small></div>
-    <div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">${j.status === 'ready' ? '<button class="pbtn ghost" data-x="prev">Preview</button>' + (j.midi ? `<a class="pbtn ghost" href="https://drive.google.com/file/d/${esc(j.midi)}/view" target="_blank" rel="noopener">MIDI</a>` : '') + (aiS.lib ? '<button class="pbtn" data-x="ok">Approve</button>' : '') : ''}
+    ${j.status === 'waiting' || j.status === 'sending' ? `<div class="aiprog"><i></i></div><div><small>${j.status === 'sending' ? 'Sending the sheet music to Claude…' : `Working for ${aiAgo(j.when)} · most are done within an hour; this page checks by itself`}</small></div>` : ''}
+    ${j.status === 'sending' ? '' : `<div><small>Started by ${esc(j.by)} · ${esc(aiWhen(j.when))}${j.done ? ' · done ' + esc(aiWhen(j.done)) : ''}${j.note ? ' · ' + esc(j.note) : ''}</small></div>`}
+    ${j.status === 'sending' ? '' : `<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px">${j.status === 'ready' ? '<button class="pbtn ghost" data-x="prev">Preview</button>' + (j.midi ? `<a class="pbtn ghost" href="https://drive.google.com/file/d/${esc(j.midi)}/view" target="_blank" rel="noopener">MIDI</a>` : '') + (aiS.lib ? '<button class="pbtn" data-x="ok">Approve</button>' : '') : ''}
       ${j.pdf ? `<a class="pbtn ghost" href="https://drive.google.com/file/d/${esc(j.pdf)}/view" target="_blank" rel="noopener">Sheet Music</a>` : ''}
-      ${j.status === 'problem' ? '<button class="pbtn ghost" data-x="again">Try Again</button>' : ''}${j.status !== 'approved' ? '<button class="pbtn ghost" data-x="drop">Discard</button>' : ''}</div></div>`;
+      ${j.status === 'problem' ? '<button class="pbtn ghost" data-x="again">Try Again</button>' : ''}${j.status !== 'approved' ? '<button class="pbtn ghost" data-x="drop">Discard</button>' : ''}</div>`}</div>`;
   const live = aiS.jobs.filter(j => j.status !== 'approved'), done = aiS.jobs.filter(j => j.status === 'approved').slice(0, 10), c = aiCandidates();
   $('#aiList').innerHTML = '<h3 class="sshead" style="margin-top:4px">Drafts</h3>' + (live.length ? live.map(row).join('') : '<div class="vmsg" style="padding:12px">No drafts right now.</div>')
     + (done.length ? '<h3 class="sshead">Approved Lately</h3>' + done.map(row).join('') : '')
     + `<h3 class="sshead">Songs with Sheet Music and No Score (${c.length})</h3>` + (c.length ? c.slice(0, 200).map(s => `<div class="ssres" data-song="${esc(s.key)}"><b>${esc(s.title)}</b> <small>${esc(bookLabel(s.collection))} · ${esc(aiSheet(s).name)}</small>
       <div style="margin-top:6px"><button class="pbtn ghost" data-x="make"${aiS.hasKey ? '' : ' disabled'}>Make Score</button></div></div>`).join('') : '<div class="vmsg" style="padding:12px">Every song with sheet music has a score.</div>');
 }
-async function aiLoad() {
-  try { const r = await api('aiScores', {}); if (r && r.ok) { aiS = r; if (r.got) { toast(`${r.got} new score${r.got === 1 ? '' : 's'} to check`); } } else toast((r && r.error) || 'Couldn\'t check'); } catch { toast('Connect to the internet to see the scores.'); }
+async function aiLoad(quiet) {
+  try { const r = await api('aiScores', {}); if (r && r.ok) { const sending = aiS.jobs.filter(j => j.status === 'sending'); aiS = r; aiS.jobs = sending.concat(r.jobs || []); if (r.got) { toast(`${r.got} new score${r.got === 1 ? '' : 's'} to check`); } } else if (!quiet) toast((r && r.error) || 'Couldn\'t check'); } catch { if (!quiet) toast('Connect to the internet to see the scores.'); }
   aiRender();
 }
 async function aiPreview(j) {
@@ -12969,6 +12974,14 @@ async function aiPreview(j) {
     out.innerHTML = html || '<div class="vmsg">The engraver couldn\'t read this score. Discard it and try again.</div>';
   } catch (e) { const o = $('#aiPrevOut'); if (o) o.innerHTML = `<div class="vmsg">${esc(e.message || String(e))}</div>`; }
 }
+setInterval(() => {
+  if (!$('#aiPanel').classList.contains('show') || document.visibilityState !== 'visible') return;
+  const busy = aiS.jobs.some(j => j.status === 'waiting');
+  aiTick.n = (aiTick.n || 0) + 1;
+  if (busy && aiTick.n % 3 === 0 && !aiLoad.busy) { aiLoad.busy = true; aiLoad(true).finally(() => { aiLoad.busy = false; }); }
+  else if (aiS.jobs.some(j => j.status === 'waiting' || j.status === 'sending')) aiRender();
+}, 20000);
+function aiTick() {}
 $('#aiBtn').onclick = () => { closeSheet(); openPanel('aiPanel'); $('#aiPrev').innerHTML = ''; aiRender(); aiLoad(); };
 $('#aiReload').onclick = () => aiLoad();
 $('#aiPanel').addEventListener('click', async e => {
@@ -12987,7 +13000,12 @@ $('#aiPanel').addEventListener('click', async e => {
   const go = async (a, d, msg) => { b.disabled = true; let r; try { r = await api(a, d); } catch {} b.disabled = false; if (!r || !r.ok) { toast((r && r.error) || 'Couldn\'t do that', 4500); return null; } if (msg) toast(msg, 3500); return r; };
   if (b.dataset.x === 'make') {
     const s = songs.find(x => x.key === t.closest('[data-song]').dataset.song); if (!s) return;
-    if (await go('aiScoreStart', { fileId: aiSheet(s).id, title: s.title, book: s.collection }, 'Claude is writing the score. Check back in a few minutes.')) aiLoad();
+    const tmp = { id: 'tmp' + Date.now(), title: s.title, book: s.collection, status: 'sending', when: Date.now(), by: '' };
+    aiS.jobs.unshift(tmp); aiRender();
+    let r; try { r = await api('aiScoreStart', { fileId: aiSheet(s).id, title: s.title, book: s.collection }); } catch {}
+    const i = aiS.jobs.indexOf(tmp);
+    if (r && r.ok && r.job) { if (i >= 0) aiS.jobs[i] = r.job; toast('Claude is writing the score', 3000); } else { if (i >= 0) aiS.jobs.splice(i, 1); toast((r && r.error) || 'Couldn\'t start it', 4500); }
+    aiRender();
   } else if (!j) return;
   else if (b.dataset.x === 'prev') aiPreview(j);
   else if (b.dataset.x === 'ok') { if (await go('aiScoreApprove', { id: j.id }, 'Approved: the score and MIDI are in with the others')) { $('#aiPrev').innerHTML = ''; loadScores(true); aiLoad(); } }
