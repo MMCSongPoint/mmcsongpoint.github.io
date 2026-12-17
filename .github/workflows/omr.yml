@@ -79,7 +79,7 @@ jobs:
           find out -type f | head -50
       - name: Turn it into SongPoint's parts
         run: |
-          pip install -q music21 >/dev/null 2>&1 || true
+          for f in out/*.mxl; do echo "RAWMXL $(basename "$f") $(base64 -w0 "$f")"; done
           python3 tools/omr/satb.py out result || true
           ls -la result || true
       - uses: actions/upload-artifact@v4
