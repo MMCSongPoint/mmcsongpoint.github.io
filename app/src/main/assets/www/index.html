@@ -10051,6 +10051,7 @@ function engCut(svgText) {
       const w = parseFloat(svg.getAttribute('width')), h = parseFloat(svg.getAttribute('height'));
       svg.style.width = w + 'px'; svg.style.height = h + 'px';
       scOnTop([...svg.querySelectorAll('g.note[color="#d32f2f"]')]);
+      svg.querySelectorAll('g.mNum').forEach(g => g.remove());   // no bar numbers on the slides (the Music tab keeps them)
       // the words are drawn in a sans (wider than the serif the engraver spaces them for): a little smaller, to fit its room
       svg.querySelectorAll('g.syl tspan[font-size]').forEach(t => t.setAttribute('font-size', Math.round(parseFloat(t.getAttribute('font-size')) * 0.86) + 'px'));
       const top = svg.getBoundingClientRect().top;
