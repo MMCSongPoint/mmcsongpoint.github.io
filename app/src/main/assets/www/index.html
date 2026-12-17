@@ -9422,11 +9422,15 @@ $('#vcSide').addEventListener('click', e => {
             let q = 0; const L = [];
             for (const x of kids(m)) {
               if (x.nodeName === 'backup') q -= +txt(x, 'duration') || 0; else if (x.nodeName === 'forward') q += +txt(x, 'duration') || 0;
-              else if (x.nodeName === 'note' && !kid(x, 'chord') && !kid(x, 'grace')) { const l = pickLy(kids(x, 'lyric'))[0]; if (l) { const t = txt(l, 'text').trim().toLowerCase().replace(/[,.;:!?]+$/, ''); L.push({ x, q, t, dup: sAt.get(q) && sAt.get(q).replace(/[,.;:!?]+$/, '') === t || !!(seen.get(q) && seen.get(q).has(t)) }); } q += +txt(x, 'duration') || 0; }
+              else if (x.nodeName === 'note' && !kid(x, 'chord') && !kid(x, 'grace')) { const l = pickLy(kids(x, 'lyric'))[0]; if (l) { const t = txt(l, 'text').trim().toLowerCase().replace(/[,.;:!?]+$/, ''); L.push({ x, q, t, s: txt(l, 'syllabic'), dup: sAt.get(q) && sAt.get(q).replace(/[,.;:!?]+$/, '') === t || !!(seen.get(q) && seen.get(q).has(t)) }); } q += +txt(x, 'duration') || 0; }
             }
             if (!(isHi && gi === 0)) {
               const f = L.findIndex(y => !y.dup), la = L.map(y => y.dup).lastIndexOf(false);
               L.forEach((y, j) => { if (y.dup && (f < 0 || j < f || j > la)) drop.add(y.x); });
+              // a word shown in part keeps its other syllables ("Sav-ior", not "Sav-" with its hyphen running on to the next word shown)
+              L.forEach((y, j) => { if (drop.has(y.x)) return;
+                for (let k = j; k < L.length - 1 && /^(begin|middle)$/.test(L[k].s); k++) drop.delete(L[k + 1].x);
+                for (let k = j; k > 0 && /^(middle|end)$/.test(L[k].s); k--) drop.delete(L[k - 1].x); });
             }
             if (keepWords) L.forEach(y => { if (!drop.has(y.x)) { if (!seen.has(y.q)) seen.set(y.q, new Set()); seen.get(y.q).add(y.t); } });
           }
