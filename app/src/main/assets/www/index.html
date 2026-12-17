@@ -915,6 +915,8 @@
   .tab.tabdrag { background: var(--row); border-radius: 10px; box-shadow: 0 4px 14px rgba(0,0,0,.25); transform: scale(1.06); position: relative; z-index: 2; }
   #tabs.reordering { overflow-x: hidden; }
   .tab { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+  /* holding a button (the key, the starting note) or the key wheel: no text selection or copy menu */
+  button, .vfloat, .wheelbox { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
   .ssdrop { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 26px 14px; border: 2px dashed var(--line); border-radius: 14px; cursor: pointer; text-align: center; background: var(--panel); }
   .ssdrop small { color: var(--muted); } .ssdrop.over, html.ssover .ssdrop { border-color: var(--accent); background: var(--row); }
   .ssfile { display: flex; gap: 8px; align-items: center; padding: 6px 2px; border-bottom: 1px solid var(--line); font-size: 14px; } .ssfile span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .ssfile small { color: var(--muted); } .ssfile button { background: none; border: 0; color: var(--muted); font-size: 16px; cursor: pointer; }
