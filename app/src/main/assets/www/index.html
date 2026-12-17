@@ -9426,7 +9426,7 @@ $('#vcSide').addEventListener('click', e => {
             let q = 0; const L = [];
             for (const x of kids(m)) {
               if (x.nodeName === 'backup') q -= +txt(x, 'duration') || 0; else if (x.nodeName === 'forward') q += +txt(x, 'duration') || 0;
-              else if (x.nodeName === 'note' && !kid(x, 'chord') && !kid(x, 'grace')) { const l = pickLy(kids(x, 'lyric'))[0]; if (l) { const t = txt(l, 'text').trim().toLowerCase().replace(/[,.;:!?]+$/, ''); L.push({ x, q, t, s: txt(l, 'syllabic'), dup: sAt.get(q) && sAt.get(q).replace(/[,.;:!?]+$/, '') === t || !!(seen.get(q) && seen.get(q).has(t)) }); } q += +txt(x, 'duration') || 0; }
+              else if (x.nodeName === 'note' && !kid(x, 'chord') && !kid(x, 'grace')) { const l = pickLy(kids(x, 'lyric'))[0]; if (l) { const t = txt(l, 'text').trim().toLowerCase().replace(/[,.;:!?]+$/, ''); L.push({ x, q, t, s: txt(l, 'syllabic'), end: /[.;:!?]['"’”)\]]*$/.test(txt(l, 'text').trim()), dup: sAt.get(q) && sAt.get(q).replace(/[,.;:!?]+$/, '') === t || !!(seen.get(q) && seen.get(q).has(t)) }); } q += +txt(x, 'duration') || 0; }
             }
             if (!(isHi && gi === 0)) {
               const f = L.findIndex(y => !y.dup), la = L.map(y => y.dup).lastIndexOf(false);
@@ -9435,6 +9435,11 @@ $('#vcSide').addEventListener('click', e => {
               L.forEach((y, j) => { if (drop.has(y.x)) return;
                 for (let k = j; k < L.length - 1 && /^(begin|middle)$/.test(L[k].s); k++) drop.delete(L[k + 1].x);
                 for (let k = j; k > 0 && /^(middle|end)$/.test(L[k].s); k--) drop.delete(L[k - 1].x); });
+              // once a part's words show, they go on to the end of its phrase (". ; : ! ?"), into the next measures too: the bass's
+              // "On Thee, my Sav-ior and my God!" whole, not stopping where the alto sings "and my God!" on the same beats
+              let on = !!group[gi].__phrase;
+              for (const y of L) { if (!drop.has(y.x)) on = true; else if (on) drop.delete(y.x); if (y.end) on = false; }
+              group[gi].__phrase = on;
             }
             if (keepWords) L.forEach(y => { if (!drop.has(y.x)) { if (!seen.has(y.q)) seen.set(y.q, new Set()); seen.get(y.q).add(y.t); } });
           }
