@@ -9536,15 +9536,18 @@ $('#vcSide').addEventListener('click', e => {
           if (c.nodeName === 'backup') t -= +txt(c, 'duration') || 0; else if (c.nodeName === 'forward') t += +txt(c, 'duration') || 0;
           else if (c.nodeName === 'note') { const ch = !!kid(c, 'chord'), gr = !!kid(c, 'grace'); out.push({ n: c, at: ch ? last : t, v: +(txt(c, 'voice') || 1), ch, rest: !!kid(c, 'rest') }); if (!ch && !gr) { last = t; t += +txt(c, 'duration') || 0; } }
         } return out; };
-      const m1 = kids(P1, 'measure');
+      const m1 = kids(P1, 'measure'), moves = []; let all = true;
       kids(P2, 'measure').forEach((m, i) => {
         const up = m1[i] ? notesAt(m1[i]).filter(x => !x.ch && !x.rest) : [];
         for (const x of notesAt(m)) {
-          const ls = kids(x.n, 'lyric'), here = up.filter(y => y.at === x.at); if (!ls.length || !here.length) continue;
-          const to = here.reduce((a, b) => b.v > a.v ? b : a);
-          ls.forEach(l => { x.n.removeChild(l); l.removeAttribute('placement'); to.n.appendChild(l); });
+          const ls = kids(x.n, 'lyric'), here = up.filter(y => y.at === x.at); if (!ls.length) continue;
+          if (!here.length) { all = false; continue; }
+          moves.push({ x, ls, to: here.reduce((a, b) => b.v > a.v ? b : a) });
         }
       });
+      // only when every syllable has a note above it: a part singing in its own rhythm (ZP 346's bass, "O hap-py" while the
+      // alto rests) keeps all its words under the bass, so a phrase is never split between the two lines ("py day" up, "O hap" down)
+      if (all) moves.forEach(({ x, ls, to }) => ls.forEach(l => { x.n.removeChild(l); l.removeAttribute('placement'); to.n.appendChild(l); }));
     }
     // fermatas as a hymnal prints them: over the top staff and under the bottom one, never between (a hold in any part)
     {
