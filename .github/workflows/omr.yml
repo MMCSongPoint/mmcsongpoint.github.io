@@ -45,8 +45,10 @@ jobs:
           gh release download "$tag" -R Audiveris/audiveris -p '*ubuntu24.04*x86_64*.deb' -D /tmp/aud || gh release download "$tag" -R Audiveris/audiveris -p '*.deb' -D /tmp/aud
           ls /tmp/aud
           sudo apt-get update -qq
-          sudo apt-get install -y -qq /tmp/aud/*.deb poppler-utils xvfb >/dev/null
-          dpkg -L $(dpkg-deb -f /tmp/aud/*.deb Package) | grep -iE 'bin/|\.sh$' | head -20
+          sudo apt-get install -y -qq poppler-utils xvfb libfreetype6 libfontconfig1 >/dev/null
+          # unpacked, not installed: its install script sets up a desktop menu, which fails on a server
+          sudo dpkg-deb -x /tmp/aud/*.deb /
+          find /opt -maxdepth 3 -iname '*audiveris*' | head; ls /opt/*/bin 2>/dev/null
       - name: Get the sheet music
         env:
           KEY: ${{ vars.DRIVE_KEY || 'AIzaSyAmVMlKYs-RSB0bIEzrULMdrm_ORRpai2U' }}
@@ -68,7 +70,7 @@ jobs:
       - name: Read it with Audiveris
         run: |
           set -e
-          AUD=$(ls /opt/audiveris/bin/[Aa]udiveris 2>/dev/null | head -1 || true)
+          AUD=$(ls /opt/*/bin/[Aa]udiveris 2>/dev/null | head -1 || true)
           [ -n "$AUD" ] || AUD=$(command -v audiveris || command -v Audiveris)
           echo "using $AUD"
           for f in in/*; do
