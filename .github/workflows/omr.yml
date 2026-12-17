@@ -45,7 +45,8 @@ jobs:
           gh release download "$tag" -R Audiveris/audiveris -p '*ubuntu24.04*x86_64*.deb' -D /tmp/aud || gh release download "$tag" -R Audiveris/audiveris -p '*.deb' -D /tmp/aud
           ls /tmp/aud
           sudo apt-get update -qq
-          sudo apt-get install -y -qq poppler-utils xvfb libfreetype6 libfontconfig1 >/dev/null
+          sudo apt-get install -y -qq poppler-utils xvfb libfreetype6 libfontconfig1 tesseract-ocr tesseract-ocr-eng >/dev/null
+          echo "TESSDATA_PREFIX=$(dirname $(find /usr/share -name eng.traineddata | head -1))" >> $GITHUB_ENV
           # unpacked, not installed: its install script sets up a desktop menu, which fails on a server
           sudo dpkg-deb -x /tmp/aud/*.deb /
           find /opt -maxdepth 3 -iname '*audiveris*' | head; ls /opt/*/bin 2>/dev/null
@@ -72,7 +73,7 @@ jobs:
           set -e
           AUD=$(ls /opt/*/bin/[Aa]udiveris 2>/dev/null | head -1 || true)
           [ -n "$AUD" ] || AUD=$(command -v audiveris || command -v Audiveris)
-          echo "using $AUD"
+          echo "using $AUD; tessdata $TESSDATA_PREFIX"
           for f in in/*; do
             xvfb-run -a "$AUD" -batch -export -output out "$f" 2>&1 | tail -40 || true
           done

@@ -116,6 +116,41 @@ def main(src, dst):
                 if pi == 0:
                     rec['extras'] += [(pos / d, x) for pos, x in ex]
             out_measures.append(rec)
+    # a staff whose measure doesn't add up (a missed dot or flag) takes the rhythm of the other staff, when they have the
+    # same number of chords and that one fills the bar (they move together); anything still off is listed for review
+    def tot(evs): return sum(e['q_dur'] for e in evs)
+    def one_voice(evs): return len({e['voice'] for e in evs}) <= 1
+    for rec in out_measures:
+        rec['_fix'] = []
+    beats = 4.0; tm = None
+    for rec in out_measures:
+        for pi, at in rec['attrs']:
+            t = at.find('time')
+            if t is not None and pi == 0: tm = t
+        L = (int(tm.findtext('beats')) * 4 / int(tm.findtext('beat-type'))) if tm is not None else 4.0
+        if rec['implicit']:
+            continue
+        keys = [k for k in staffs if k in rec['staves']]
+        for k in keys:
+            evs = sorted(rec['staves'][k], key=lambda e: e['q_on'])
+            if not one_voice(evs) or abs(tot(evs) - L) < 1e-6:
+                continue
+            for o in keys:
+                if o == k: continue
+                oevs = sorted(rec['staves'][o], key=lambda e: e['q_on'])
+                if one_voice(oevs) and len(oevs) == len(evs) and abs(tot(oevs) - L) < 1e-6:
+                    for e, oe in zip(evs, oevs):
+                        e['q_on'], e['q_dur'] = oe['q_on'], oe['q_dur']
+                        for n in e['notes']:
+                            for tg in ('type', 'dot', 'time-modification'):
+                                for x in n.findall(tg): n.remove(x)
+                            for tg in ('type', 'dot', 'time-modification'):
+                                for x in oe['notes'][0].findall(tg): n.append(copy.deepcopy(x))
+                    rec['_fix'].append(k)
+                    break
+    for i, rec in enumerate(out_measures):
+        if rec['_fix']:
+            problems.append(f'measure {i + 1}: the {"top" if rec["_fix"][0] == staffs[0] else "bottom"} staff\'s rhythm didn\'t add up (a missed dot?): it was lined up with the other staff')
     # key, time and clefs as they change
     key = None; time = None; clefs = {}
     for rec in out_measures:
@@ -188,7 +223,8 @@ def main(src, dst):
                     ET.SubElement(at, 'divisions').text = str(divs)
                 if rec['key'] is not None: at.append(copy.deepcopy(rec['key']))
                 if rec['time'] is not None: at.append(copy.deepcopy(rec['time']))
-                c = rec['clefs'].get(sk) or (rec['clefs'].get((sk[0], 1)) if len(staffs) > 1 and sk[1] == 1 else None)
+                c = rec['clefs'].get(sk)
+                if c is None and len(staffs) > 1 and sk[1] == 1: c = rec['clefs'].get((sk[0], 1))
                 if c is not None or rec['no'] == first_no:
                     cl = ET.SubElement(at, 'clef')
                     if c is not None and c.findtext('sign'):
@@ -224,10 +260,10 @@ def main(src, dst):
                 while extras and extras[0][0] <= e['q_on'] + 1e-6:
                     m.append(copy.deepcopy(extras.pop(0)[1]))
                 if e['q_on'] > t + 1e-6:
-                    add_rest(m, e['q_on'] - t, divs); seq.append('r')
+                    add_rest(m, e['q_on'] - t, divs); seq.append('r:%g' % (e['q_on'] - t))
                 notes = [n for n in e['notes'] if n.find('pitch') is not None]
                 if e['rest'] or not notes:
-                    add_rest(m, e['q_dur'], divs); seq.append('r')
+                    add_rest(m, e['q_dur'], divs); seq.append('r:%g' % e['q_dur'])
                 else:
                     n = max(notes, key=lambda n: midi(n.find('pitch'))) if side == 'hi' else min(notes, key=lambda n: midi(n.find('pitch')))
                     nn = ET.SubElement(m, 'note')
@@ -254,18 +290,20 @@ def main(src, dst):
                         own = lyr if e['staff'] == sk[1] and lyr and not any(abs(o - e['q_on']) < 1e-6 for o, _ in sop_events.get(rec['no'], [])) else None
                         share = own or next((ly for o, ly in sop_events.get(rec['no'], []) if abs(o - e['q_on']) < 1e-6), None)
                         for l in share or []: nn.append(copy.deepcopy(l))
-                    seq.append(pname(n.find('pitch')))
+                    seq.append(pname(n.find('pitch')) + ':%g' % e['q_dur'] + ('~' if any(tg.get('type') == 'start' for tg in n.findall('tie')) else ''))
                 t = e['q_on'] + e['q_dur']
             while extras:
                 m.append(copy.deepcopy(extras.pop(0)[1]))
             if t < L - 1e-6:
-                add_rest(m, L - t, divs); seq.append('r')
+                if not rec['implicit'] and any(not e['rest'] for e in use) and name in ('Soprano', 'Bass'):
+                    problems.append(f'measure {rec["no"]}: the {name} adds up to {t:g} of {L:g} beats (filled with a rest): check its rhythm')
+                add_rest(m, L - t, divs); seq.append('r:%g' % (L - t))
             printout.setdefault(rec['no'], {})[name] = ' '.join(seq)
     # work out what's printed: measures whose parts don't fill the bar
     tree = ET.ElementTree(score)
     with open(os.path.join(dst, 'score.musicxml'), 'wb') as fh:
         fh.write(b'<?xml version="1.0" encoding="UTF-8"?>\n'); tree.write(fh, encoding='utf-8')
-    layout = dict(lines=lines, pickup=first_no == 0, parts=[r[0] for r in roles], problems=problems, tempo=0, reader='audiveris')
+    layout = dict(lines=lines, pickup=first_no == 0, parts=[r[0] for r in roles], problems=sorted(set(problems), key=problems.index), tempo=0, reader='audiveris')
     json.dump(layout, open(os.path.join(dst, 'layout.json'), 'w'))
     print('LAYOUT', json.dumps(layout))
     for no in sorted(printout):
