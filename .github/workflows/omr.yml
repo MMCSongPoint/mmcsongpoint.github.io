@@ -46,7 +46,11 @@ jobs:
           ls /tmp/aud
           sudo apt-get update -qq
           sudo apt-get install -y -qq poppler-utils xvfb libfreetype6 libfontconfig1 tesseract-ocr tesseract-ocr-eng >/dev/null
-          echo "TESSDATA_PREFIX=$(dirname $(find /usr/share -name eng.traineddata | head -1))" >> $GITHUB_ENV
+          # Audiveris uses Tesseract's older ("legacy") engine too: Ubuntu's English data lacks it, the full data file has it
+          mkdir -p $HOME/tessdata
+          curl -sfL https://github.com/tesseract-ocr/tessdata/raw/main/eng.traineddata -o $HOME/tessdata/eng.traineddata
+          ls -la $HOME/tessdata
+          echo "TESSDATA_PREFIX=$HOME/tessdata" >> $GITHUB_ENV
           # unpacked, not installed: its install script sets up a desktop menu, which fails on a server
           sudo dpkg-deb -x /tmp/aud/*.deb /
           find /opt -maxdepth 3 -iname '*audiveris*' | head; ls /opt/*/bin 2>/dev/null

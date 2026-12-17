@@ -295,7 +295,8 @@ def main(src, dst):
             while extras:
                 m.append(copy.deepcopy(extras.pop(0)[1]))
             if t < L - 1e-6:
-                if not rec['implicit'] and any(not e['rest'] for e in use) and name in ('Soprano', 'Bass'):
+                last_short = rec is out_measures[-1] and first_no == 0   # a song with a pickup ends on a short bar
+                if not rec['implicit'] and not last_short and any(not e['rest'] for e in use) and name in ('Soprano', 'Bass'):
                     problems.append(f'measure {rec["no"]}: the {name} adds up to {t:g} of {L:g} beats (filled with a rest): check its rhythm')
                 add_rest(m, L - t, divs); seq.append('r:%g' % (L - t))
             printout.setdefault(rec['no'], {})[name] = ' '.join(seq)
