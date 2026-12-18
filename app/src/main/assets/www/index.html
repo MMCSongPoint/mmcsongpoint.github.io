@@ -224,6 +224,8 @@
   .sub2 .bk { flex: none; }
   .sub2 .xtra { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
   .song.open .sub2 { flex-wrap: wrap; }
+  .song:not(.open) .tunerow { display: none; }
+  .tunerow { margin-top: 8px; }
   .sub2 .keyb, .sub2 .startn { flex: none; height: 24px; min-width: 0; padding: 0 8px; border-radius: 12px; font-size: 13px; line-height: 22px; margin: 0; display: inline-flex; align-items: center; gap: 3px; flex-direction: row; }
   .sub2 .keyb .kspk { display: none; }
   /* ▶ on the right, beside the sheet music icon (a gap keeps the icons lined up on songs with no recording) */
@@ -3441,6 +3443,7 @@ function songRow(s, i, words = [], fuzzy = false, inPanel = false, tuneOf = null
       <div class="title">${!LISTEN && s.parts.some(p => p.midi && !isAiTrack(p, s)) ? `<button class="mplay" data-act="play" aria-label="Play the recording" title="Has an approved recording (tap to play)">${playing && !audio.paused ? '❚❚' : '▶'}</button>` : ''}${highlight(s.title, words)}${fuzzy ? '<span class="badge">close match</span>' : ''}${tuneOf ? `<span class="badge" title="Same melody as ${esc(tuneOf.title)}">same tune</span>` : ''}</div>
       ${lyric && s.firstLine ? `<div class="sub fline">“${highlight(s.firstLine, words)}…”</div>` : ''}
       <div class="sub sub2"><span class="bk">${highlight(bookShort(s.collection), words)}${s.number ? ' ' + highlight(s.number, words) : ''}</span>${keyButton(s)}${solButton(s)}<span class="xtra">${picking ? fileChips(s) + tuneLine(s) : `${s.subfolder ? esc(s.subfolder) : ''}${fileChips(s)}${tuneLine(s)}${usageMap[s.key] ? ` · <span class="used">used ${shortDate(usageMap[s.key].last)}</span>` : ''}${mine.duration ? ' · ' + fmt(mine.duration) : ''}`}</span></div>
+      ${!LISTEN && tuneMates(s) ? `<div class="tunerow"><button class="chip" data-act="tune">♫ Same Tune As… (${tuneMates(s).length - 1})</button></div>` : ''}
     </div>
     <div class="acts">${audioLess ? '<span class="playgap"></span>' : `<button class="play" data-act="play" aria-label="Play">${playing && !audio.paused ? ICON_PAUSE : ICON_PLAY}</button>`}${picking ? `<button class="dl pick${picking.songs.some(x => x.key === s.key) ? ' on' : ''}" data-act="pick" aria-label="Add to song list">${picking.songs.some(x => x.key === s.key) ? '✓' : '+'}</button>` : ''}<button class="dl more${isFav(s) ? ' fav' : ''}${busy ? ' busy' : ''}" data-act="more" aria-label="More options"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="19" r="2"/></svg></button></div>
     ${showParts ? `<div class="parts">${s.parts.map(p =>
@@ -3491,6 +3494,7 @@ $('#list').addEventListener('click', e => {
   rowAction(s, btn, act);
 });
 function rowAction(s, btn, act, list = null) {
+  if (act === 'tune') return showTuneMates(s);
   if (act === 'part') {
     // Choose a version; it only starts when ▶ is tapped. If this song is already loaded, switch in place.
     const part = s.parts.find(p => p.id === btn.dataset.id); if (!part) return;
@@ -12986,7 +12990,6 @@ function openRowMenu(s, btn) {
     + (isAdmin() ? `<button data-m="known"><span class="ic known">▍</span>${isKnown(s) ? 'Not a Song We Know' : 'Mark as a Song We Know'}</button>` : '')
     + (s.collection === myPrivate() && auth.token && !isVisitor() ? `<button data-m="mydel"><span class="ic">🗑</span>Delete from My Songs</button>` : '')
     + (auth.token && !isGuest() && !isVisitor() && !isHymnal(s.collection) && (s.chords.length || s.sheets.length || s.slides.length) ? `<button data-m="share"><span class="ic">⇪</span>Share with Someone…</button>` : '')
-    + (tuneMates(s) ? `<button data-m="tune"><span class="ic">♫</span>Same Tune As… (${tuneMates(s).length - 1})</button>` : '')
     + (tuneMates(s) && isLibAdmin() ? `<button data-m="tunemain"><span class="ic star">${tuneMains[s.key] === true ? '★' : '☆'}</span>${tuneMains[s.key] === true ? 'Not the Main Tune' : 'Make This the Main Tune'}</button>` : '')
     + (myLive && !(perf && perf.role === 'host') ? liveBtn(myLive) : '');
   const m = $('#rowMenu'); m.classList.add('show');
