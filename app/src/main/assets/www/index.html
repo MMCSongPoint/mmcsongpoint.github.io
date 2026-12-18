@@ -919,7 +919,12 @@
   /* the key, starting note and zoom buttons: above the player (its small bar, or the whole player when it's open) */
   body.overviewer.playing-bar .vfloat { bottom: calc(96px + env(safe-area-inset-bottom)); }
   body.overviewer.playing-bar .player:not(.mini) ~ .viewer .vfloat { bottom: calc(216px + env(safe-area-inset-bottom)); }
-  .player .listonly { display: none; }
+  .player .listonly, .player .cyconly { display: none; }
+  .player.cycmode .cyconly { display: grid; position: relative; }
+  .qn { position: absolute; top: 2px; right: 0; font-size: 10px; font-weight: 700; background: var(--accent); color: var(--accent-ink); border-radius: 8px; padding: 0 4px; line-height: 14px; }
+  #rowMenu .qrow { display: flex; align-items: center; } #rowMenu .qrow > button:first-child { flex: 1; } #rowMenu .qrow .qx { flex: none; width: 40px; justify-content: center; color: var(--muted); }
+  #rowMenu .qnow { color: var(--accent-text); font-weight: 700; }
+  #rowMenu .qhead { padding: 6px 12px; font-size: 12px; color: var(--muted); }
   .player.listmode .listonly { display: grid; }
   .player.listmode .ctrls { gap: 4px; }
   .player.listmode .icon.skip { min-width: 40px; }
@@ -1219,6 +1224,7 @@
       <button class="icon skip" id="back5Btn" aria-label="Back 5 seconds" title="Back 5 seconds"><svg width="34" height="34" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M8 6.07A8 8 0 1 1 4.48 15.74"/></g><g><path d="M5.4 7.6 9.1 8 6.9 4.15Z" fill="currentColor" stroke="currentColor" stroke-width="1" stroke-linejoin="round"/></g><text x="12" y="16.3" text-anchor="middle" font-size="8.5" font-weight="700" fill="currentColor" font-family="system-ui,sans-serif">5</text></svg></button>
       <button class="big" id="toggleBtn" aria-label="Play or pause"></button>
       <button class="icon skip" id="fwd5Btn" aria-label="Forward 5 seconds" title="Forward 5 seconds"><svg width="34" height="34" viewBox="0 0 24 24" aria-hidden="true"><g transform="matrix(-1 0 0 1 24 0)" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M8 6.07A8 8 0 1 1 4.48 15.74"/></g><g transform="matrix(-1 0 0 1 24 0)"><path d="M5.4 7.6 9.1 8 6.9 4.15Z" fill="currentColor" stroke="currentColor" stroke-width="1" stroke-linejoin="round"/></g><text x="12" y="16.3" text-anchor="middle" font-size="8.5" font-weight="700" fill="currentColor" font-family="system-ui,sans-serif">5</text></svg></button>
+      <button class="icon cyconly" id="qBtn" aria-label="Queue" title="The queue"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h12M4 11h12M4 16h7"/><path d="M15 15v6l5-3z" fill="currentColor"/></svg><span id="qN" class="qn"></span></button>
       <button class="icon listonly" id="nextBtn" aria-label="Next song" title="Next song"><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M16 5h2v14h-2zM4 5v14l11-7z"/></svg></button>
     </div>
     <div class="pparts pbar"><button class="pp vsbtn" id="vsBtn"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="9" cy="8" r="3.2"/><path d="M3 20a6 6 0 0 1 12 0"/><path d="M16 4.5a3.2 3.2 0 0 1 0 6.3M18 14a6 6 0 0 1 3 5.5"/></svg><span id="vsLabel">Voices and Sound</span></button><label class="ratewrap" title="Tempo"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.5 3h5l4 18h-13z"/><path d="M8 15h8"/><path d="M12 15l5-9"/></svg><select id="rate" aria-label="Tempo"><option value="1" selected></option></select></label><button class="icon" id="loopBtn" title="Repeat: off" aria-label="Repeat: off"><span class="lp">⟲</span><span class="lpn" id="loopN"></span></button></div>
@@ -1357,6 +1363,13 @@
 </div>
 
 <!-- Super Admin: what's waiting for Claude (slides for SongSelect imports, MIDI fixes) -->
+<div class="panel" id="plPanel">
+  <div class="phead">
+    <button class="icon" id="plBack" aria-label="Back"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M15 5l-7 7 7 7"/></svg></button>
+    <h2 id="plTitle">Playlists</h2>
+  </div>
+  <div class="pbody" id="plBody"></div>
+</div>
 <div class="panel" id="aiPanel">
   <div class="phead">
     <button class="icon" data-close="aiPanel" aria-label="Back"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M15 5l-7 7 7 7"/></svg></button>
@@ -1636,6 +1649,7 @@
     <div class="daccts" id="dAccts"></div>
   </div>
   <button class="ditem" id="dNotes"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M6 3h9l4 4v14H6z"/><path d="M9 11h7M9 15h7M9 7h3"/></svg>Song Lists</button>
+  <button class="ditem" id="dPlaylists"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h12M4 11h12M4 16h7"/><path d="M15 15v6l5-3z" fill="currentColor"/></svg>Playlists</button>
   <button class="ditem" id="dSlides"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M12 17v4M8 21h8M7 9h6M7 12h10"/></svg>PowerPoints</button>
   <button class="ditem" id="dPresent"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M12 16v4M8 20h8"/><circle cx="9" cy="9" r="1.5"/><path d="m21 13-5-4-7 6"/></svg>Present Slides</button>
   <button class="ditem" id="dRemote"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="2" width="10" height="20" rx="3"/><path d="M10.5 7.5 13.5 9.5 10.5 11.5z"/><path d="M10 16h4"/></svg>Remote Control</button>
@@ -3681,7 +3695,7 @@ $('#playerParts').addEventListener('click', e => {
 });
 function step(d) {
   if (!now) return;
-  const i = queue.indexOf(now.song), next = queue[i + d];
+  const i = queue.indexOf(now.song), next = cycQ && queue === cycQ.songs && queue.length ? queue[(i + d + queue.length) % queue.length] : queue[i + d];   // the queue and playlists go round
   if (!next) return toast(d > 0 ? 'End of the list' : 'Start of the list');
   playTrack(next, pickPart(next, myPart || now.part.part));
 }
@@ -3711,10 +3725,105 @@ audio.addEventListener('timeupdate', () => { if (isFinite(audio.duration) && aud
 audio.addEventListener('play', refreshPlaying);
 audio.addEventListener('pause', refreshPlaying);
 // A track stops when it ends. Only "Play all" from a song list moves on to the next song.
-let playAllQueue = null, pendingPlay = false;   // the queue started by a song list's "Play all"
+let playAllQueue = null, pendingPlay = false;
+// ---- the queue (a song swiped while another plays) and playlists: they go round and round, they don't stop at the end
+let cycQ = null;   // { songs, name, plays: null (the repeat button decides) | 'all' (every verse) | n (times each song), id (a playlist's) }
+const cycTimes = s => !cycQ || queue !== cycQ.songs || !cycQ.plays ? 0 : cycQ.plays === 'all' ? Math.max(1, versesOf(s)) : cycQ.plays;
+const versePlay = () => repeatMode === 'verses' || cycTimes(now && now.song) > 1;
+function queueAdd(s) {
+  if (!cycQ || queue !== cycQ.songs) { cycQ = { songs: [now.song], name: 'Queue', plays: null }; queue = playAllQueue = cycQ.songs; }
+  if (cycQ.songs.includes(s)) return toast(`${s.title} is already in the ${cycQ.id ? 'playlist' : 'queue'}`);
+  const i = cycQ.songs.indexOf(now.song); cycQ.songs.splice(i + 1 + cycQ.songs.slice(i + 1).filter(x => x.qAdded === cycQ).length, 0, s); s.qAdded = cycQ;   // after the ones added before it
+  updatePlayerMode(); toast(`Up next: ${s.title}${cycQ.songs.length > 2 ? ` (${cycQ.songs.length} in the ${cycQ.id ? 'playlist' : 'queue'})` : ''}`, 2200);
+}
+function showQueue(btn) {
+  if (!cycQ) return; rowMenuSong = null;
+  const m = $('#rowMenu');
+  m.innerHTML = `<div class="qhead">${cycQ.id ? 'Playlist: ' + esc(cycQ.name) : 'The queue'} · ${cycQ.songs.length} song${cycQ.songs.length === 1 ? '' : 's'} · plays round and round</div>`
+    + cycQ.songs.map((x, i) => `<div class="qrow"><button data-q="go" data-i="${i}"${now && now.song === x ? ' class="qnow"' : ''}><span class="ic">${now && now.song === x ? '▶' : i + 1}</span>${esc(x.title)}</button>${now && now.song === x ? '' : `<button class="qx" data-q="rm" data-i="${i}" aria-label="Take out">✕</button>`}</div>`).join('')
+    + `<button data-q="clear"><span class="ic">⏹</span>${cycQ.id ? 'Stop the Playlist' : 'Clear the Queue'}</button>`;
+  m.classList.add('show'); placeRowMenu(btn);
+}
+$('#qBtn').onclick = e => { e.stopPropagation(); showQueue($('#qBtn')); };
+$('#rowMenu').addEventListener('click', e => {
+  const b = e.target.closest('[data-q]'); if (!b || !cycQ) return;
+  const i = +b.dataset.i, x = cycQ.songs[i];
+  if (b.dataset.q === 'go' && x) { closeRowMenu(); verseNo = 1; playTrack(x, pickPart(x)); }
+  else if (b.dataset.q === 'rm' && x) { cycQ.songs.splice(i, 1); updatePlayerMode(); if (cycQ.songs.length) showQueue($('#qBtn')); else closeRowMenu(); }
+  else if (b.dataset.q === 'clear') { closeRowMenu(); const keep = now && now.song; cycQ = null; queue = keep ? [keep] : []; playAllQueue = null; updatePlayerMode(); toast('The queue is cleared: this song plays on its own'); }
+});
+// playlists: kept on this device; just for listening (no dates, notes or presenting; not counted as using a song)
+const playlists = () => store.get('playlists', []);
+const savePlaylists = L => store.set('playlists', L);
+function playPlaylist(pl, start = 0) {
+  const ss = pl.keys.map(k => songIndex.get(k)).filter(x => x && x.parts.length);
+  if (!ss.length) return toast('None of its songs has a recording yet');
+  cycQ = { songs: ss, name: pl.name, plays: pl.plays || 'all', id: pl.id }; queue = playAllQueue = cycQ.songs; verseNo = 1;
+  const first = ss[Math.min(start, ss.length - 1)]; playTrack(first, pickPart(first)); updatePlayerMode();
+  const skipped = pl.keys.length - ss.length; if (skipped) toast(`${skipped} song${skipped === 1 ? ' has' : 's have'} no recording yet: skipped`, 3000);
+}
+function playlistAdd(s, btn) {   // the ⋮ menu's "Add to Playlist": which one
+  rowMenuSong = null; const L = playlists(), m = $('#rowMenu');
+  m.innerHTML = `<div class="qhead">Add ${esc(s.title)} to…</div>` + L.map(pl => `<button data-pl="${esc(pl.id)}"><span class="ic">${pl.keys.includes(s.key) ? '✓' : '♫'}</span>${esc(pl.name)} (${pl.keys.length})</button>`).join('')
+    + `<button data-pl="new"><span class="ic">＋</span>New Playlist…</button>`;
+  m.classList.add('show'); placeRowMenu(btn); playlistAdd.song = s;
+}
+$('#rowMenu').addEventListener('click', e => {
+  const b = e.target.closest('[data-pl]'), s = playlistAdd.song; if (!b || !s) return;
+  closeRowMenu(); playlistAdd.song = null;
+  const L = playlists(); let pl;
+  if (b.dataset.pl === 'new') { const name = (prompt('Name the new playlist') || '').trim(); if (!name) return; pl = { id: 'p' + Date.now().toString(36), name, keys: [], plays: 'all' }; L.push(pl); }
+  else pl = L.find(x => x.id === b.dataset.pl);
+  if (!pl) return;
+  if (pl.keys.includes(s.key)) return toast(`${s.title} is already in ${pl.name}`);
+  pl.keys.push(s.key); savePlaylists(L); toast(`Added to ${pl.name} (${pl.keys.length} song${pl.keys.length === 1 ? '' : 's'})`);
+  if (cycQ && cycQ.id === pl.id && s.parts.length) { cycQ.songs.push(s); updatePlayerMode(); }
+  if ($('#plPanel').classList.contains('show')) renderPlaylists();
+});
+let plOpen = null;   // the playlist open on the Playlists screen
+const PLAYS = [[1, 'Once'], [2, '2×'], [3, '3×'], ['all', 'Every verse']];
+function renderPlaylists() {
+  const L = playlists(), box = $('#plBody'), pl = plOpen && L.find(x => x.id === plOpen);
+  $('#plTitle').textContent = pl ? pl.name : 'Playlists';
+  if (!pl) {
+    plOpen = null;
+    box.innerHTML = `<p class="m" style="margin-top:0">Songs to listen to one after another, round and round. Add songs with a song's ⋮ menu › Add to Playlist. Playlists are kept on this device and aren't counted as using a song.</p>`
+      + (L.length ? L.map(x => `<div class="ssres plrow" data-pl-open="${esc(x.id)}" style="display:flex;align-items:center;gap:8px;cursor:pointer"><div style="flex:1;min-width:0"><b>${esc(x.name)}</b><div><small>${x.keys.length} song${x.keys.length === 1 ? '' : 's'} · ${esc((PLAYS.find(p => p[0] === (x.plays || 'all')) || [0, x.plays + '×'])[1])} each</small></div></div><button class="pbtn" data-pl-play="${esc(x.id)}">▶ Play</button></div>`).join('') : '<div class="vmsg" style="padding:12px">No playlists yet.</div>')
+      + `<button class="pbtn ghost" id="plNew" style="margin-top:10px">＋ New Playlist</button>`;
+    return;
+  }
+  const ss = pl.keys.map(k => [k, songIndex.get(k)]);
+  box.innerHTML = `<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:10px"><button class="pbtn" data-pl-play="${esc(pl.id)}">▶ Play</button>
+      <span class="m" style="margin:0 0 0 6px">Each song:</span>${PLAYS.map(([v, l]) => `<button class="pbtn ${(pl.plays || 'all') === v ? '' : 'ghost'}" data-pl-times="${v}">${l}</button>`).join('')}
+      <button class="pbtn ghost" data-pl-times="n">Other…</button></div>`
+    + (ss.length ? ss.map(([k, x], i) => `<div class="ssres" style="display:flex;align-items:center;gap:6px"><div style="flex:1;min-width:0"><b>${esc(x ? x.title : k)}</b> <small>${x ? esc(bookShort(x.collection)) + (x.number ? ' ' + esc(x.number) : '') + (x.parts.length ? (versesOf(x) ? ' · ' + versesOf(x) + ' verses' : '') : ' · no recording yet') : 'not found'}</small></div>
+        <button class="pbtn ghost" data-pl-from="${i}" title="Play from here">▶</button><button class="pbtn ghost" data-pl-mv="${i}" data-d="-1"${i ? '' : ' disabled'} title="Up">↑</button><button class="pbtn ghost" data-pl-mv="${i}" data-d="1"${i < ss.length - 1 ? '' : ' disabled'} title="Down">↓</button><button class="pbtn ghost" data-pl-rm="${i}" title="Take out">✕</button></div>`).join('')
+      : '<div class="vmsg" style="padding:12px">No songs yet: use a song\'s ⋮ menu › Add to Playlist.</div>')
+    + `<div style="display:flex;gap:6px;margin-top:10px"><button class="pbtn ghost" id="plRename">Rename</button><button class="pbtn ghost" id="plDelete">Delete Playlist</button></div>`;
+}
+$('#plPanel').addEventListener('click', e => {
+  const t = e.target, L = playlists(), pl = plOpen && L.find(x => x.id === plOpen), d = k => t.closest('[' + k + ']') && t.closest('[' + k + ']').getAttribute(k);
+  if (d('data-pl-play')) { const x = L.find(y => y.id === d('data-pl-play')); if (x) playPlaylist(x); return; }
+  if (t.id === 'plNew') { const name = (prompt('Name the new playlist') || '').trim(); if (!name) return; const x = { id: 'p' + Date.now().toString(36), name, keys: [], plays: 'all' }; L.push(x); savePlaylists(L); plOpen = x.id; renderPlaylists(); return; }
+  if (d('data-pl-open')) { plOpen = d('data-pl-open'); renderPlaylists(); return; }
+  if (!pl) return;
+  if (d('data-pl-times')) {
+    let v = d('data-pl-times'); if (v === 'n') { v = parseInt(prompt('How many times should each song play? (Each time sings the next verse.)', '4'), 10); if (!(v > 0)) return; } else if (v !== 'all') v = +v;
+    pl.plays = v; savePlaylists(L); if (cycQ && cycQ.id === pl.id) cycQ.plays = v; renderPlaylists(); return;
+  }
+  if (d('data-pl-from') !== null && t.closest('[data-pl-from]')) { playPlaylist(pl, +d('data-pl-from')); return; }
+  if (t.closest('[data-pl-mv]')) { const i = +d('data-pl-mv'), j = i + +t.closest('[data-pl-mv]').dataset.d; [pl.keys[i], pl.keys[j]] = [pl.keys[j], pl.keys[i]]; savePlaylists(L); renderPlaylists(); return; }
+  if (t.closest('[data-pl-rm]')) { pl.keys.splice(+d('data-pl-rm'), 1); savePlaylists(L); renderPlaylists(); return; }
+  if (t.id === 'plRename') { const name = (prompt('Rename the playlist', pl.name) || '').trim(); if (name) { pl.name = name; savePlaylists(L); renderPlaylists(); } return; }
+  if (t.id === 'plDelete') { if (!confirm(`Delete the playlist ${pl.name}?`)) return; savePlaylists(L.filter(x => x !== pl)); plOpen = null; renderPlaylists(); }
+});
+$('#plBack').onclick = () => { if (plOpen) { plOpen = null; renderPlaylists(); } else closePanel('plPanel'); };   // the queue started by a song list's "Play all"
 audio.addEventListener('ended', () => {
   if (audio.loop) return;
   if (repeatMode === 'verses' && now && verseNo < versesOf(now.song)) {   // play the track once per verse
+    verseNo++; refreshSub(); audio.currentTime = 0; audio.play().catch(() => {}); return;
+  }
+  if (cycQ && queue === cycQ.songs && now && repeatMode === 'off' && verseNo < (cycTimes(now.song) || 1)) {   // a playlist: each song so many times
     verseNo++; refreshSub(); audio.currentTime = 0; audio.play().catch(() => {}); return;
   }
   if (verseNo > 1) { verseNo = 1; refreshSub(); }
@@ -3770,7 +3879,7 @@ $('#listenBtn').onclick = async () => {
 // ✕ in the player: stop and hide it
 function closePlayer() {
   audio.pause(); audio.removeAttribute('src'); try { audio.load(); } catch {}
-  now = null; queue = []; playAllQueue = null;
+  now = null; queue = []; playAllQueue = null; cycQ = null;
   $('#player').classList.remove('show', 'listmode'); document.body.classList.remove('playing-bar');
   if (N && N.stopPlayback) { try { N.stopPlayback(); } catch {} }
   if ('mediaSession' in navigator) { try { navigator.mediaSession.metadata = null; navigator.mediaSession.playbackState = 'none'; } catch {} }
@@ -3782,7 +3891,8 @@ $('#nextBtn').onclick = () => step(1);
 // Song-list playback ("Play all") gets previous/next buttons; the player also shows over the song list screens.
 function updatePlayerMode() {
   $('#player').classList.toggle('listmode', !!playAllQueue && queue === playAllQueue);
-  document.body.classList.toggle('overpanel', ['notePanel', 'notesPanel', 'songsPanel'].some(id => $('#' + id).classList.contains('show')));
+  $('#player').classList.toggle('cycmode', !!cycQ && queue === cycQ.songs); if (cycQ) $('#qN').textContent = cycQ.songs.length;
+  document.body.classList.toggle('overpanel', ['notePanel', 'notesPanel', 'songsPanel', 'plPanel'].some(id => $('#' + id).classList.contains('show')));
   const inViewer = $('#viewer').classList.contains('show');
   if (inViewer !== document.body.classList.contains('overviewer')) {
     // Over sheet music the player starts small so the music stays visible; it goes back to how it was afterwards.
@@ -10567,7 +10677,7 @@ function scAllTick() {
     t.lists = passes > 1 ? [list(runs)] : scAllV.map(V => list([{ V, off: 0 }]));
     t.maxD = Math.max(1, ...t.lists.flat().map(x => x.b - x.a));
   }
-  const L = t.lists.length > 1 ? t.lists[Math.min(repeatMode === 'verses' ? verseNo : 1, t.lists.length) - 1] : t.lists[0]; if (!L) return;
+  const L = t.lists.length > 1 ? t.lists[Math.min(versePlay() ? verseNo : 1, t.lists.length) - 1] : t.lists[0]; if (!L) return;
   const pos = p.currentTime + 0.03; let lo = 0, hi = L.length - 1, k = -1;
   while (lo <= hi) { const m = (lo + hi) >> 1; if (L[m].a <= pos) { k = m; lo = m + 1; } else hi = m - 1; }
   const ids = []; for (let i = k; i >= 0 && L[i].a > pos - t.maxD; i--) if (L[i].b > pos) ids.push(L[i].id);
@@ -10607,7 +10717,7 @@ function scTrackTick() {
   while (lo <= hi) { const m = (lo + hi) >> 1; if (t.midi[m].t <= pos) { k = m; lo = m + 1; } else hi = m - 1; }
   let idx = k < 0 ? -1 : t.map ? t.map[k] : k % A;
   // the track played once per verse (repeat ×2, ×3…): the second time through follows verse 2's music, and so on
-  const per = A / t.nV; if (idx >= 0 && t.nV > 1 && repeatMode === 'verses' && M < per * 1.5) idx = Math.min(A - 1, idx % Math.round(per) + (Math.min(verseNo, t.nV) - 1) * Math.round(per));
+  const per = A / t.nV; if (idx >= 0 && t.nV > 1 && versePlay() && M < per * 1.5) idx = Math.min(A - 1, idx % Math.round(per) + (Math.min(verseNo, t.nV) - 1) * Math.round(per));
   const el = idx < 0 ? null : t.notes[idx] || null; if (el === t.cur) return;
   if (t.cur) t.cur.classList.remove('cur'); t.cur = el; if (!el) return;
   el.classList.add('cur');
@@ -11604,6 +11714,7 @@ function closeDrawer() { $('#dAcct').classList.remove('open'); $('#drawer').clas
 $('#menuBtn').onclick = openDrawer;
 $('#drawerBg').onclick = closeDrawer;
 $('#drawerClose').onclick = closeDrawer;
+$('#dPlaylists').onclick = () => { closeDrawer(); plOpen = null; renderPlaylists(); openPanel('plPanel'); };
 $('#dNotes').onclick = () => { closeDrawer(); renderNotes(); openPanel('notesPanel'); loadLists(); };
 $('#dSlides').onclick = () => { closeDrawer(); openSlides(); };
 $('#dSettings').onclick = () => { closeDrawer(); openSheet(); };
@@ -12756,6 +12867,8 @@ function openRowMenu(s, btn) {
   const files = songFiles(s), saved = files.length && files.every(p => downloaded.has(p.id)), busy = files.some(p => downloading.has(p.id));
   $('#rowMenu').innerHTML =
     `<button data-m="fav"><span class="ic star">${isFav(s) ? '★' : '☆'}</span>${isFav(s) ? 'Remove from Favorites' : 'Add to Favorites'}</button>`
+    + (s.parts.length && !isTextDoc(s) ? `<button data-m="pladd"><span class="ic">♫</span>Add to Playlist…</button>` : '')
+    + (s.parts.length && now && !audio.paused && !s.parts.includes(now.part) ? `<button data-m="qadd"><span class="ic">＋</span>Play Next (Add to the Queue)</button>` : '')
     + (N && files.length ? `<button data-m="dl"><span class="ic">${saved ? '✓' : '⬇'}</span>${busy ? 'Saving… (Tap to Cancel)' : saved ? 'Remove Offline Copy' : 'Save for Offline'}</button>` : '')
     + (isAdmin() ? `<button data-m="editchords"><span class="ic">✎</span>${s.chords.length ? 'Edit Chord Sheet' : 'Write a Chord Sheet'}</button>` : '')
     + (isAdmin() ? `<button data-m="chords"><span class="ic">♪</span>${s.chords.length ? 'Replace Chord Sheet (Upload a File)' : 'Upload a Chord Sheet'}</button>` : '')
@@ -12825,8 +12938,8 @@ function placeRowMenu(btn) {
       if (dx < 14 || dx < Math.abs(dy) * 1.5) return;
       const s = results[+sw.row.dataset.i] && results[+sw.row.dataset.i].s; if (!s || !s.parts.length) { sw = null; return; }
       sw.on = true; sw.row.classList.add('swiping');
-      const playing = now && s.parts.includes(now.part) && !audio.paused;
-      sw.bg = Object.assign(document.createElement('div'), { className: 'swipebg', innerHTML: (playing ? ICON_PAUSE : ICON_PLAY) + (playing ? 'Pause' : 'Play') });
+      const playing = now && s.parts.includes(now.part) && !audio.paused, toQ = now && !audio.paused && !s.parts.includes(now.part);
+      sw.bg = Object.assign(document.createElement('div'), { className: 'swipebg', innerHTML: toQ ? '<b style="font-size:20px">+</b>Add to the Queue' : (playing ? ICON_PAUSE : ICON_PLAY) + (playing ? 'Pause' : 'Play') });
       sw.bg.style.top = sw.row.offsetTop + 'px'; sw.bg.style.height = sw.row.offsetHeight + 'px'; list.appendChild(sw.bg);
       try { sw.row.setPointerCapture(e.pointerId); } catch {}
     }
@@ -12839,7 +12952,7 @@ function placeRowMenu(btn) {
     row.style.transition = 'transform .18s'; row.style.transform = '';
     setTimeout(() => { row.style.transition = ''; row.classList.remove('swiping'); bg && bg.remove(); }, 200);
     swipedAt = Date.now();
-    if (dx >= 80) { const s = results[+row.dataset.i].s; if (navigator.vibrate) navigator.vibrate(15); playSong(s); }
+    if (dx >= 80) { const s = results[+row.dataset.i].s; if (navigator.vibrate) navigator.vibrate(15); if (now && !audio.paused && !s.parts.includes(now.part)) queueAdd(s); else playSong(s); }
   };
   list.addEventListener('pointerup', end); list.addEventListener('pointercancel', end);
   let swipedAt = 0;   // the tap that ends a swipe doesn't also open the row
@@ -12875,6 +12988,8 @@ $('#rowMenu').addEventListener('click', e => {
     renderTabs(); if (collection === '__fav') search(); else render();
   } else if (b.dataset.m === 'dl') toggleDownload(s);
   else if (b.dataset.m === 'live') sendToLive(s);
+  else if (b.dataset.m === 'pladd') { const bb = document.querySelector('#list .song.sel .dl.more') || b; setTimeout(() => playlistAdd(s, bb), 0); }
+  else if (b.dataset.m === 'qadd') queueAdd(s);
   else if (b.dataset.m === 'known') setKnownSong(s, !isKnown(s));
   else if (b.dataset.m === 'tune') showTuneMates(s);
   else if (b.dataset.m === 'share') openShareSong(s);
@@ -13306,7 +13421,7 @@ function updateShiftLabel(semis) {
   const k = songKeyState(now.song);
   $('#nowSub').textContent = `${now.part.part} · ${now.song.collection}` + (semis ? ` · in ${k.label} (${semis > 0 ? '+' : '−'}${Math.abs(semis)})` : '') + verseNote();
 }
-function verseNote() { const n = now ? versesOf(now.song) : 0; return repeatMode === 'verses' && n > 1 ? ` · verse ${verseNo} of ${n}` : ''; }
+function verseNote() { const n = now ? (cycTimes(now.song) || versesOf(now.song)) : 0; return versePlay() && n > 1 ? ` · ${cycTimes(now.song) ? 'time' : 'verse'} ${verseNo} of ${n}` : ''; }
 function refreshSub() { if (now) updateShiftLabel(shiftSemis(now.song)); }
 // ------------------------------------------------------------------ pitch pipe tool
 $('#pipeBtnIcon').outerHTML = PIPE_ICON;
