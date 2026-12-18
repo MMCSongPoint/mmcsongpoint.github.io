@@ -239,6 +239,7 @@
   .swipebg { position: absolute; left: 0; right: 0; z-index: 0; background: var(--accent); color: var(--accent-ink); display: flex; align-items: center; gap: 8px; padding-left: 18px; font-weight: 600; pointer-events: none; }
   html:not(.listen) #list .song { touch-action: pan-y; }
   /* the song's name opens its music; a tap on the card's empty space shows more about it; ⋮ is its menu */
+  .song .info .title { width: fit-content; max-width: 100%; }   /* only the name itself opens the music: the space beside it opens the card */
   .song.hasmusic .info .title { cursor: pointer; }
   .song .info { cursor: default; }
   .song [data-act=sheet], .song .info { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
