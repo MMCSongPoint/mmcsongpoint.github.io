@@ -413,7 +413,7 @@ function activityStats_() {
 }
 
 // ------------------------------------------------------------------ request handling
-function doGet() { return json_({ ok: true, app: 'MMC SongPoint server', version: 133 }); }
+function doGet() { return json_({ ok: true, app: 'MMC SongPoint server', version: 134 }); }
 
 function doPost(e) {
   var d;
@@ -438,6 +438,15 @@ function handle_(d) {
   if (a === 'listByLink') return listByLink_(d);   // a link someone sent: anyone can see that list
   // the shareable listening page (…/?listen): no account, it only needs to know which MIDI files are approved
   if (a === 'midiApproved') return { ok: true, reviewed: mp3Reviewed_() };
+  // …and the hymnals' scores (SFP, Zion's Praises, Christian Hymnal), shown with the music: not ones marked copyrighted
+  if (d.listen && a === 'scoresIndex') return scoresIndex_({});
+  if (d.listen && a === 'scoreXml') {
+    var bk = String(d.book || ''), no = String(d.num || '').replace(/^0+/, '');
+    if (!/^(sfp|zp|ch)$/.test(bk)) return { ok: false, error: 'Not available here.' };
+    var ix = scoresIndex_({}), cr = (ix.copyright || []).filter(function (r) { return String(r.book).toLowerCase().replace(/[^a-z]/g, '').replace(/^(songsoffaithandpraise)$/, 'sfp').replace(/^zions?praises$/, 'zp').replace(/^christianhymnal$/, 'ch') === bk && r.no === no && /^(yes|likely|copyright)/i.test(String(r.status || '')); });
+    if (cr.length) return { ok: false, error: 'Not available here.' };
+    return scoreXml_({ book: bk, num: no, mod: d.mod });
+  }
 
   var me = checkToken_(d.token);
   if (!me) return { ok: false, error: 'Please sign in again.', signedOut: true };
