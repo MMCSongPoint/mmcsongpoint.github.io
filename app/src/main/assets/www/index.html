@@ -3792,11 +3792,11 @@ function playlistAdd(s, btn) {   // the ⋮ menu's "Add to Playlist": which one
     + `<button data-pl="new"><span class="ic">＋</span>New Playlist…</button>`;
   m.classList.add('show'); placeRowMenu(btn); playlistAdd.song = s;
 }
-$('#rowMenu').addEventListener('click', e => {
+$('#rowMenu').addEventListener('click', async e => {
   const b = e.target.closest('[data-pl]'), s = playlistAdd.song; if (!b || !s) return;
   closeRowMenu(); playlistAdd.song = null;
   const L = playlists(); let pl;
-  if (b.dataset.pl === 'new') { const name = (prompt('Name the new playlist') || '').trim(); if (!name) return; pl = { id: 'p' + Date.now().toString(36), name, keys: [], plays: 'all' }; L.push(pl); }
+  if (b.dataset.pl === 'new') { const name = (await askText('Name the new playlist', '', 'Sunday favorites') || '').trim(); if (!name) return; pl = { id: 'p' + Date.now().toString(36), name, keys: [], plays: 'all' }; L.push(pl); }
   else pl = L.find(x => x.id === b.dataset.pl);
   if (!pl) return;
   if (pl.keys.includes(s.key)) return toast(`${s.title} is already in ${pl.name}`);
@@ -3825,20 +3825,20 @@ function renderPlaylists() {
       : '<div class="vmsg" style="padding:12px">No songs yet: use a song\'s ⋮ menu › Add to Playlist.</div>')
     + `<div style="display:flex;gap:6px;margin-top:10px"><button class="pbtn ghost" id="plRename">Rename</button><button class="pbtn ghost" id="plDelete">Delete Playlist</button></div>`;
 }
-$('#plPanel').addEventListener('click', e => {
+$('#plPanel').addEventListener('click', async e => {
   const t = e.target, L = playlists(), pl = plOpen && L.find(x => x.id === plOpen), d = k => t.closest('[' + k + ']') && t.closest('[' + k + ']').getAttribute(k);
   if (d('data-pl-play')) { const x = L.find(y => y.id === d('data-pl-play')); if (x) playPlaylist(x); return; }
-  if (t.id === 'plNew') { const name = (prompt('Name the new playlist') || '').trim(); if (!name) return; const x = { id: 'p' + Date.now().toString(36), name, keys: [], plays: 'all' }; L.push(x); savePlaylists(L); plOpen = x.id; renderPlaylists(); return; }
+  if (t.id === 'plNew') { const name = (await askText('Name the new playlist', '', 'Sunday favorites') || '').trim(); if (!name) return; const x = { id: 'p' + Date.now().toString(36), name, keys: [], plays: 'all' }; L.push(x); savePlaylists(L); plOpen = x.id; renderPlaylists(); return; }
   if (d('data-pl-open')) { plOpen = d('data-pl-open'); renderPlaylists(); return; }
   if (!pl) return;
   if (d('data-pl-times')) {
-    let v = d('data-pl-times'); if (v === 'n') { v = parseInt(prompt('How many times should each song play? (Each time sings the next verse.)', '4'), 10); if (!(v > 0)) return; } else if (v !== 'all') v = +v;
+    let v = d('data-pl-times'); if (v === 'n') { v = parseInt(await askText('How many times should each song play? (Each time sings the next verse.)', '4'), 10); if (!(v > 0)) return; } else if (v !== 'all') v = +v;
     pl.plays = v; savePlaylists(L); if (cycQ && cycQ.id === pl.id) cycQ.plays = v; renderPlaylists(); return;
   }
   if (d('data-pl-from') !== null && t.closest('[data-pl-from]')) { playPlaylist(pl, +d('data-pl-from')); return; }
   if (t.closest('[data-pl-mv]')) { const i = +d('data-pl-mv'), j = i + +t.closest('[data-pl-mv]').dataset.d; [pl.keys[i], pl.keys[j]] = [pl.keys[j], pl.keys[i]]; savePlaylists(L); renderPlaylists(); return; }
   if (t.closest('[data-pl-rm]')) { pl.keys.splice(+d('data-pl-rm'), 1); savePlaylists(L); renderPlaylists(); return; }
-  if (t.id === 'plRename') { const name = (prompt('Rename the playlist', pl.name) || '').trim(); if (name) { pl.name = name; savePlaylists(L); renderPlaylists(); } return; }
+  if (t.id === 'plRename') { const name = (await askText('Rename the playlist', pl.name) || '').trim(); if (name) { pl.name = name; savePlaylists(L); renderPlaylists(); } return; }
   if (t.id === 'plDelete') { if (!confirm(`Delete the playlist ${pl.name}?`)) return; savePlaylists(L.filter(x => x !== pl)); plOpen = null; renderPlaylists(); }
 });
 $('#plBack').onclick = () => { if (plOpen) { plOpen = null; renderPlaylists(); } else closePanel('plPanel'); };   // the queue started by a song list's "Play all"
@@ -7515,7 +7515,7 @@ async function prAddPick(fresh) {
   if (c === 'prayer') { if (!pr.songs.some(x => x.prayer)) prayerRefresh(false); return prayerBox(); }
   if (c === 'file') { prFresh = fresh; $('#prFile').value = ''; $('#prFile').click(); }
   else if (c === 'link') {
-    const url = prompt('Paste the Google Slides (or Google Drive) link:', ''); if (!url) return;
+    const url = await askText('Paste the Google Slides (or Google Drive) link:', ''); if (!url) return;
     if (fresh) { if (pr) return; prBegin(); }
     const m = url.match(/\/(?:presentation\/d|file\/d)\/([\w-]{20,})/) || url.match(/[?&]id=([\w-]{20,})/) || url.trim().match(/^([\w-]{25,})$/);
     if (!m) return toast('That doesn\'t look like a Google Slides link', 4000);
@@ -8931,7 +8931,7 @@ $('#noteLink').onclick = async () => {
     let ok = false;
     try { await navigator.clipboard.writeText(text); ok = true; } catch {}
     if (!ok) { const t = Object.assign(document.createElement('textarea'), { value: text }); document.body.appendChild(t); t.select(); try { ok = document.execCommand('copy'); } catch {} t.remove(); }
-    if (ok) toast('Link copied. Paste it into a text, WhatsApp or email.', 4000); else prompt('Copy this link:', url);
+    if (ok) toast('Link copied. Paste it into a text, WhatsApp or email.', 4000); else askText('Copy this link:', url);
   } else if (c === 'mail') window.open(`mailto:?subject=${encodeURIComponent(title)}&body=${encodeURIComponent(text)}`, '_blank');
   else if (c === 'wa') window.open(`https://wa.me/?text=${encodeURIComponent(text)}`, '_blank');
   else if (c === 'share') navigator.share({ title, text: title, url }).catch(() => {});
@@ -11322,7 +11322,7 @@ $('#usersList').addEventListener('click', async e => {
   }
   try {
     if (b.dataset.a === 'rename') {
-      const to = (prompt(`New username for ${name} (letters, numbers, dots or dashes):`, username) || '').trim().toLowerCase();
+      const to = (await askText(`New username for ${name} (letters, numbers, dots or dashes):`, username) || '').trim().toLowerCase();
       if (!to || to === username) return;
       if (!/^[a-z0-9][a-z0-9._-]{1,29}$/.test(to)) return toast('Usernames use 2–30 letters, numbers, dots or dashes', 4000);
       const r = await api('renameUser', { username, newUsername: to });
@@ -13735,7 +13735,7 @@ function ssBooks() {
 }
 $('#ssBook').onchange = async () => {
   if ($('#ssBook').value !== '__new') return;
-  const name = (prompt('Name for the new list (it\'s for your church, like “Worship Team” or “Youth”):', '') || '').trim();
+  const name = (await askText('Name for the new list (it\'s for your church, like “Worship Team” or “Youth”):', '') || '').trim();
   if (!name) { ssBooks(); return; }
   try {
     const r = await api('importListCreate', { name });
@@ -14645,6 +14645,19 @@ function choose(title, text, buttons, opts = {}) {
     $('#choiceBox').onclick = e => { if (e.target.id === 'choiceBox') done('cancel'); };
     $('#choiceBox').classList.add('show');
   });
+}
+// In-app text box (window.prompt() does nothing in the Android and Windows apps): resolves with the text, or null
+async function askText(title, def = '', placeholder = '') {
+  let inp = $('#choiceInput');
+  if (!inp) { inp = Object.assign(document.createElement('input'), { id: 'choiceInput', type: 'text', autocomplete: 'off' });
+    inp.style.cssText = 'width:100%;box-sizing:border-box;margin:10px 0 4px;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--bg);color:var(--text);font:inherit';
+    $('#choiceChecks').before(inp); }
+  inp.hidden = false; inp.value = def; inp.placeholder = placeholder;
+  inp.onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); $('#choiceBtns [data-i="0"]').click(); } else if (e.key === 'Escape') choose.pending && choose.pending(); };
+  setTimeout(() => { inp.focus(); inp.select(); }, 60);
+  const v = await choose(title, '', [{ label: 'OK', value: 'ok', primary: true }, { label: 'Cancel', value: 'cancel' }]);
+  inp.hidden = true; inp.blur();
+  return v === 'ok' ? inp.value : null;
 }
 $('#noteSlides').onclick = async () => {
   const n = editing; if (!n) return;
