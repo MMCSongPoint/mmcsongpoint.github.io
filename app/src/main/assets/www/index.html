@@ -3640,6 +3640,7 @@ function playTrack(song, part, keepTime = false, autoplay = true) {
   const t = keepTime ? audio.currentTime : 0, resume = autoplay && (!keepTime || !audio.paused);
   const newSong = !now || now.song !== song;
   now = { song, part };
+  { const qm = $('#rowMenu'); if (newSong && qm.classList.contains('show') && qm.querySelector('[data-q="go"]')) showQueue($('#qBtn')); }   // the open queue follows the song
   if (!N || !N.localUrl(part.id)) { if (!navigator.onLine) { toast('You\'re offline and this song isn\'t saved'); } }
   if ((shift || shiftSemis(song)) && !part.midi) audio.crossOrigin = 'anonymous';
   pendingPlay = !!resume; loadRetries = 0; relayTried = false; clearTimeout(retryTimer);
@@ -3769,13 +3770,27 @@ function showQueue(btn) {
   const m = $('#rowMenu');
   m.innerHTML = `<div class="qhead">${cycQ.id ? 'Playlist: ' + esc(cycQ.name) : 'The queue'} · ${cycQ.songs.length} song${cycQ.songs.length === 1 ? '' : 's'} · plays round and round</div>`
     + cycQ.songs.map((x, i) => `<div class="qrow"><button data-q="go" data-i="${i}"${now && now.song === x ? ' class="qnow"' : ''}><span class="ic">${now && now.song === x ? '▶' : i + 1}</span>${esc(x.title)}</button>${now && now.song === x ? '' : `<button class="qx" data-q="rm" data-i="${i}" aria-label="Take out">✕</button>`}</div>`).join('')
+    + (cycQ.id ? '' : `<button data-q="savepl"><span class="ic">♫</span>Save as Playlist…</button>`)
+    + (auth.token && !isGuest() && !isVisitor() ? `<button data-q="savelist"><span class="ic">☰</span>Save as Song List…</button>` : '')
     + `<button data-q="clear"><span class="ic">⏹</span>${cycQ.id ? 'Stop the Playlist' : 'Clear the Queue'}</button>`;
   m.classList.add('show'); placeRowMenu(btn);
 }
 $('#qBtn').onclick = e => { e.stopPropagation(); showQueue($('#qBtn')); };
-$('#rowMenu').addEventListener('click', e => {
+$('#rowMenu').addEventListener('click', async e => {
   const b = e.target.closest('[data-q]'); if (!b || !cycQ) return;
   const i = +b.dataset.i, x = cycQ.songs[i];
+  if (b.dataset.q === 'savepl') {   // the queue becomes a playlist (and keeps playing as it)
+    closeRowMenu(); const q = cycQ, name = ((await askText('Name the new playlist', '', 'Sunday favorites')) || '').trim(); if (!name || !q) return;
+    const L = playlists(), pl = { id: 'p' + Date.now().toString(36), name, keys: q.songs.map(y => y.key), plays: q.plays || 'all' };
+    L.push(pl); savePlaylists(L); if (cycQ === q) { q.id = pl.id; q.name = name; }
+    toast(`Saved as the playlist “${name}” (${pl.keys.length} song${pl.keys.length === 1 ? '' : 's'})`); return;
+  }
+  if (b.dataset.q === 'savelist') {   // a new song list with the queue's songs: opens for a title and date, then Save
+    closeRowMenu();
+    openNote({ id: uid(), title: cycQ.id ? cycQ.name : 'Song list', date: today(), songs: cycQ.songs.map(songRef), text: '', version: 0,
+      created: Date.now(), updated: Date.now(), leader: userName() }, true);
+    return;
+  }
   if (b.dataset.q === 'go' && x) { closeRowMenu(); verseNo = 1; playTrack(x, pickPart(x)); }
   else if (b.dataset.q === 'rm' && x) { cycQ.songs.splice(i, 1); updatePlayerMode(); if (cycQ.songs.length) showQueue($('#qBtn')); else closeRowMenu(); }
   else if (b.dataset.q === 'clear') { closeRowMenu(); const keep = now && now.song; cycQ = null; queue = keep ? [keep] : []; playAllQueue = null; updatePlayerMode(); toast('The queue is cleared: this song plays on its own'); }
