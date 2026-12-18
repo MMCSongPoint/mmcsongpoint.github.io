@@ -5492,7 +5492,8 @@ function renderPerfBar() {
     text = `<b>Following ${esc(perf.hostName)}</b> · ${esc(perf.code)}${how}`;
     btns = (perf.following ? '' : '<button class="on" data-p="follow">Follow Leader</button>')
       + (perf.last && perf.last.presenter ? (viewSlides ? '' : `<button class="${followSlides ? 'on' : ''}" data-p="slides" title="Scroll my chords to the words on the screen">Sync w/ Slides${followSlides ? ' ✓' : ''}</button>`)
-        + `<button data-p="view" title="${viewSlides ? 'Back to the chords' : 'Show the slides instead of the chords'}">${viewSlides ? 'Show Chords' : 'View Slides'}</button>` : '')
+        + `<button data-p="view" title="${viewSlides ? 'Back to the chords' : 'Show the slides instead of the chords'}">${viewSlides ? 'Show Chords' : 'View Slides'}</button>`
+        + (viewSlides && perf.last.eng && perf.last.song && (songIndex.get(perf.last.song) || {}).chords && songIndex.get(perf.last.song).chords.length ? `<button class="${scChordsOn ? 'on' : ''}" data-p="mchords" title="The chord sheet's chords over the music">Chords on Music${scChordsOn ? ' ✓' : ''}</button>` : '') : '')
       + `<button data-p="reconnect" title="${perfOnline() ? 'Connected' : 'Not connected'}"><i class="pdot ${perfOnline() ? 'ok' : 'bad'}"></i>Reconnect</button>`
       + '<button data-p="leave">Leave</button>';
   }
@@ -5529,6 +5530,7 @@ $('#perfBar').addEventListener('click', async e => {
   else if (b.dataset.p === 'qr') showJoinQr();
   else if (b.dataset.p === 'follow') perfFollow();
   else if (b.dataset.p === 'reconnect') perfReconnect();
+  else if (b.dataset.p === 'mchords') { scChordsOn = !scChordsOn; store.set('scoreChords', scChordsOn); pipKey = ''; renderPerfBar(); perfSlideView(perf && perf.last); }
   else if (b.dataset.p === 'view') { viewSlides = !viewSlides; store.set('viewSlides', viewSlides); renderPerfBar(); perfSlideView(perf && perf.last); }
   else if (b.dataset.p === 'slides') { followSlides = !followSlides; store.set('followSlides', followSlides); renderPerfBar(); if (followSlides && perf && perf.last) { perf.slideLine = -1; perf.slideBlock = -1; perfFollowSlide(perf.last); } toast(followSlides ? 'Your chords follow the slides' : 'You scroll your own chords', 1800); }
 });
@@ -7712,6 +7714,8 @@ $('#notePresentEng').onclick = () => presentList(editing.songs.map(r => songInde
 let followSlides = store.get('followSlides', true);
 // ---- musicians / singers: "View Slides" shows the slide that's on the projector, full screen, instead of the chords
 let viewSlides = store.get('viewSlides', false), pipKey = '';
+// a follower viewing the slides: the drawn music with the chord sheet's chords over it (the Music tab's Chords setting)
+const perfMusicChords = s => !!(scChordsOn && s && s.chords && s.chords.length && hasScoreFor(s));
 function perfSlideView(st) {
   const box = $('#slidePip');
   const on = viewSlides && perf && perf.role === 'guest' && st && st.presenter && !st.chordsOnly && $('#viewer').classList.contains('show');
@@ -7721,6 +7725,15 @@ function perfSlideView(st) {
   const s = st.deckId ? Object.assign(deckItem(st.deckId, st.deckTitle), { split: st.deckSplit || 0 }) : songIndex.get(st.song), msg = t => { box.querySelector('img').style.display = 'none'; const m = box.querySelector('.spmsg'); m.textContent = t; m.style.display = ''; };
   const key = [st.song, st.slideIdx, st.blank, st.pic ? st.pic.length + st.pic.slice(-24) : ''].join('|'); if (key === pipKey) return; pipKey = key;
   if (st.blank) return msg('Screen is blank');
+  if (st.eng && s && perfMusicChords(s)) {   // drawn music with chords over it: drawn here, in the leader's key, the same slide
+    const kb = scoreBase(s), sh = st.keyP != null && kb != null ? (((st.keyP - kb) % 12 + 12) % 12 > 6 ? ((st.keyP - kb) % 12 + 12) % 12 - 12 : ((st.keyP - kb) % 12 + 12) % 12) : prEngShift(s);
+    const pic = st.pic; if (!box.querySelector('img').getAttribute('src')) msg('Adding the chords…');
+    prEngDeck(s, sh, true).then(d => {
+      if (pipKey !== key) return; const src = d && d.imgs[st.slideIdx ?? st.slideNo ?? 0]; if (!src) throw 0;
+      const img = box.querySelector('img'); img.src = src; img.style.display = ''; box.querySelector('.spmsg').style.display = 'none';
+    }).catch(() => { if (pipKey !== key || !pic) return; const img = box.querySelector('img'); img.src = pic; img.style.display = ''; box.querySelector('.spmsg').style.display = 'none'; });
+    return;
+  }
   if (st.pic) { const img = box.querySelector('img'); img.src = st.pic; img.style.display = ''; box.querySelector('.spmsg').style.display = 'none'; return; }   // pictures / still speaker slides: sent along
   if (st.liveDeck) return msg(st.media ? `${st.media === 'video' ? 'A video' : st.media === 'audio' ? 'Music' : 'Pictures'} on the main screen: ${st.deckTitle || ''}` : `${st.deckTitle || 'The speaker\'s slides'} are on the main screen`);
   if (!s || !prFile(s)) return msg(s ? `No slides for “${s.title}”` : '');
@@ -10997,7 +11010,7 @@ function scSylAlign(raw, onAt) {
 // ---- Chords over the music (the Music tab's Chords button): the song's chord sheet, each chord put over the note whose
 // word it's on in the sheet. The sheet's words and the score's are lined up letter by letter (so a word spelled or split a
 // little differently still lines up); the chords are written in the score's own key, and move with it when the key changes.
-let scChordsOn = store.get('scoreChords', false);
+var scChordsOn = store.get('scoreChords', false);   // (var: the follow bar can ask before this line has run)
 $('#vScChords').onclick = () => { scChordsOn = !scChordsOn; store.set('scoreChords', scChordsOn); if (viewing && vSheet === 'Score') scoreShow(viewing); };
 async function scChartFor(s) {
   const t = await loadChordText(s.chords[0]); const chart = parseChordPro(t);
@@ -11145,11 +11158,11 @@ async function scoreFetch(s, k, cache, url) {
   try { if (cache) await cache.put(url, new Response(r.xml, { headers: { 'Content-Type': 'text/xml', 'x-at': String(Date.now()), 'x-mod': mod } })); } catch {}
   return r.xml;
 }
-function prEngDeck(s, shift = prEngShift(s)) {
-  const ck = s.key + '|' + shift + (store.get('engDark', false) ? '|dark' : ''); if (engDecks.has(ck)) return engDecks.get(ck);
+function prEngDeck(s, shift = prEngShift(s), chords = false) {   // chords: the chord sheet's chords over the music (a follower's own copy, not the wall)
+  const ck = s.key + '|' + shift + (store.get('engDark', false) ? '|dark' : '') + (chords ? '|ch' : ''); if (engDecks.has(ck)) return engDecks.get(ck);
   const p = (async () => {
-    const xml = await scoreXmlFor(s), tk = await verovioLib(), font = await prEngFont();
-    const d = await engSlides(tk, xml, shift, font, engHead(s)); if (!d.imgs.length) throw new Error('The engraver couldn\'t read this score');
+    const xml = await scoreXmlFor(s), tk = await verovioLib(), font = await prEngFont(), chart = chords ? await scChartFor(s) : null;
+    const d = await engSlides(tk, xml, shift, font, engHead(s), '', chart); if (!d.imgs.length) throw new Error('The engraver couldn\'t read this score');
     return d;
   })();
   engDecks.set(ck, p); p.catch(() => engDecks.delete(ck)); return p;
@@ -11230,7 +11243,7 @@ function engBreaks(n) {
   return [...Array(L)].map((_, i) => Math.round(i * n / L));
 }
 let engFifths = 0;
-function engSvgs(tk, xml, verse, shift, from, to, mine = '', vnum = 0, cut = null) {
+function engSvgs(tk, xml, verse, shift, from, to, mine = '', vnum = 0, cut = null, chart = null) {
   const raw = new DOMParser().parseFromString(xml, 'text/xml'); if (cut) engPickCut(raw, cut.k, cut.at, cut.keep);
   // a slide that starts partway through the song (the chorus): its first measure's notes before the first sung word
   // (the end of the verse: its last chord, held over from the measure before) aren't shown; it starts with its pickup
@@ -11242,6 +11255,7 @@ function engSvgs(tk, xml, verse, shift, from, to, mine = '', vnum = 0, cut = nul
       n.setAttribute('print-object', 'no'); [...n.getElementsByTagName('notations')].forEach(x => x.parentNode.removeChild(x)); [...n.getElementsByTagName('tie')].forEach(x => x.parentNode.removeChild(x)); }); }
   }
   const doc = ShapeMusic.hymnal(raw, { verse, mine, color: '#d32f2f' });
+  if (chart) try { scAddChords(doc, chart, verse); } catch {}   // chords over the music (a follower's own view)
   if (vnum) {   // the verse's number, in front of its first word ("1. Shall")
     const p1 = doc.getElementsByTagName('part')[0], ms = p1 ? [...p1.children].filter(e => e.nodeName === 'measure').slice(from, to + 1) : [];
     find: for (const m of ms) for (const l of m.getElementsByTagName('lyric')) { const t = l.getElementsByTagName('text')[0]; if (t && t.textContent.trim()) { t.textContent = vnum + '. ' + t.textContent; break find; } }
@@ -11293,7 +11307,7 @@ function engSvgs(tk, xml, verse, shift, from, to, mine = '', vnum = 0, cut = nul
     if (lines <= br.length || tries >= 4) break;
   }
   const fifths = engFifths = ShapeMusic.meiFifths(tk.getMEI()), attr = id => tk.getElementAttr(id);
-  let out = '', onAt = null; for (let i = 1; i <= tk.getPageCount(); i++) { let raw = tk.renderToSVG(i); if ((raw.match(/class="verse"/g) || []).length > 1) { onAt = onAt || scOnsets(tk); raw = scSylAlign(raw, onAt); } out += ShapeMusic.shapeSvg(raw, attr, fifths); }   // (words on the same beat lined up)
+  let out = '', onAt = null; for (let i = 1; i <= tk.getPageCount(); i++) { let raw = tk.renderToSVG(i); if (chart) raw = scHarmGlyphs(raw); if ((raw.match(/class="verse"/g) || []).length > 1) { onAt = onAt || scOnsets(tk); raw = scSylAlign(raw, onAt); } out += ShapeMusic.shapeSvg(raw, attr, fifths); }   // (words on the same beat lined up)
   if (!all) { try { tk.select({}); } catch {} }
   return out;
 }
@@ -11357,13 +11371,13 @@ function engPages(pieces, font, head = null) {
     return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(page.replace(/&nbsp;/g, '&#160;'));
   });
 }
-async function engSlides(tk, xml, shift, font, head = null, mine = '') {
+async function engSlides(tk, xml, shift, font, head = null, mine = '', chart = null) {
   const { nV, nums, chorus, pickAt } = engParts(xml), last = nums.length - 1, list = [];
   const pk = chorus > 0 && pickAt > 0;   // the chorus starts with a pickup inside the verse's last measure
-  const chorusPieces = chorus > 0 ? engCut(engSvgs(tk, xml, 1, shift, pk ? chorus - 1 : chorus, last, mine, 0, pk ? { k: chorus - 1, at: pickAt, keep: 'chorus' } : null)) : [];
+  const chorusPieces = chorus > 0 ? engCut(engSvgs(tk, xml, 1, shift, pk ? chorus - 1 : chorus, last, mine, 0, pk ? { k: chorus - 1, at: pickAt, keep: 'chorus' } : null, chart)) : [];
   for (let v = 1; v <= nV; v++) {
     const label = nV > 1 || chorus > 0 ? 'Verse ' + v : '';
-    for (const p of engCut(engSvgs(tk, xml, v, shift, 0, chorus > 0 ? chorus - 1 : last, mine, nV > 1 ? v : 0, pk ? { k: chorus - 1, at: pickAt, keep: 'verse' } : null))) list.push({ p, label });
+    for (const p of engCut(engSvgs(tk, xml, v, shift, 0, chorus > 0 ? chorus - 1 : last, mine, nV > 1 ? v : 0, pk ? { k: chorus - 1, at: pickAt, keep: 'verse' } : null, chart))) list.push({ p, label });
     chorusPieces.forEach((p, i) => list.push({ p: i ? p : Object.assign({}, p, { tag: 'Chorus' }), label: 'Chorus' }));
   }
   const imgs = engPages(list.map(x => x.p), font, head);
