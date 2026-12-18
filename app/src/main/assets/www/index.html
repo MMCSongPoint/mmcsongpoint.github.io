@@ -1122,7 +1122,10 @@
   @keyframes aiprog { 0% { left: -35%; } 100% { left: 100%; } }
   table.aidone { width: 100%; border-collapse: collapse; font-size: 14px; margin-bottom: 8px; } table.aidone th { text-align: left; font-weight: 600; color: var(--muted); font-size: 12px; padding: 4px 8px; }
   table.aidone td { padding: 6px 8px; border-top: 1px solid var(--line, rgba(127,127,127,.25)); } table.aidone td:nth-child(n+2), table.aidone th:nth-child(n+2) { text-align: right; white-space: nowrap; }
-  #saBox { display: none; } #sheet.sa > :not(h3):not(#saBox) { display: none !important; } #sheet.sa #saBox { display: block; }
+  .sstabs { display: flex; gap: 6px; margin: 0 0 12px; } .sstabs button { flex: 1; padding: 8px; border-radius: 10px; border: 1px solid var(--line); background: var(--row); color: inherit; font: inherit; font-weight: 600; }
+  .sstabs button.on { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+  #saBox, #adBox { display: none; } #sheet.sa > :not(h3):not(#saBox) { display: none !important; } #sheet.sa #saBox { display: block; }
+  #sheet.ad > :not(h3):not(#adBox) { display: none !important; } #sheet.ad #adBox { display: block; }
   .sheet { position: fixed; left: 0; right: 0; bottom: 0; background: var(--panel); border-radius: 18px 18px 0 0; padding: 18px 18px calc(22px + env(safe-area-inset-bottom)); z-index: 71; transform: translateY(110%); transition: transform .2s; max-width: 900px; margin: 0 auto; max-height: calc(100vh - 44px - env(safe-area-inset-top)); max-height: calc(100dvh - 44px - env(safe-area-inset-top)); overflow-y: auto; overscroll-behavior: contain; box-sizing: border-box; }
   .sheet.show { transform: none; }
   .sheet h3 { margin: 0 0 4px; font-size: 18px; }
@@ -1373,10 +1376,11 @@
 <div class="panel" id="aiPanel">
   <div class="phead">
     <button class="icon" data-close="aiPanel" aria-label="Back"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M15 5l-7 7 7 7"/></svg></button>
-    <h2>Scores from Sheet Music</h2>
+    <h2>SongSelect Import and Scores</h2>
     <button class="icon" id="aiReload" aria-label="Check again" title="Check again" style="margin-left:auto"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M20 12a8 8 0 1 1-2.3-5.6M20 4v5h-5"/></svg></button>
   </div>
   <div class="pbody">
+    <div class="sstabs"><button data-sstab="import">Import from SongSelect</button><button class="on" data-sstab="scores">Scores from Sheet Music</button></div>
     <p class="m" style="margin-top:0">Claude reads a song's sheet music (the SongSelect vocal sheet) and writes it out as a score, with a MIDI file made from it. Songs imported from SongSelect get one by themselves. It takes a few minutes; each one waits here as a draft until you check it and approve it.</p>
     <div id="aiKeyBox"></div>
     <div id="aiPrev"></div>
@@ -1422,9 +1426,10 @@
 <div class="panel" id="ssPanel">
   <div class="phead">
     <button class="icon" data-close="ssPanel" aria-label="Back"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M15 5l-7 7 7 7"/></svg></button>
-    <h2>Import from SongSelect</h2>
+    <h2>SongSelect Import and Scores</h2>
   </div>
   <div class="pbody">
+    <div class="sstabs"><button class="on" data-sstab="import">Import from SongSelect</button><button data-sstab="scores">Scores from Sheet Music</button></div>
     <p class="m" style="margin-top:0">On <a href="https://songselect.ccli.com/" target="_blank" rel="noopener">SongSelect</a>, find the song and download its <b>ChordPro</b> chord sheet, the <b>Vocal Sheet</b> PDF and the <b>Lyrics</b>. Drop the files here (several songs at once is fine). The chord sheet and sheet music are filed, and the song appears in the app. Its slides are made afterwards (the music, a verse at a time, like the Worship Team slides) and show up once they're ready; they start <b>not approved</b>, so check them before they go on the wall.</p>
     <label class="ssdrop" id="ssDrop"><input type="file" id="ssFiles" multiple accept=".txt,.cho,.chordpro,.chopro,.pro,.pdf,.png,.jpg,.jpeg" hidden><b>Drop SongSelect files here</b><small>or tap to choose them (sheet music may also be a PNG or JPG picture)</small></label>
     <div id="ssList"></div>
@@ -1915,14 +1920,18 @@
 <div class="sheet" id="sheet">
   <h3>Settings</h3>
   <p id="acctLine" style="margin:0 0 4px"></p>
-  <button class="act" id="usersBtn">Manage Users</button>
-  <button class="act" id="logoBtn" style="display:none">Church Logo</button>
+  <button class="act" id="adBtn" style="display:none">Admin ›</button>
   <button class="act" id="saBtn" style="display:none">Super Admin ›</button>
-  <button class="act" id="ssBtn" style="display:none">Import from SongSelect</button>
-  <button class="act" id="aiBtn" style="display:none">Scores from Sheet Music (Claude)</button>
   <button class="act" id="sharedBtn" style="display:none">Songs Shared with Me</button>
+  <div id="adBox">
+    <button class="act" id="adBack">‹ Settings</button>
+    <button class="act" id="usersBtn">Manage Users</button>
+    <button class="act" id="logoBtn" style="display:none">Church Logo</button>
+    <button class="act" id="ssBtn" style="display:none">SongSelect Import and Scores</button>
+  </div>
   <div id="saBox">
     <button class="act" id="saBack">‹ Settings</button>
+    <button class="act" id="saReviewBtn">Review Slides</button>
     <button class="act" id="churchesBtn" style="display:none">Churches</button>
     <button class="act" id="appUseBtn">App Usage (Who Uses the App)</button>
     <button class="act" id="recordsBtn">Usage Records (Delete Entries)</button>
@@ -8195,7 +8204,12 @@ $('#engDark').onchange = e => {   // drawn music: white on black, or black on wh
 $('#lidAwake').onchange = e => { if (DESK && DESK.lid) DESK.lid(e.target.checked); toast(e.target.checked ? 'During a slideshow, closing the laptop lid won\'t put it to sleep' : 'Closing the lid works as usual again', 3500); };
 $('#projScreen').onchange = e => { if (DESK) DESK.setProjector(e.target.value); toast(e.target.value ? 'The slideshow opens on that screen' : 'The slideshow opens on the other screen', 2500); };
 function openSheet() { deskSheet(); saShow(false); updateSheet(); $('#sheet').classList.add('show'); $('#sheetBg').classList.add('show'); }
-function saShow(on) { $('#sheet').classList.toggle('sa', on); $('#sheet h3').textContent = on ? 'Super Admin' : 'Settings'; if (on) $('#sheet').scrollTop = 0; }
+function saShow(on) { $('#sheet').classList.remove('ad'); $('#sheet').classList.toggle('sa', on); $('#sheet h3').textContent = on ? 'Super Admin' : 'Settings'; if (on) $('#sheet').scrollTop = 0; }
+function adShow(on) { $('#sheet').classList.remove('sa'); $('#sheet').classList.toggle('ad', on); $('#sheet h3').textContent = on ? 'Admin' : 'Settings'; if (on) $('#sheet').scrollTop = 0; }
+$('#adBtn').onclick = () => adShow(true); $('#adBack').onclick = () => adShow(false);
+$('#saReviewBtn').onclick = () => { closeSheet(); openReviewSlides(); };
+// the CCLI number lives in the Admin section
+$('#adBox').appendChild($('#ccliRow'));
 $('#saBtn').onclick = () => saShow(true); $('#saBack').onclick = () => saShow(false);
 function closeSheet() { $('#sheet').classList.remove('show'); $('#sheetBg').classList.remove('show'); }
 function updateSheet() {
@@ -9300,12 +9314,11 @@ function renderWelcome() {
   $('#acctLine').textContent = auth.user ? `Signed in as ${auth.user.name} (${auth.user.username})${church && church.name ? ' · ' + church.name : ''}${auth.user.super ? ' · Super Admin' : auth.user.admin ? ' · Admin' : ''}${auth.user.guest ? ' · Guest' : ''}` : '';
   document.body.classList.toggle('guest', isGuest());
   document.body.classList.toggle('visitor', isVisitor() || visitorEnded);
-  $('#usersBtn').style.display = isAdmin() ? '' : 'none';
+  $('#usersBtn').style.display = isAdmin() ? '' : 'none'; $('#adBtn').style.display = isAdmin() ? '' : 'none';
   $('#ccliRow').style.display = isAdmin() ? 'flex' : 'none'; if (document.activeElement !== $('#ccliIn')) $('#ccliIn').textContent = appSettings.ccli || '';
   $('#checkBtn').style.display = isSuper() ? '' : 'none';
-  $('#dReviewSlides').hidden = !isLibAdmin();
+  $('#dReviewSlides').hidden = true;   // (it's in Settings › Super Admin)
   $('#midiBtn').style.display = isSuper() ? '' : 'none';
-  $('#aiBtn').style.display = isAdmin() ? '' : 'none';
   $('#churchesBtn').style.display = isSuper() ? '' : 'none'; $('#saBtn').style.display = isSuper() ? '' : 'none';
   $('#vcBtn').hidden = !isSuper();
   $('#logoBtn').style.display = isAdmin() && !signedOut() ? '' : 'none';
@@ -13954,7 +13967,12 @@ setInterval(() => {
   else if (aiS.jobs.some(j => j.status === 'waiting' || j.status === 'sending')) aiRender();
 }, 20000);
 function aiTick() {}
-$('#aiBtn').onclick = () => { closeSheet(); openPanel('aiPanel'); $('#aiPrev').innerHTML = ''; aiRender(); aiLoad(); loadScores(true).then(() => { if ($('#aiPanel').classList.contains('show')) aiRender(); }); };   // the scores list fresh: a score approved elsewhere drops off "No Score"
+// SongSelect Import and Scores: one screen, two tabs
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-sstab]'); if (!b || b.classList.contains('on')) return;
+  if (b.dataset.sstab === 'scores') { closePanel('ssPanel'); openScores(); } else { closePanel('aiPanel'); openSongSelect(); }
+});
+function openScores() { closeSheet(); openPanel('aiPanel'); $('#aiPrev').innerHTML = ''; aiRender(); aiLoad(); loadScores(true).then(() => { if ($('#aiPanel').classList.contains('show')) aiRender(); }); }   // the scores list fresh: a score approved elsewhere drops off "No Score"
 $('#aiReload').onclick = () => aiLoad();
 new MutationObserver(() => { if (aiPlay.mp && !$('#aiPanel').classList.contains('show')) aiStopMidi(); }).observe($('#aiPanel'), { attributes: true, attributeFilter: ['class'] });
 $('#aiPanel').addEventListener('click', async e => {
