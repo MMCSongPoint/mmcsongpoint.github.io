@@ -294,8 +294,7 @@
   .acts { display: flex; align-items: center; }
   /* sheet-music icons: plain text colour (white in dark mode, black in light), not pink; dark mode: the name in "Welcome" is white */
   .sm { color: var(--text); }
-  :root[data-theme="dark"] .welcome b { color: var(--text); }
-  @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .welcome b { color: var(--text); } }
+  :root[data-tone="dark"] .welcome b { color: var(--text); }
   .parts { grid-column: 1 / 3; display: flex; gap: 6px; flex-wrap: wrap; }
   .pp { background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 4px 10px; font-size: 13px; color: var(--muted); white-space: nowrap; }
   .pp.mine { color: var(--text); border-color: var(--accent-text); }
@@ -380,8 +379,7 @@
   #vKey > :only-child { grid-column: 2; }
   .vtabs:empty { display: none; }
   .vbody { flex: 1; overflow: auto; -webkit-overflow-scrolling: touch; touch-action: pan-x pan-y; background: #e9e4e6; }
-  :root[data-theme="dark"] .vbody { background: #0b0809; }
-  @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .vbody { background: #0b0809; } }
+  :root[data-tone="dark"] .vbody { background: #0b0809; }
   .pages { width: 100%; margin: 0 auto; }
   /* room under the last page to scroll it clear of the key, solfège and zoom buttons */
   .pages { padding-bottom: calc(68px + env(safe-area-inset-bottom)); }
@@ -1142,6 +1140,20 @@
   .psrow { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 11px 0; }
   .psrow + .psrow, #midiVoices .psrow, .pscard > #midiVoices:not(:empty) { border-top: 1px solid var(--line); }
   .pscard > #midiVoices .psrow:first-child { border-top: 0; }
+  .sheet .setrow { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 8px 8px 14px; }
+  .setrow .lbl { display: flex; align-items: center; gap: 6px; }
+  .setrow .seg { flex: none; background: var(--bg); }
+  .setrow .seg button { padding: 8px 9px; font-size: 13px; white-space: nowrap; }
+  .themebtn { display: flex; align-items: center; gap: 8px; background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 7px 10px; font-size: 14px; min-width: 150px; }
+  .themebtn .nm { flex: 1; text-align: left; } .themebtn .cv { color: var(--muted); font-size: 12px; }
+  .tsw { display: flex; width: 36px; height: 16px; border-radius: 4px; overflow: hidden; border: 1px solid var(--line); flex: none; }
+  .tsw i { flex: 1; }
+  .themelist { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; margin-top: 6px; padding: 4px; }
+  .themelist .hd { font-size: 12px; color: var(--muted); padding: 8px 10px 2px; }
+  .themelist button { display: flex; align-items: center; gap: 10px; width: 100%; border: none; background: none; border-radius: 9px; padding: 8px 10px; text-align: left; }
+  .themelist button.on, .themelist button:hover { background: var(--row); }
+  .themelist .tx { flex: 1; } .themelist .tx small { display: block; color: var(--muted); font-size: 12px; }
+  .themelist .ck { color: var(--accent-text); font-weight: 700; }
   .sheet .act { display: block; width: 100%; text-align: left; background: var(--row); border: 1px solid var(--line); border-radius: 12px; padding: 13px 14px; margin-top: 8px; font-size: 15px; }
   .sheet .act.danger { color: var(--danger); }
   .sheet h4 { margin: 20px 0 8px; font-size: 15px; }
@@ -1946,12 +1958,10 @@
   <button class="act" id="switchUserBtn" style="display:none">Switch User</button>
   <button class="act" id="signOutBtn" style="display:none">Sign Out</button>
   <div hidden><button class="act" id="syncBtn"></button><p id="aboutLine"></p><p id="storageInfo"></p><button class="act" id="dlPartBtn"></button><button class="act danger" id="clearDlBtn"></button></div>
-  <div class="seg" id="themeSeg" style="margin-top:8px">
-    <button data-t="system">Match Device</button><button data-t="light">Light</button><button data-t="dark">Dark</button>
-  </div>
-  <h4 style="display:flex;align-items:center;gap:6px">Foot Pedal <button class="infoi" id="pedalInfo" aria-label="How to use a foot pedal" title="How to use a foot pedal">i</button></h4>
-  <div class="seg" id="pedalSeg">
-    <button data-m="smart">Scroll, Then Next Song</button><button data-m="split">Separate Song Buttons</button>
+  <div class="act setrow" id="themeRow"><span class="lbl">Theme</span><button class="themebtn" id="themeBtn" aria-haspopup="listbox"><span class="tsw" id="themeSw"></span><span class="nm" id="themeName"></span><span class="cv">▾</span></button></div>
+  <div class="themelist" id="themeList" role="listbox" hidden></div>
+  <div class="act setrow" id="pedalRow"><span class="lbl">Foot Pedal <button class="infoi" id="pedalInfo" aria-label="How to use a foot pedal" title="How to use a foot pedal">i</button></span>
+    <div class="seg" id="pedalSeg"><button data-m="smart" title="Scroll, then go to the next song">Scroll, Then Next</button><button data-m="split" title="Separate buttons for scrolling and changing songs">Separate Buttons</button></div>
   </div>
   <p class="m pedalhelp" id="pedalHelp" hidden></p>
   <label class="act" id="invRow" style="display:flex;align-items:center;gap:10px;justify-content:space-between;cursor:pointer" title="On the projector, songs' slides (their PowerPoint slides and drawn music) show white on black. Pictures, videos and speakers' slides stay as they are."><span>Projector: song slides white on black</span><input type="checkbox" id="engDark" style="width:20px;height:20px"></label>
@@ -8228,12 +8238,72 @@ function updateSheet() {
 }
 let theme = store.get('theme', 'system');
 const darkQuery = window.matchMedia('(prefers-color-scheme: dark)');
+// ---- Themes. Dark and Light are the built-in looks (a church's colour tints them); the others are fixed palettes.
+// [name, description, group, tone, bg, panel, row, line, raised, text, muted, accent, accent-text]
+const THEMES = {
+  dark:      ['Dark', 'The standard dark look', '', 'dark', '#141013', '#1d171b', '#271f24', '#352a31', '#2f262c', '#f3ecef', '#a8989f', '#72173b', '#e48aae'],
+  light:     ['Light', 'The standard light look', '', 'light', '#f7f2f4', '#ffffff', '#f4ebef', '#e7dbe1', '#ffffff', '#1f1519', '#6e5f66', '#72173b', '#72173b'],
+  midnight:  ['Midnight', 'Deep navy, soft blue', '', 'dark', '#0d1220', '#141b2d', '#1c2540', '#2a3555', '#222c48', '#e8edf8', '#93a0bd', '#2f5fb3', '#8fb4f5'],
+  forest:    ['Forest', 'Dark green, warm gold', '', 'dark', '#0f1612', '#16201a', '#1e2b23', '#2c3b31', '#24332a', '#eaf1ec', '#98aa9e', '#2f6b45', '#d9b45a'],
+  parchment: ['Parchment', 'Warm paper, easy on the eyes', '', 'light', '#f3ead8', '#fbf5e8', '#efe3c9', '#dfd0ae', '#fbf5e8', '#2b2116', '#73624a', '#8a4b1f', '#8a4b1f'],
+  advent:    ['Advent', 'Deep purple, candlelight gold', 'Seasonal', 'dark', '#120c1a', '#1a1224', '#241a32', '#342846', '#2c2040', '#f1ecf6', '#a89bb8', '#5b2a86', '#e8c46a'],
+  christmas: ['Christmas', 'Deep red, pine, gold', 'Seasonal', 'dark', '#160b0d', '#211013', '#13241a', '#2f3a2c', '#1b2e21', '#f6eee6', '#b7a59c', '#a8182b', '#e6c35c'],
+  winter:    ['Winter', 'Icy blue and snow white', 'Seasonal', 'light', '#eef4f9', '#ffffff', '#e3edf5', '#cddcea', '#ffffff', '#13212e', '#5d6f80', '#2d6a9a', '#2d6a9a'],
+  lent:      ['Lent', 'Muted purple-grey', 'Seasonal', 'light', '#f2f0f3', '#ffffff', '#eae6ec', '#d9d3dd', '#ffffff', '#221d26', '#675f6c', '#5e4a6e', '#5e4a6e'],
+  spring:    ['Spring', 'Soft lilac, fresh green', 'Seasonal', 'light', '#f6f3fa', '#ffffff', '#efe9f6', '#ddd3ea', '#ffffff', '#211a2b', '#6c627a', '#6b4a9e', '#3f8a4e'],
+  summer:    ['Summer', 'Warm sand, sea teal', 'Seasonal', 'light', '#f7f2e8', '#fffdf8', '#f0e8d8', '#e2d6bf', '#fffdf8', '#1d2422', '#5f6a66', '#1f7a75', '#1f7a75'],
+  harvest:   ['Harvest', 'Autumn brown, amber', 'Seasonal', 'dark', '#17110b', '#211810', '#2c2015', '#3d2e1f', '#33261a', '#f4ece2', '#b3a08b', '#b25a1c', '#e9a23b'],
+};
+(function themeCss() {   // the fixed palettes (html:root beats a church's colour, which only tints Dark and Light)
+  const st = document.createElement('style'); st.id = 'themeCss';
+  st.textContent = Object.entries(THEMES).filter(([k]) => k !== 'dark' && k !== 'light').map(([k, t]) => {
+    const dk = t[3] === 'dark';
+    return `html:root[data-theme="${k}"]{color-scheme:${t[3]};--bg:${t[4]};--panel:${t[5]};--row:${t[6]};--line:${t[7]};--raised:${t[8]};--text:${t[9]};--muted:${t[10]};--accent:${t[11]};--accent-ink:#fff;--accent-text:${t[12]};`
+      + (dk ? `--danger:#ff7a7a;--ok:#5fcf96;--mark:rgba(${rgbOf(t[12])},.28);--scrim:rgba(0,0,0,.6);}` : `--danger:#c62828;--ok:#1e8e5a;--mark:rgba(${rgbOf(t[11])},.16);--scrim:rgba(20,15,25,.35);}`);
+  }).join('\n');
+  document.head.appendChild(st);
+})();
+// Auto: the church season. Advent → Christmas (from Dec 11 to Epiphany) → Winter → Lent (Ash Wednesday) → Spring (Easter)
+// → Summer (June) → Harvest (Sept 22, through Thanksgiving) → Advent.
+function seasonTheme(d = new Date()) {
+  const y = d.getFullYear(), day = new Date(y, d.getMonth(), d.getDate());
+  const a = y % 19, b = Math.floor(y / 100), c = y % 100, h = (19 * a + b - Math.floor(b / 4) - Math.floor((b - Math.floor((8 * b + 13) / 25)) / 3) + 15) % 30;
+  const l = (32 + 2 * (b % 4) + 2 * Math.floor(c / 4) - h - (c % 4)) % 7, m = Math.floor((a + 11 * h + 22 * l) / 451);
+  const easter = new Date(y, Math.floor((h + l - 7 * m + 114) / 31) - 1, ((h + l - 7 * m + 114) % 31) + 1);
+  const ash = new Date(y, easter.getMonth(), easter.getDate() - 46);
+  const xmas = new Date(y, 11, 25), advent = new Date(y, 11, 25 - (xmas.getDay() || 7) - 21);
+  if (day < new Date(y, 0, 7)) return 'christmas';
+  if (day < ash) return 'winter';
+  if (day < easter) return 'lent';
+  if (day < new Date(y, 5, 1)) return 'spring';
+  if (day < new Date(y, 8, 22)) return 'summer';
+  if (day < advent) return 'harvest';
+  if (day < new Date(y, 11, 11)) return 'advent';
+  return 'christmas';
+}
+const themeKey = () => theme === 'auto' ? seasonTheme() : theme;
+const themeTone = k => k === 'system' ? (darkQuery.matches ? 'dark' : 'light') : (THEMES[k] || THEMES.dark)[3];
+const swatch = k => { const t = THEMES[k]; return t ? `<i style="background:${t[4]}"></i><i style="background:${t[6]}"></i><i style="background:${t[11]}"></i><i style="background:${t[12]}"></i>`
+  : `<i style="background:#f7f2f4"></i><i style="background:#141013"></i><i style="background:#72173b"></i><i style="background:#e48aae"></i>`; };
+function themeLabel(k) { return k === 'system' ? 'Match Device' : k === 'auto' ? 'Auto (' + THEMES[seasonTheme()][0] + ')' : (THEMES[k] || THEMES.dark)[0]; }
+function renderThemeList() {
+  const opts = [['system', 'Match Device', 'Light or dark, like your device', ''], ['auto', 'Auto (Seasonal)', 'Changes with the church season · now ' + THEMES[seasonTheme()][0], '']]
+    .concat(Object.entries(THEMES).map(([k, t]) => [k, t[0], t[1], t[2]]));
+  let g = '', html = '';
+  for (const [k, n, d, grp] of opts) {
+    if (grp !== g) { g = grp; html += `<div class="hd">${grp}</div>`; }
+    html += `<button data-t="${k}" role="option" class="${k === theme ? 'on' : ''}" aria-selected="${k === theme}"><span class="tsw">${swatch(k === 'auto' ? seasonTheme() : k)}</span><span class="tx">${n}<small>${d}</small></span>${k === theme ? '<span class="ck">✓</span>' : ''}</button>`;
+  }
+  $('#themeList').innerHTML = html;
+}
 function applyTheme() {
-  if (theme === 'system') document.documentElement.removeAttribute('data-theme');
-  else document.documentElement.setAttribute('data-theme', theme);
-  document.querySelectorAll('#themeSeg button').forEach(b => b.classList.toggle('on', b.dataset.t === theme));
-  const dark = theme === 'dark' || (theme === 'system' && darkQuery.matches);
-  if (N && N.setSystemBars) N.setSystemBars(dark ? '#141013' : '#f7f2f4', !dark);
+  const k = themeKey(), root = document.documentElement;
+  if (k === 'system') root.removeAttribute('data-theme'); else root.setAttribute('data-theme', k);
+  const tone = themeTone(k); root.setAttribute('data-tone', tone);
+  $('#themeSw').innerHTML = swatch(k); $('#themeName').textContent = themeLabel(theme);
+  if (!$('#themeList').hidden) renderThemeList();
+  const bar = THEMES[k] && k !== 'dark' && k !== 'light' ? THEMES[k][4] : tone === 'dark' ? '#141013' : '#f7f2f4';
+  if (N && N.setSystemBars) N.setSystemBars(bar, tone !== 'dark');
 }
 // ---- Bluetooth foot pedals (page turners) work as keyboards: pair one in the device's Bluetooth settings.
 // "Scroll, Then Next Song": the right/forward pedal scrolls down; at the end of the song it goes to the next one.
@@ -8332,11 +8402,13 @@ function renderMidiSeg() {
   if (typeof renderPlayerParts === 'function') renderPlayerParts();
   const ri = document.getElementById('rvInst'); if (ri) ri.innerHTML = instOpts();
 }
-$('#themeSeg').addEventListener('click', e => {
-  const b = e.target.closest('button'); if (!b) return;
-  theme = b.dataset.t; store.set('theme', theme); applyTheme();
+$('#themeBtn').onclick = () => { const l = $('#themeList'); l.hidden = !l.hidden; if (!l.hidden) renderThemeList(); };
+$('#themeList').addEventListener('click', e => {
+  const b = e.target.closest('button[data-t]'); if (!b) return;
+  theme = b.dataset.t; store.set('theme', theme); $('#themeList').hidden = true; applyTheme();
 });
 darkQuery.addEventListener('change', () => { if (theme === 'system') applyTheme(); });
+document.addEventListener('visibilitychange', () => { if (theme === 'auto' && !document.hidden) applyTheme(); });   // the season can turn while the app sits open
 applyTheme();
 
 $('#sheetBg').onclick = closeSheet;
@@ -14384,7 +14456,7 @@ const TUTOR = [
     { go: tDrawer, wait: 300, el: '#dRemote', t: 'Remote Control', x: 'Run the slides from your phone while the computer presents.' } ] },
   { id: 'settings', icon: '⚙', t: 'Settings and Offline', d: 'Appearance, foot pedals, favorites, offline songs', steps: [
     { go: tDrawer, wait: 300, el: '#dFavs', t: 'Favorites', x: 'Songs you starred. Star a song from its ⋮ menu.' },
-    { el: '#themeSeg', t: 'Appearance', x: 'Light, dark, or match your device.' },
+    { el: '#themeRow', t: 'Theme', x: 'Pick a colour theme, or Auto to follow the church season.' },
     { el: '#pedalSeg', t: 'Foot Pedal', x: 'Choose how a Bluetooth page-turner pedal moves through songs.' },
     { el: '#bugBtn', t: 'Report a Problem', x: 'Tell us what went wrong. You can record a short voice note.' },
     { el: '#buildLogBtn', t: 'Build Log', x: 'See what\'s new in each version.' } ] },
