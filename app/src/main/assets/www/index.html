@@ -235,6 +235,8 @@
   .sub2 .xtra { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
   .song.open .sub2 { flex-wrap: wrap; }
   .song:not(.open) .tunerow { display: none; }
+  #vScChords { display: none; flex: none; } #viewer.scoremode #vScChords.has { display: inline-flex; }
+  #vScChords.now { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
   .tunerow { margin-top: 8px; }
   .sub2 .keyb, .sub2 .startn { flex: none; height: 24px; min-width: 0; padding: 0 8px; border-radius: 12px; font-size: 13px; line-height: 22px; margin: 0; display: inline-flex; align-items: center; gap: 3px; flex-direction: row; }
   .sub2 .keyb .kspk { display: none; }
@@ -1267,6 +1269,7 @@
   <div class="vhead">
     <button class="icon" id="vClose" aria-label="Close"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M15 5l-7 7 7 7"/></svg></button>
     <div class="vtabs scroller" id="vTabs"></div>
+    <button class="pp" id="vScChords" title="Show the chord sheet's chords over the music">Chords</button>
     <button class="icon" id="vPerform" aria-label="Perform" title="Perform: lead other devices, or follow one"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="2"/><path d="M8.5 15.5a5 5 0 0 1 0-7M15.5 8.5a5 5 0 0 1 0 7M5.6 18.4a9 9 0 0 1 0-12.8M18.4 5.6a9 9 0 0 1 0 12.8"/></svg></button>
     <button class="icon" id="vDownload" hidden aria-label="Download" title="Save to this device"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 4v11m0 0-4-4m4 4 4-4M5 20h14"/></svg></button>
     <button class="icon" id="vPlay" aria-label="Play"></button>
@@ -10800,7 +10803,9 @@ async function scoreShow(s) {
   const box = $('#vPages'); $('#vBody').scrollTo(0, 0);
   box.innerHTML = `<div id="scOut"><div class="vmsg">Loading…</div></div>`;
   try {
+    const cb = $('#vScChords'); cb.classList.toggle('has', !LISTEN && !!(s.chords && s.chords.length)); cb.classList.toggle('now', scChordsOn);
     const [xml, tk] = await Promise.all([scoreXmlFor(s), verovioLib()]); if (sco.wall) await prEngFont();
+    sco.chart = !LISTEN && scChordsOn && !sco.wall && s.chords && s.chords.length ? await scChartFor(s).catch(() => null) : null;
     if (vSheet !== 'Score' || viewing !== s) return;
     scoreDraw(tk, xml);
   } catch (e) { const o = $('#scOut'); if (o) o.innerHTML = `<div class="vmsg">Couldn't show the score: ${esc(e.message || String(e))}</div>`; }
@@ -10821,7 +10826,7 @@ function scoreDraw(tk, xml) {
   }
   // verse 1 shows straight away; the other verses are drawn after it, one at a time
   scAllV = [];   // each verse's notes and when they sound (score time), for following the music with every part
-  const scO = () => ({ part: sco.part, shift: sco.shift, wall: false, zo: sco.zo || 1, collect: (tk, raws, v) => { try { scAllV[v - 1] = scTimes(tk); } catch {} } });
+  const scO = () => ({ part: sco.part, shift: sco.shift, wall: false, zo: sco.zo || 1, chart: sco.chart, collect: (tk, raws, v) => { try { scAllV[v - 1] = scTimes(tk); } catch {} } });
   const first = scoreRender(tk, xml, 1, nV, out, scO());
   out.innerHTML = first || '<div class="vmsg">The engraver couldn\'t read this score.</div>';
   if (!first) return;
@@ -10989,6 +10994,57 @@ function scSylAlign(raw, onAt) {
   }
   return n ? new XMLSerializer().serializeToString(d.documentElement) : raw;
 }
+// ---- Chords over the music (the Music tab's Chords button): the song's chord sheet, each chord put over the note whose
+// word it's on in the sheet. The sheet's words and the score's are lined up letter by letter (so a word spelled or split a
+// little differently still lines up); the chords are written in the score's own key, and move with it when the key changes.
+let scChordsOn = store.get('scoreChords', false);
+$('#vScChords').onclick = () => { scChordsOn = !scChordsOn; store.set('scoreChords', scChordsOn); if (viewing && vSheet === 'Score') scoreShow(viewing); };
+async function scChartFor(s) {
+  const t = await loadChordText(s.chords[0]); const chart = parseChordPro(t);
+  const written = parseKeyName(chart.meta.key) || parseKeyName(s.musicKey), kb = scoreBase(s);
+  chart.semis = written && kb != null ? ((kb - written.pc) % 12 + 12) % 12 : 0;   // the sheet's key → the score's written key
+  chart.table = kb != null ? spellingFor((written && written.minor ? MINOR_NAMES : MAJOR_NAMES)[kb] + (written && written.minor ? 'm' : '')) : CH_SHARP;
+  return chart;
+}
+const scLetters = t => String(t || '').normalize('NFD').toLowerCase().replace(/[^a-z]/g, '');
+function scAddChords(doc, chart, verse) {
+  // the sheet: this verse (by its number, else the nth verse), then its chorus; letters, with each chord at the letter it's on
+  const vs = chart.blocks.filter(b => b.type === 'verse' && b.lines.some(l => l.kind === 'lyric'));
+  const byNo = vs.find(b => +((b.label.match(/\d+/) || [])[0]) === verse), vb = byNo || vs[verse - 1] || (verse === 1 ? vs[0] : null);
+  if (!vb) return;
+  const blocks = [vb, ...chart.blocks.filter(b => b.type === 'chorus').slice(0, 1)];
+  let A = '', chordAt = new Map();
+  for (const b of blocks) for (const l of b.lines) if (l.kind === 'lyric') for (const [c, t] of l.segs) { if (c && !/^N\.?C\.?$/i.test(c)) chordAt.set(A.length, c); A += scLetters(t); }
+  if (!chordAt.size || !A) return;
+  // the score: the first part with words, each note's syllable for this verse
+  const parts = [...doc.getElementsByTagName('part')], part = parts.find(p => p.getElementsByTagName('lyric').length); if (!part) return;
+  let B = ''; const noteAt = [];
+  for (const n of part.getElementsByTagName('note')) {
+    const ls = [...n.getElementsByTagName('lyric')]; if (!ls.length) continue;
+    const ly = ls.find(x => +(x.getAttribute('number') || 1) === verse) || (ls.length === 1 ? ls[0] : null); if (!ly) continue;
+    const w = scLetters([...ly.getElementsByTagName('text')].map(x => x.textContent).join('')); for (let i = 0; i < w.length; i++) noteAt.push(n); B += w;
+  }
+  if (!B) return;
+  // letters lined up (longest common sequence)
+  const n = A.length, m = B.length, W = m + 1, L = new Uint16Array((n + 1) * W);
+  for (let i = n - 1; i >= 0; i--) for (let j = m - 1; j >= 0; j--) L[i * W + j] = A[i] === B[j] ? L[(i + 1) * W + j + 1] + 1 : Math.max(L[(i + 1) * W + j], L[i * W + j + 1]);
+  const match = new Int32Array(n).fill(-1);
+  for (let i = 0, j = 0; i < n && j < m;) { if (A[i] === B[j]) { match[i] = j; i++; j++; } else if (L[(i + 1) * W + j] >= L[i * W + j + 1]) i++; else j++; }
+  const ns = doc.documentElement.namespaceURI, put = new Map();
+  for (const [i, c] of chordAt) {
+    let k = i; while (k < n && match[k] < 0 && k - i < 4) k++;   // (the next letter that lined up, close by)
+    if (k >= n || match[k] < 0) continue;
+    put.set(noteAt[match[k]], c);   // (two chords on one note: the later one)
+  }
+  for (const [note, c] of put) {
+    const mm = transposeChord(c, chart.semis || 0, chart.table || CH_SHARP).match(/^\(?([A-G])([#b♯♭]?)([^/)]*)\)?(?:\/([A-G])([#b♯♭]?))?/); if (!mm) continue;
+    const alt = x => /[#♯]/.test(x) ? '<root-alter>1</root-alter>' : /[b♭]/.test(x) ? '<root-alter>-1</root-alter>' : '';
+    const h = doc.createElementNS(ns, 'harmony'); h.setAttribute('print-frame', 'no');
+    h.innerHTML = `<root><root-step>${mm[1]}</root-step>${alt(mm[2])}</root><kind text="${esc(mm[3])}">major</kind>`
+      + (mm[4] ? `<bass><bass-step>${mm[4]}</bass-step>${alt(mm[5] || '').replace(/root/g, 'bass')}</bass>` : '');
+    note.parentNode.insertBefore(h, note);
+  }
+}
 function scoreRender(tk, xml, verse, nV, out, o) {
   o = o || { part: sco.part, shift: sco.shift, wall: sco.wall, zo: sco.zo || 1 };   // the Music tab's settings, or the Vocal Coach's own
   const label = nV > 1 ? `<small style="display:block;color:var(--muted);margin:10px 2px 6px;font-weight:600">Verse ${verse}</small>` : '';
@@ -11003,6 +11059,7 @@ function scoreRender(tk, xml, verse, nV, out, o) {
     w.setAttribute('font-weight', 'bold'); w.setAttribute('enclosure', 'rectangle'); w.setAttribute('font-size', '11');
     r.parentNode.replaceChild(w, r); d.setAttribute('placement', 'above');
   }
+  if (o.chart) try { scAddChords(doc, o.chart, verse); } catch (e) { console.warn('chords over the music', e); }
   const W = Math.max(280, (out.clientWidth || 360) / (o.zo || 1)), base = { minLastJustification: 0.8, footer: 'none', header: 'none', breaks: 'auto', lyricSize: !o.wall && W < 600 ? 3.6 : 4.2,   // a phone: the words a little smaller, or they run together
     spacingStaff: 6, pageMarginLeft: 20, pageMarginRight: 20, pageMarginTop: 20, pageMarginBottom: 20 };
   // pageWidth is the music's own width (about 250 a measure); scale only sets how big that's drawn
