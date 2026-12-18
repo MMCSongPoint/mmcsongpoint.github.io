@@ -3270,8 +3270,7 @@ function renderTabs() {
   const order = store.get('tabOrder', []), rank = c => { const i = order.indexOf(c); return i < 0 ? 999 + all.indexOf(c) : i; };
   const books = all.filter(c => counts[c]).sort((a, b) => rank(a) - rank(b));
   const tabs = [['', 'All', main.length], ...books.map(c => [c, bookShort(c), counts[c]])];
-  if (aiTabOk()) tabs.push(['__ai', '✨ AI Chords', songs.filter(hasAiChords).length]);
-  else if (collection === '__ai') collection = '';
+  if (collection === '__ai') collection = '';   // (the AI Chords tab was taken away, Dec 2026)
   $('#tabs').innerHTML = tabs.map(([v, label, n]) =>
     `<button class="tab${v === collection ? ' on' : ''}" data-c="${esc(v)}">${esc(label)}<small>${n}</small></button>`).join('');
 }
