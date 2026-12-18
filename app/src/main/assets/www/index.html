@@ -3237,6 +3237,7 @@ const songFiles = s => [...s.parts, ...s.sheets];
 
 function search() {
   lastQ = $('#q').value;
+  $('#filtBtn').style.display = collection === '__fav' ? 'none' : '';   // (Favorites shows every starred song: no filter)
   $('#searchBox').classList.toggle('has', !!lastQ);
   results = runSearch(lastQ);
   if (!LISTEN && lastQ.trim()) results = withTuneMates(results);
