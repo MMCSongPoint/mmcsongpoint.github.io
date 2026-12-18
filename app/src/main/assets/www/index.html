@@ -3496,10 +3496,11 @@ $('#list').addEventListener('click', e => {
   const row = e.target.closest('.song'); if (!row) return;
   const s = results[+row.dataset.i].s;
   if (mselSkip) { mselSkip = false; return; }   // the click that ends a long press
-  if (e.shiftKey && !e.target.closest('.acts')) { const a = results.findIndex(r => r.s.key === mselAnchor); if (a >= 0) { mselRange(a, +row.dataset.i); return; } }   // Shift+click: everything in between
-  if (mselOn() || e.ctrlKey || e.metaKey || e.shiftKey) { if (!mselOn() || !e.target.closest('.acts')) { mselToggle(s, row); return; } }
+  if (!LISTEN && e.shiftKey && !e.target.closest('.acts')) { const a = results.findIndex(r => r.s.key === mselAnchor); if (a >= 0) { mselRange(a, +row.dataset.i); return; } }   // Shift+click: everything in between
+  if (!LISTEN && (mselOn() || e.ctrlKey || e.metaKey || e.shiftKey)) { if (!mselOn() || !e.target.closest('.acts')) { mselToggle(s, row); return; } }
   if (e.target.closest('.title') && !e.target.closest('button') && hasMusic(s)) { sel = +row.dataset.i; openViewer(s); return; }
   if (!e.target.closest('button, a, [data-act], .parts')) {
+    if (LISTEN) return;   // the listening page's cards have nothing more to show
     const was = openRows.has(s.key);
     openRows.clear(); document.querySelectorAll('#list .song.open').forEach(r => r.classList.remove('open'));   // one at a time
     if (!was) { openRows.add(s.key); row.classList.add('open'); }
@@ -3529,7 +3530,7 @@ function mselToggle(s, row) {
 function mselEnd() { msel.clear(); mselAnchor = null; document.body.classList.remove('msel'); document.querySelectorAll('#list .song.picked').forEach(r => r.classList.remove('picked')); }
 const mselSongs = () => [...msel].map(k => songIndex.get(k)).filter(Boolean);
 $('#list').addEventListener('pointerdown', e => {
-  const row = e.target.closest('.song'); if (!row || mselOn() || e.button > 0 || e.target.closest('button, a, [data-act], .parts')) return;
+  const row = e.target.closest('.song'); if (!row || LISTEN || mselOn() || e.button > 0 || e.target.closest('button, a, [data-act], .parts')) return;
   const x0 = e.clientX, y0 = e.clientY; clearTimeout(mselTimer);
   const stop = () => { clearTimeout(mselTimer); removeEventListener('pointermove', mv); removeEventListener('pointerup', stop); removeEventListener('pointercancel', stop); };
   const mv = ev => { if (Math.abs(ev.clientX - x0) + Math.abs(ev.clientY - y0) > 10) stop(); };
