@@ -11006,6 +11006,9 @@ async function scChartFor(s) {
   chart.table = kb != null ? spellingFor((written && written.minor ? MINOR_NAMES : MAJOR_NAMES)[kb] + (written && written.minor ? 'm' : '')) : CH_SHARP;
   return chart;
 }
+// the engraver writes a chord's ♭ and ♯ in its music font, which isn't on the page (a box): plain ♭ ♯ ♮ in the chord's own type
+const scHarmGlyphs = raw => raw.replace(/<tspan font-family="Leipzig" font-size="([\d.]+)px">([\uEA64-\uEA66])<\/tspan>/g,
+  (m, sz, c) => `<tspan font-size="${Math.round(+sz * 0.53)}px">${{ '\uEA64': '♭', '\uEA65': '♮', '\uEA66': '♯' }[c]}</tspan>`);
 const scLetters = t => String(t || '').normalize('NFD').toLowerCase().replace(/[^a-z]/g, '');
 function scAddChords(doc, chart, verse) {
   // the sheet: this verse (by its number, else the nth verse), then its chorus; letters, with each chord at the letter it's on
@@ -11076,7 +11079,7 @@ function scoreRender(tk, xml, verse, nV, out, o) {
   let html = ''; const raws = [];
   const fit = svg => svg.replace(/<svg([^>]*?)\swidth="([\d.]+)px"\s+height="([\d.]+)px"/, (m, a, w, h) => `<svg${a} viewBox="0 0 ${w} ${h}" data-w="${w}"`);   // scalable: a viewBox, no fixed size
   let onAt = null;   // each note's start, to line up words sung on the same beat (below)
-  for (let i = 1; i <= pages; i++) { let raw = tk.renderToSVG(i); if ((raw.match(/class="verse"/g) || []).length > 1) { onAt = onAt || scOnsets(tk); raw = scSylAlign(raw, onAt); } scPitchOf(raw, attr); raws.push(raw); const svg = fit(ShapeMusic.shapeSvg(raw, attr, fifths)); html += o.wall ? `<div class="scwall">${svg}</div>` : svg; }
+  for (let i = 1; i <= pages; i++) { let raw = tk.renderToSVG(i); if (o.chart) raw = scHarmGlyphs(raw); if ((raw.match(/class="verse"/g) || []).length > 1) { onAt = onAt || scOnsets(tk); raw = scSylAlign(raw, onAt); } scPitchOf(raw, attr); raws.push(raw); const svg = fit(ShapeMusic.shapeSvg(raw, attr, fifths)); html += o.wall ? `<div class="scwall">${svg}</div>` : svg; }
   if (o.collect) o.collect(tk, raws, verse);
   return (nV > 1 ? `<small style="display:block;color:var(--muted);margin:10px 2px 6px;font-weight:600">Verse ${verse}</small>` : '') + html;
 }
