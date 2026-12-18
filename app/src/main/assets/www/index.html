@@ -3716,7 +3716,8 @@ function playTrack(song, part, keepTime = false, autoplay = true) {
   if (!N || !N.localUrl(part.id)) { if (!navigator.onLine) { toast('You\'re offline and this song isn\'t saved'); } }
   if ((shift || shiftSemis(song)) && !part.midi) audio.crossOrigin = 'anonymous';
   pendingPlay = !!resume; loadRetries = 0; relayTried = false; clearTimeout(retryTimer);
-  audio.playbackRate = newSong ? 1 : +$('#rate').value;   // a new song starts at its own tempo
+  // a new song starts at its own tempo; in a queue or playlist, at the same speed-up (or slow-down) as the songs before it
+  audio.playbackRate = newSong ? (cycQ && queue === cycQ.songs && cycQ.rate) || 1 : +$('#rate').value;
   if (newSong) $('#rate').innerHTML = '<option value="1" selected></option>';   // just the metronome until the song has loaded
   // Fade the old track out for a moment before switching, so it isn't cut off with a click.
   const wasPlaying = !audio.paused && !!audio.getAttribute('src');
@@ -3853,7 +3854,7 @@ $('#rowMenu').addEventListener('click', async e => {
   const i = +b.dataset.i, x = cycQ.songs[i];
   if (b.dataset.q === 'savepl') {   // the queue becomes a playlist (and keeps playing as it)
     closeRowMenu(); const q = cycQ, name = ((await askText('Name the new playlist', '', 'Sunday favorites')) || '').trim(); if (!name || !q) return;
-    const L = playlists(), pl = { id: 'p' + Date.now().toString(36), name, keys: q.songs.map(y => y.key), plays: q.plays || 'all' };
+    const L = playlists(), pl = { id: 'p' + Date.now().toString(36), name, keys: q.songs.map(y => y.key), plays: q.plays || 'all', rate: q.rate || 1 };
     L.push(pl); savePlaylists(L); if (cycQ === q) { q.id = pl.id; q.name = name; }
     toast(`Saved as the playlist “${name}” (${pl.keys.length} song${pl.keys.length === 1 ? '' : 's'})`); return;
   }
@@ -3873,7 +3874,7 @@ const savePlaylists = L => store.set('playlists', L);
 function playPlaylist(pl, start = 0) {
   const ss = pl.keys.map(k => songIndex.get(k)).filter(x => x && x.parts.length);
   if (!ss.length) return toast('None of its songs has a recording yet');
-  cycQ = { songs: ss, name: pl.name, plays: pl.plays || 'all', id: pl.id }; queue = playAllQueue = cycQ.songs; verseNo = 1;
+  cycQ = { songs: ss, name: pl.name, plays: pl.plays || 'all', id: pl.id, rate: pl.rate || 1 }; queue = playAllQueue = cycQ.songs; verseNo = 1;
   const first = ss[Math.min(start, ss.length - 1)]; playTrack(first, pickPart(first)); updatePlayerMode();
   const skipped = pl.keys.length - ss.length; if (skipped) toast(`${skipped} song${skipped === 1 ? ' has' : 's have'} no recording yet: skipped`, 3000);
 }
@@ -4038,7 +4039,13 @@ $('#loopBtn').onclick = () => {
   renderLoop(); refreshSub();
   toast(repeatMode === 'off' ? 'Repeat off' : repeatMode === 'on' ? 'Repeat on' : `Play ${n} times (${n} verses)`, 1400);
 };
-$('#rate').onchange = e => { audio.playbackRate = +e.target.value; };
+$('#rate').onchange = e => {
+  audio.playbackRate = +e.target.value;
+  if (cycQ && now && cycQ.songs.includes(now.song)) {   // the queue or playlist keeps it for its other songs (a playlist remembers it)
+    cycQ.rate = +e.target.value;
+    if (cycQ.id) { const L = playlists(), pl = L.find(x => x.id === cycQ.id); if (pl) { pl.rate = cycQ.rate; savePlaylists(L); } }
+  }
+};
 // Tempo: a MIDI song shows its beats per minute (from the file) and can be set to any tempo, in steps of 5.
 // Each new song starts at its own tempo.
 // It only changes how fast it plays here; the file isn't changed. MP3s keep the speed choices (0.5×–2×).
