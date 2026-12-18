@@ -3236,7 +3236,7 @@ function search() {
   results = runSearch(lastQ);
   if (!LISTEN && lastQ.trim()) results = withTuneMates(results);
   if (!LISTEN && !picking) results = results.filter(r => !isTextDoc(r.s));   // text docs (readings…) stay out of the main list; song lists can still add them
-  if (LISTEN) {}
+  if (LISTEN || collection === '__fav') {}   // (Favorites: every starred song, whatever the filter)
   else if (filterBy === 'chords') results = results.filter(r => r.s.chords && r.s.chords.length);
   else if (filterBy === 'known') results = results.filter(r => isKnown(r.s));
   if (LISTEN && listenList && !lastQ.trim()) results = listenList.songs.map(r => songIndex.get(r.key)).filter(Boolean).map(s => ({ s, fuzzy: false }));
