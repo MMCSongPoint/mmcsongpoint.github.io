@@ -2256,6 +2256,10 @@ const MIDI_SAMPLED = {
   // handbells (a music box: twinkly without the clank of a real bell recording): two octaves up, short ring, every note
   // plays (anything above the top recorded note, C8, comes down an octave)
   handbells: ['Handbells', 'music_box', 1.3, 1.2, 'piano', { shift: 24, min: 0, ring: 1.4, max: 108 }],
+  // a handbell choir: each note rung by several bells at once, a little out of tune with each other, a moment apart,
+  // spread left and right, with a softer one an octave down. chorus: [cents, delay s, gain, pan, octave (semitones)]
+  bellchoir: ['Handbell Choir', 'music_box', 0.85, 1.4, 'piano', { shift: 24, min: 0, ring: 1.8, max: 108,
+    chorus: [[-7, 0.014, 0.8, -0.55, 0], [8, 0.026, 0.75, 0.55, 0], [3, 0.008, 0.4, 0.15, -12]] }],
   bass:    ['Upright Bass', 'acoustic_bass', 1.9, 0.25, 'piano'],
   harmonica: ['Harmonica', 'harmonica', 1.2, 0.12, 'organ'],
 };
@@ -2324,7 +2328,15 @@ function midiNote(ctx, out, key, f, start, off, peak, waves, n, leg) {
     if (ring) { g.gain.setTargetAtTime(0, start + 0.05, ring / 4); end = Math.min(end, start + ring + 0.15); }   // a short ring, however long the note
     g.gain.setTargetAtTime(0, off, sm[3] / 3);
     src.connect(g); g.connect(out); src.start(start, skip * s.rate); src.stop(Math.max(start + 0.05, end));
-    return { g, oscs: [src], end };
+    const oscs = [src];
+    for (const [cents, dt, amt, pan, oct] of (sm[5] && sm[5].chorus) || []) {   // the other bells of a choir
+      const s2 = oct ? sampleBuf(ctx, key, n + oct) : s; if (!s2) continue;   // (the lower bell joins once it has loaded)
+      const b = ctx.createBufferSource(), k = ctx.createGain(); b.buffer = s2.buf; b.playbackRate.value = s2.rate * Math.pow(2, cents / 1200);
+      k.gain.value = amt * s2.norm / s.norm; b.connect(k);
+      if (ctx.createStereoPanner) { const pn = ctx.createStereoPanner(); pn.pan.value = pan; k.connect(pn); pn.connect(g); } else k.connect(g);
+      b.start(start + (leg ? 0 : dt), skip * s2.rate); b.stop(Math.max(start + 0.05, end)); oscs.push(b);
+    }
+    return { g, oscs, end };
   }
   const snd = MIDI_SOUNDS[key]; if (!waves[key]) waves[key] = ctx.createPeriodicWave(new Float32Array(snd.amps.length), new Float32Array(snd.amps));
   const end = off + snd.release * 2.5, g = ctx.createGain(), oscs = [];
