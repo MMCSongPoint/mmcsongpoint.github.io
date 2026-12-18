@@ -413,7 +413,7 @@ function activityStats_() {
 }
 
 // ------------------------------------------------------------------ request handling
-function doGet() { return json_({ ok: true, app: 'MMC SongPoint server', version: 132 }); }
+function doGet() { return json_({ ok: true, app: 'MMC SongPoint server', version: 133 }); }
 
 function doPost(e) {
   var d;
@@ -2561,6 +2561,7 @@ function aiIsPicture_(f) { return /^image\/(png|jpe?g)$/.test(f.getMimeType()) |
 function aiPicMime_(f) { return /\.jpe?g$/i.test(f.getName()) || /jpe?g/.test(f.getMimeType()) ? 'image/jpeg' : 'image/png'; }
 /** The picture for Claude (at most about 4.5 MB: a bigger one is sent as Drive's smaller copy of it). */
 function aiPicFor_(f) {
+  if (/pdf/i.test(f.getMimeType())) return { data: Utilities.base64Encode(f.getBlob().getBytes()), media: 'application/pdf' };
   if (f.getSize() < 4.5 * 1024 * 1024) return { data: Utilities.base64Encode(f.getBlob().getBytes()), media: aiPicMime_(f) };
   var t = Drive.Files.get(f.getId(), { fields: 'thumbnailLink', supportsAllDrives: true }).thumbnailLink;
   var b = UrlFetchApp.fetch(String(t).replace(/=s\d+$/, '=s2400'), { headers: auth_() }).getBlob();
@@ -2635,8 +2636,9 @@ function aiScoreStart_(me, d) {
     var sh0 = tab_(AIS, AISHEAD); sh0.appendRow([new Date(), me.name || me.username, title, book, f.getId(), oid, 'waiting', '', '', '', '', church, '', 'omr', '', JSON.stringify(om), 'pdf', '']);
     return { ok: true, job: aiOut_({ row: sh0.getLastRow(), when: Date.now(), by: me.name || me.username, title: title, book: book, pdf: f.getId(), batch: oid, status: 'waiting', draft: '', midi: '', note: '', done: 0, church: church, stage: 'omr', progress: '', method: 'pdf' }) };
   }
-  // a picture: read by Audiveris on GitHub, then Claude works out the order sung
-  if (aiIsPicture_(f)) {
+  // a picture, or a PDF with nothing drawn to read (a scan): read by Audiveris on GitHub, then Claude works out the order
+  // sung. (Claude reading every line itself costs dollars a song: only when there's no GitHub key.)
+  if (aiIsPicture_(f) || (/pdf/i.test(f.getMimeType()) && ghKey_())) {
     if (!ghKey_()) return { ok: false, error: 'Pictures of sheet music are read on GitHub: the Super Admin needs to add the GitHub key first (Scores from Sheet Music).' };
     var shp = tab_(AIS, AISHEAD); shp.appendRow([new Date(), me.name || me.username, title, book, f.getId(), '', 'waiting', '', '', '', '', church, '', 'picture', '', '', 'picture', '']);
     var xp = aiRows_().filter(function (q) { return q.row === shp.getLastRow(); })[0];
