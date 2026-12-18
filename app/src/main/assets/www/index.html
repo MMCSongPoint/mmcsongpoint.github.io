@@ -205,6 +205,16 @@
   .song { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 4px 10px; padding: 10px 8px 10px 10px; border-top: 1px solid var(--line); }
   .song:first-child { border-top: none; }
   .song.sel { background: var(--row); }
+  #list .song { -webkit-touch-callout: none; }
+  .mck { display: none; width: 22px; height: 22px; border-radius: 6px; border: 2px solid var(--muted); flex: none; margin-right: 8px; vertical-align: -5px; color: transparent; font-size: 14px; font-weight: 700; line-height: 18px; text-align: center; }
+  body.msel .mck { display: inline-block; }
+  body.msel #list .song { cursor: pointer; user-select: none; -webkit-user-select: none; }
+  .song.picked .mck { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+  .song.picked { background: var(--row); }
+  #mselBar { position: fixed; left: 50%; transform: translateX(-50%); top: calc(10px + env(safe-area-inset-top)); z-index: 60; width: min(880px, calc(100% - 20px)); display: none; align-items: center; gap: 8px; flex-wrap: wrap;
+    background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 8px 10px; box-shadow: 0 6px 24px rgba(0,0,0,.35); }
+  body.msel #mselBar { display: flex; }
+  #mselBar .n { flex: 1; font-weight: 600; min-width: 90px; }
   .play { width: 40px; height: 40px; border-radius: 50%; border: none; background: var(--row); display: grid; place-items: center; }
   .song.playing .play { background: var(--accent); color: var(--accent-ink); }
   .info { min-width: 0; }
@@ -1688,6 +1698,7 @@
 </nav>
 
 <!-- Song row "more" menu -->
+<div id="mselBar" role="toolbar" aria-label="Selected songs"><button class="pbtn ghost" id="mselX" aria-label="Stop selecting" title="Stop selecting (Esc)">✕</button><span class="n" id="mselN">0 selected</span><button class="pbtn" id="mselPl">♫ Add to Playlist</button><button class="pbtn" id="mselList">☰ Add to Song List</button></div>
 <div class="rowmenu" id="rowMenu" role="menu"></div>
 
 <!-- Remote control (phone): control your own presentation running on another device -->
@@ -1991,6 +2002,7 @@ var LZString=function(){var r=String.fromCharCode,o="ABCDEFGHIJKLMNOPQRSTUVWXYZa
 'use strict';
 const CFG = Object.assign({ appName: 'SongPoint', syncMinutes: 30, collectionOrder: [], driveApi: 'https://www.googleapis.com' }, window.HYMNAL_CONFIG || {});
 // Android app: window.Native (Java). Website / iPhone: window.WebNative (web.js). Opened as a local file: none.
+const msel = new Set();   // the songs picked for adding to a playlist or song list (hold a song, or Ctrl+click)
 const N = (window.Native && window.Native.isAndroid ? window.Native : null) || window.WebNative || null;
 const DESK = window.SongPointDesktop || null;   // the Windows app (desktop/): projector placement and PowerPoint built in
 const $ = s => document.querySelector(s);
@@ -3438,9 +3450,9 @@ function songRow(s, i, words = [], fuzzy = false, inPanel = false, tuneOf = null
   const allSaved = songFiles(s).every(p => downloaded.has(p.id)), busy = songFiles(s).some(p => downloading.has(p.id));
   // the part buttons (Soprano, Alto…) only show on the song that's playing
   const showParts = s.parts.length > 1 && playing;
-  return `<div class="song${openRows.has(s.key) ? ' open' : ''}${i === sel && !inPanel ? ' sel' : ''}${playing ? ' playing' : ''}${isKnown(s) ? ' known' : ''}${hasMusic(s) ? ' hasmusic' : ''}" data-i="${i}">
+  return `<div class="song${openRows.has(s.key) ? ' open' : ''}${i === sel && !inPanel ? ' sel' : ''}${playing ? ' playing' : ''}${isKnown(s) ? ' known' : ''}${hasMusic(s) ? ' hasmusic' : ''}${!inPanel && msel.has(s.key) ? ' picked' : ''}" data-i="${i}">
     <div class="info">
-      <div class="title">${!LISTEN && s.parts.some(p => p.midi && !isAiTrack(p, s)) ? `<button class="mplay" data-act="play" aria-label="Play the recording" title="Has an approved recording (tap to play)">${playing && !audio.paused ? '❚❚' : '▶'}</button>` : ''}${highlight(s.title, words)}${fuzzy ? '<span class="badge">close match</span>' : ''}${tuneOf ? `<span class="badge" title="Same melody as ${esc(tuneOf.title)}">same tune</span>` : ''}</div>
+      <div class="title">${inPanel ? '' : '<span class="mck" aria-hidden="true">✓</span>'}${!LISTEN && s.parts.some(p => p.midi && !isAiTrack(p, s)) ? `<button class="mplay" data-act="play" aria-label="Play the recording" title="Has an approved recording (tap to play)">${playing && !audio.paused ? '❚❚' : '▶'}</button>` : ''}${highlight(s.title, words)}${fuzzy ? '<span class="badge">close match</span>' : ''}${tuneOf ? `<span class="badge" title="Same melody as ${esc(tuneOf.title)}">same tune</span>` : ''}</div>
       ${lyric && s.firstLine ? `<div class="sub fline">“${highlight(s.firstLine, words)}…”</div>` : ''}
       <div class="sub sub2"><span class="bk">${highlight(bookShort(s.collection), words)}${s.number ? ' ' + highlight(s.number, words) : ''}</span>${keyButton(s)}${solButton(s)}<span class="xtra">${picking ? fileChips(s) + tuneLine(s) : `${s.subfolder ? esc(s.subfolder) : ''}${fileChips(s)}${tuneLine(s)}${usageMap[s.key] ? ` · <span class="used">used ${shortDate(usageMap[s.key].last)}</span>` : ''}${mine.duration ? ' · ' + fmt(mine.duration) : ''}`}</span></div>
       ${!LISTEN && tuneMates(s) ? `<div class="tunerow"><button class="chip" data-act="tune">♫ Same Tune As… (${tuneMates(s).length - 1})</button></div>` : ''}
@@ -3482,6 +3494,8 @@ $('#list').addEventListener('click', e => {
   if (e.target.id === 'moreBtn') { limit += LIMIT_STEP; render(); return; }
   const row = e.target.closest('.song'); if (!row) return;
   const s = results[+row.dataset.i].s;
+  if (mselSkip) { mselSkip = false; return; }   // the click that ends a long press
+  if (mselOn() || e.ctrlKey || e.metaKey) { if (!mselOn() || !e.target.closest('.acts')) { mselToggle(s, row); return; } }
   if (e.target.closest('.title') && !e.target.closest('button') && hasMusic(s)) { sel = +row.dataset.i; openViewer(s); return; }
   if (!e.target.closest('button, a, [data-act], .parts')) {
     const was = openRows.has(s.key);
@@ -3492,6 +3506,55 @@ $('#list').addEventListener('click', e => {
   const btn = e.target.closest('[data-act]'), act = btn && btn.dataset.act;
   sel = +row.dataset.i;
   rowAction(s, btn, act);
+});
+// ---- Picking several songs: hold a blank part of a song (or Ctrl/⌘+click) to start; tap more to add them; then add them all
+// to a playlist or a song list.
+let mselSkip = false, mselTimer = null;
+const mselOn = () => document.body.classList.contains('msel');
+function mselToggle(s, row) {
+  if (msel.has(s.key)) msel.delete(s.key); else msel.add(s.key);
+  if (row) row.classList.toggle('picked', msel.has(s.key));
+  document.body.classList.toggle('msel', msel.size > 0);   // un-ticking the last one ends picking
+  $('#mselN').textContent = `${msel.size} selected`;
+}
+function mselEnd() { msel.clear(); document.body.classList.remove('msel'); document.querySelectorAll('#list .song.picked').forEach(r => r.classList.remove('picked')); }
+const mselSongs = () => [...msel].map(k => songIndex.get(k)).filter(Boolean);
+$('#list').addEventListener('pointerdown', e => {
+  const row = e.target.closest('.song'); if (!row || mselOn() || e.button > 0 || e.target.closest('button, a, [data-act], .parts')) return;
+  const x0 = e.clientX, y0 = e.clientY; clearTimeout(mselTimer);
+  const stop = () => { clearTimeout(mselTimer); removeEventListener('pointermove', mv); removeEventListener('pointerup', stop); removeEventListener('pointercancel', stop); };
+  const mv = ev => { if (Math.abs(ev.clientX - x0) + Math.abs(ev.clientY - y0) > 10) stop(); };
+  addEventListener('pointermove', mv); addEventListener('pointerup', stop); addEventListener('pointercancel', stop);
+  mselTimer = setTimeout(() => { stop(); const r = results[+row.dataset.i]; if (!r) return; mselSkip = true; setTimeout(() => { mselSkip = false; }, 700);
+    if (navigator.vibrate) try { navigator.vibrate(15); } catch {}
+    mselToggle(r.s, row); }, 550);
+});
+$('#list').addEventListener('contextmenu', e => { if (e.target.closest('#list .song') && (mselOn() || mselSkip)) e.preventDefault(); });
+$('#mselX').onclick = mselEnd;
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && mselOn()) mselEnd(); });
+$('#mselPl').onclick = e => { e.stopPropagation(); const ss = mselSongs(); if (ss.length) playlistAdd(ss, $('#mselPl')); };
+$('#mselList').onclick = e => {
+  e.stopPropagation(); const ss = mselSongs(); if (!ss.length) return;
+  if (!auth.token || isGuest() || isVisitor()) return toast('Sign in to make song lists');
+  rowMenuSong = null; const t = today(), m = $('#rowMenu');
+  const mine = notes.filter(n => canEditList(n)).sort((a, b) => ((b.date || '') >= t) - ((a.date || '') >= t) || ((a.date || '') >= t ? (a.date || '').localeCompare(b.date || '') : (b.date || '').localeCompare(a.date || '')) || (b.updated || 0) - (a.updated || 0)).slice(0, 8);
+  m.innerHTML = `<div class="qhead">Add ${ss.length} song${ss.length === 1 ? '' : 's'} to…</div>`
+    + mine.map(n => `<button data-sl="${esc(n.id)}"><span class="ic">☰</span>${esc(n.title || 'Untitled')}${n.date ? ' · ' + esc(new Date(n.date + 'T12:00').toLocaleDateString(undefined, { month: 'short', day: 'numeric' })) : ''}</button>`).join('')
+    + `<button data-sl="new"><span class="ic">＋</span>New Song List…</button>`;
+  m.classList.add('show'); placeRowMenu($('#mselList'));
+};
+$('#rowMenu').addEventListener('click', e => {
+  const b = e.target.closest('[data-sl]'); if (!b) return;
+  closeRowMenu(); const ss = mselSongs(); if (!ss.length) return;
+  if (b.dataset.sl === 'new') {
+    mselEnd();
+    return openNote({ id: uid(), title: 'Song list', date: today(), songs: ss.map(songRef), text: '', version: 0, created: Date.now(), updated: Date.now(), leader: userName() }, true);
+  }
+  const n = notes.find(x => x.id === b.dataset.sl); if (!n) return;
+  const add = ss.filter(x => !n.songs.some(r => r.key === x.key));
+  if (!add.length) return toast(`They're all in “${n.title}” already`);
+  n.songs.push(...add.map(songRef)); tpListSave(n); mselEnd();
+  toast(`Added ${add.length} to “${n.title}”${add.length < ss.length ? ` (${ss.length - add.length} already there)` : ''}`, 3000);
 });
 function rowAction(s, btn, act, list = null) {
   if (act === 'tune') return showTuneMates(s);
@@ -3805,22 +3868,24 @@ function playPlaylist(pl, start = 0) {
   const first = ss[Math.min(start, ss.length - 1)]; playTrack(first, pickPart(first)); updatePlayerMode();
   const skipped = pl.keys.length - ss.length; if (skipped) toast(`${skipped} song${skipped === 1 ? ' has' : 's have'} no recording yet: skipped`, 3000);
 }
-function playlistAdd(s, btn) {   // the ⋮ menu's "Add to Playlist": which one
-  rowMenuSong = null; const L = playlists(), m = $('#rowMenu');
-  m.innerHTML = `<div class="qhead">Add ${esc(s.title)} to…</div>` + L.map(pl => `<button data-pl="${esc(pl.id)}"><span class="ic">${pl.keys.includes(s.key) ? '✓' : '♫'}</span>${esc(pl.name)} (${pl.keys.length})</button>`).join('')
+function playlistAdd(s, btn) {   // the ⋮ menu's "Add to Playlist" (one song), or the picked songs (several): which one
+  rowMenuSong = null; const L = playlists(), m = $('#rowMenu'), ss = Array.isArray(s) ? s : [s];
+  m.innerHTML = `<div class="qhead">Add ${ss.length > 1 ? ss.length + ' songs' : esc(ss[0].title)} to…</div>` + L.map(pl => `<button data-pl="${esc(pl.id)}"><span class="ic">${ss.every(x => pl.keys.includes(x.key)) ? '✓' : '♫'}</span>${esc(pl.name)} (${pl.keys.length})</button>`).join('')
     + `<button data-pl="new"><span class="ic">＋</span>New Playlist…</button>`;
-  m.classList.add('show'); placeRowMenu(btn); playlistAdd.song = s;
+  m.classList.add('show'); placeRowMenu(btn); playlistAdd.song = ss;
 }
 $('#rowMenu').addEventListener('click', async e => {
-  const b = e.target.closest('[data-pl]'), s = playlistAdd.song; if (!b || !s) return;
+  const b = e.target.closest('[data-pl]'), ss = playlistAdd.song; if (!b || !ss) return;
   closeRowMenu(); playlistAdd.song = null;
   const L = playlists(); let pl;
   if (b.dataset.pl === 'new') { const name = (await askText('Name the new playlist', '', 'Sunday favorites') || '').trim(); if (!name) return; pl = { id: 'p' + Date.now().toString(36), name, keys: [], plays: 'all' }; L.push(pl); }
   else pl = L.find(x => x.id === b.dataset.pl);
   if (!pl) return;
-  if (pl.keys.includes(s.key)) return toast(`${s.title} is already in ${pl.name}`);
-  pl.keys.push(s.key); savePlaylists(L); toast(`Added to ${pl.name} (${pl.keys.length} song${pl.keys.length === 1 ? '' : 's'})`);
-  if (cycQ && cycQ.id === pl.id && s.parts.length) { cycQ.songs.push(s); updatePlayerMode(); }
+  const add = ss.filter(x => !pl.keys.includes(x.key));
+  if (!add.length) return toast(ss.length > 1 ? `They're all in ${pl.name} already` : `${ss[0].title} is already in ${pl.name}`);
+  pl.keys.push(...add.map(x => x.key)); savePlaylists(L); if (ss.length > 1) mselEnd();
+  toast(`Added ${add.length > 1 ? add.length + ' songs ' : ''}to ${pl.name} (${pl.keys.length} song${pl.keys.length === 1 ? '' : 's'})`);
+  if (cycQ && cycQ.id === pl.id) { cycQ.songs.push(...add.filter(x => x.parts.length)); updatePlayerMode(); }
   if ($('#plPanel').classList.contains('show')) renderPlaylists();
 });
 let plOpen = null;   // the playlist open on the Playlists screen
