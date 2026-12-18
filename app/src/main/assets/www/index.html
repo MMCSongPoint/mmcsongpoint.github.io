@@ -12983,8 +12983,6 @@ function openRowMenu(s, btn) {
     + (isAdmin() ? `<button data-m="chords"><span class="ic">♪</span>${s.chords.length ? 'Replace Chord Sheet (Upload a File)' : 'Upload a Chord Sheet'}</button>` : '')
     + (isAdmin() && s.chords.some(x => x.church) ? `<button data-m="chorig"><span class="ic">↺</span>Use the Shared Chord Sheet</button>` : '')
     + (isSuper() && s.chords.some(x => x.church) ? `<button data-m="chpush"><span class="ic">⇧</span>Use Ours for Every Church</button>` : '')
-    + (isAdmin() && !isTextDoc(s) ? `<button data-m="startn"><span class="ic">♩</span>Change Starting Note${churchStarts[s.key] !== undefined ? ' (set)' : ''}</button>` : '')
-    + (isAdmin() ? `<button data-m="savedkey"><span class="ic">♯</span>Change Saved Key${s.musicKey ? ` (${esc(s.musicKey.replace('b', '♭').replace('#', '♯'))})` : ''}</button>` : '')
     + (isAdmin() ? `<button data-m="known"><span class="ic known">▍</span>${isKnown(s) ? 'Not a Song We Know' : 'Mark as a Song We Know'}</button>` : '')
     + (s.collection === myPrivate() && auth.token && !isVisitor() ? `<button data-m="mydel"><span class="ic">🗑</span>Delete from My Songs</button>` : '')
     + (auth.token && !isGuest() && !isVisitor() && !isHymnal(s.collection) && (s.chords.length || s.sheets.length || s.slides.length) ? `<button data-m="share"><span class="ic">⇪</span>Share with Someone…</button>` : '')
