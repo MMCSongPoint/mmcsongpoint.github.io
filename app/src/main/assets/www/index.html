@@ -1125,6 +1125,7 @@
   table.aidone td { padding: 6px 8px; border-top: 1px solid var(--line, rgba(127,127,127,.25)); } table.aidone td:nth-child(n+2), table.aidone th:nth-child(n+2) { text-align: right; white-space: nowrap; }
   .sstabs { display: flex; gap: 6px; margin: 0 0 12px; } .sstabs button { flex: 1; padding: 8px; border-radius: 10px; border: 1px solid var(--line); background: var(--row); color: inherit; font: inherit; font-weight: 600; }
   .sstabs button.on { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
+  .infoi { width: 20px; height: 20px; border-radius: 50%; border: 1.5px solid var(--muted); background: none; color: var(--muted); font: italic 700 12px Georgia, serif; display: inline-grid; place-items: center; padding: 0; cursor: pointer; }
   #saBox, #adBox { display: none; } #sheet.sa > :not(h3):not(#saBox) { display: none !important; } #sheet.sa #saBox { display: block; }
   #sheet.ad > :not(h3):not(#adBox) { display: none !important; } #sheet.ad #adBox { display: block; }
   .sheet { position: fixed; left: 0; right: 0; bottom: 0; background: var(--panel); border-radius: 18px 18px 0 0; padding: 18px 18px calc(22px + env(safe-area-inset-bottom)); z-index: 71; transform: translateY(110%); transition: transform .2s; max-width: 900px; margin: 0 auto; max-height: calc(100vh - 44px - env(safe-area-inset-top)); max-height: calc(100dvh - 44px - env(safe-area-inset-top)); overflow-y: auto; overscroll-behavior: contain; box-sizing: border-box; }
@@ -1922,8 +1923,6 @@
 <div class="sheet" id="sheet">
   <h3>Settings</h3>
   <p id="acctLine" style="margin:0 0 4px"></p>
-  <button class="act" id="adBtn" style="display:none">Admin ›</button>
-  <button class="act" id="saBtn" style="display:none">Super Admin ›</button>
   <button class="act" id="sharedBtn" style="display:none">Songs Shared with Me</button>
   <div id="adBox">
     <button class="act" id="adBack">‹ Settings</button>
@@ -1943,7 +1942,6 @@
     <button class="act" id="midiBtn">MIDI Review (Flag Problems)</button>
   </div>
   <div class="act" id="ccliRow" style="display:none;align-items:center;gap:10px;justify-content:space-between"><span>CCLI License Number</span><span id="ccliIn" class="ccliin" contenteditable="true" role="textbox" aria-label="CCLI License Number" inputmode="numeric" spellcheck="false"></span></div>
-  <label class="act" id="invRow" style="display:flex;align-items:center;gap:10px;justify-content:space-between;cursor:pointer" title="On the projector, songs' slides (their PowerPoint slides and drawn music) show white on black. Pictures, videos and speakers' slides stay as they are."><span>Projector: song slides white on black</span><input type="checkbox" id="engDark" style="width:20px;height:20px"></label>
   <button class="act" id="changePwBtn" style="display:none">Change Password</button>
   <button class="act" id="switchUserBtn" style="display:none">Switch User</button>
   <button class="act" id="signOutBtn" style="display:none">Sign Out</button>
@@ -1951,10 +1949,14 @@
   <div class="seg" id="themeSeg" style="margin-top:8px">
     <button data-t="system">Match Device</button><button data-t="light">Light</button><button data-t="dark">Dark</button>
   </div>
-  <div class="seg" id="pedalSeg" style="margin-top:8px">
+  <h4 style="display:flex;align-items:center;gap:6px">Foot Pedal <button class="infoi" id="pedalInfo" aria-label="How to use a foot pedal" title="How to use a foot pedal">i</button></h4>
+  <div class="seg" id="pedalSeg">
     <button data-m="smart">Scroll, Then Next Song</button><button data-m="split">Separate Song Buttons</button>
   </div>
-  <p class="m pedalhelp" id="pedalHelp"></p>
+  <p class="m pedalhelp" id="pedalHelp" hidden></p>
+  <label class="act" id="invRow" style="display:flex;align-items:center;gap:10px;justify-content:space-between;cursor:pointer" title="On the projector, songs' slides (their PowerPoint slides and drawn music) show white on black. Pictures, videos and speakers' slides stay as they are."><span>Projector: song slides white on black</span><input type="checkbox" id="engDark" style="width:20px;height:20px"></label>
+  <button class="act" id="adBtn" style="display:none">Admin ›</button>
+  <button class="act" id="saBtn" style="display:none">Super Admin ›</button>
   <div id="shareSec" style="display:none">
   <h4>Share</h4>
   <button class="act" id="copyLinkBtn">Copy Web App Link</button>
@@ -8244,6 +8246,7 @@ function renderPedal() {
     ? 'Pair the pedal in your device\'s Bluetooth settings. In a song: right pedal scrolls down, and at the end goes to the next song. Left pedal scrolls up, and at the top goes back a song.'
     : 'Pair the pedal in your device\'s Bluetooth settings. Up/down (or Page Up/Page Down) scroll; left/right go to the previous/next song in the list.';
 }
+$('#pedalInfo').onclick = () => { const h = $('#pedalHelp'); h.hidden = !h.hidden; };   // the foot pedal's instructions, on request
 $('#pedalSeg').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; pedalMode = b.dataset.m; store.set('pedalMode', pedalMode); renderPedal(); });
 renderPedal();
 document.addEventListener('keydown', e => {
