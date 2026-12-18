@@ -1964,7 +1964,7 @@
   <button class="act" id="buildLogBtn">Build Log</button>
   <button class="act" id="installBtn">Installers</button>
   <button class="act" id="checkUpdBtn" style="display:none">Check for Updates</button>
-  <button class="act" id="refreshSavedBtn" title="Get the latest of everything saved on this device (songs, sheet music, chord sheets, slide pictures) from the server">Refresh Saved Copies</button>
+  <button class="act" id="refreshSavedBtn" style="display:none" title="Get the latest of everything saved on this device (songs, sheet music, chord sheets, slide pictures) from the server">Refresh Saved Copies</button>
   <button class="act" id="bugBtn">Report a Problem</button>
 </div>
 
@@ -8362,7 +8362,7 @@ $('#dlPartBtn').onclick = () => {
 // the slide pictures, and the songs / sheet music saved for offline (each old copy is kept until its new one has come).
 async function refreshSaved() {
   if (!navigator.onLine) return toast('Connect to the internet first');
-  const b = $('#refreshSavedBtn'), label = b.textContent; b.disabled = true; b.textContent = 'Refreshing…';
+  const b = $('#refreshSavedBtn'), label = b.textContent; b.disabled = true; b.textContent = 'Refreshing…'; toast('Refreshing everything saved on this device…', 2500); syncSpin(true);
   let files = 0, failed = 0;
   try {
     await sync(true);
@@ -8393,9 +8393,21 @@ async function refreshSaved() {
     }
     toast(`Refreshed from the server${files ? ` · ${files} saved file${files === 1 ? '' : 's'} downloaded again` : ''}${failed ? ` · ${failed} couldn't be (the old copies were kept)` : ''}`, 4500);
     render(); if (viewing && $('#viewer').classList.contains('show')) openViewer(viewing, true);
-  } finally { b.disabled = false; b.textContent = label; }
+  } finally { b.disabled = false; b.textContent = label; syncSpin(false); }
 }
 $('#refreshSavedBtn').onclick = refreshSaved;
+// a long press on the logo: Refresh Saved Copies (a tap just syncs)
+(() => {
+  const bi = $('#brandIcon'); let t = null, long = false;
+  const cancel = () => { clearTimeout(t); t = null; };
+  bi.addEventListener('pointerdown', e => { if (e.button) return; long = false; cancel(); t = setTimeout(() => {
+    t = null; long = true; if (navigator.vibrate) navigator.vibrate(20);
+    if (confirm('Refresh Saved Copies?\n\nEverything this device keeps a copy of (chord sheets, slide pictures, and the songs and sheet music saved for offline) is fetched again from the server. It can take a while and uses data.')) refreshSaved();
+  }, 650); });
+  ['pointerup', 'pointerleave', 'pointercancel'].forEach(ev => bi.addEventListener(ev, cancel));
+  bi.addEventListener('contextmenu', e => e.preventDefault());
+  bi.addEventListener('click', e => { if (long) { long = false; e.stopImmediatePropagation(); e.preventDefault(); } }, true);
+})();
 $('#clearDlBtn').onclick = () => {
   if (!confirm('Remove all saved songs from this device?')) return;
   N.removeAll(); downloaded.clear();
