@@ -1145,7 +1145,7 @@
   .sheet h3 { margin: 0 0 4px; font-size: 18px; }
   .sheet p { color: var(--muted); font-size: 14px; margin: 4px 0 14px; }
   html.listen #joinBtn, html.listen #pipeBtn, html.listen #menuBtn, html.listen #welcome, html.listen #updCard, html.listen #installTip,
-  html.listen #filt, html.listen #sfBtn, html.listen #dlTabBtn, html.listen #listenBtn, html.listen #musicBtn, html.listen #moreBtn,
+  html.listen #filt, html.listen #filtBtn, html.listen #sortBtn, html.listen #dlTabBtn, html.listen #listenBtn, html.listen #musicBtn, html.listen #moreBtn,
   html.listen #lock, html.listen .tutor { display: none !important; }
   html.listen #brandIcon { pointer-events: none; }
   html.listen #viewer [data-g="Chords"], html.listen #viewer [data-g="ScoreSlides"], html.listen #viewer [data-g="Score"] { display: none; }   /* the listening page: the music only */
@@ -1210,15 +1210,15 @@
   <div class="tabs scroller" id="tabs"></div>
   <div class="meta-bar">
     <span class="stwrap"><span id="status"></span><button class="dl sm" id="dlTabBtn" style="display:none" hidden aria-label="Save these songs for offline"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11m0 0-4-4m4 4 4-4M5 20h14"/></svg></button></span>
-    <span style="position:relative;flex:none"><button class="sfbtn" id="sfBtn" aria-haspopup="true"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/></svg><span>Sort and filter</span></button><div class="sfmenu" id="sfMenu" role="menu"></div></span>
+    <span style="position:relative;flex:none;display:flex;gap:6px"><button class="sfbtn" id="filtBtn" aria-haspopup="true"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16l-6 7.5V19l-4-2v-4.5z"/></svg><span>Filter</span></button><button class="sfbtn" id="sortBtn" aria-haspopup="true"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4v16m0 0-3-3m3 3 3-3M17 20V4m0 0-3 3m3-3 3 3"/></svg><span>Sort</span></button><div class="sfmenu" id="sfMenu" role="menu"></div></span>
     <select id="filt" aria-label="Show" hidden>
       <option value="">All Songs</option>
-      <option value="chords">With Chord Sheets</option>
       <option value="known">Songs We Know</option>
     </select>
     <select id="sort" hidden>
       <option value="title">Title A–Z</option>
       <option value="number">Hymn Number</option>
+      <option value="used">Most Used</option>
     </select>
   </div>
   <div class="list" id="list"></div>
@@ -1973,13 +1973,14 @@
   <button class="act" id="changePwBtn" style="display:none">Change Password</button>
   <button class="act" id="switchUserBtn" style="display:none">Switch User</button>
   <button class="act" id="signOutBtn" style="display:none">Sign Out</button>
-  <div hidden><button class="act" id="syncBtn"></button><p id="aboutLine"></p><p id="storageInfo"></p><button class="act" id="dlPartBtn"></button><button class="act danger" id="clearDlBtn"></button></div>
+  <div hidden><button class="act" id="syncBtn"></button><p id="aboutLine"></p><p id="storageInfo"></p><button class="act danger" id="clearDlBtn"></button></div>
   <div class="act setrow" id="themeRow"><span class="lbl">Theme</span><button class="themebtn" id="themeBtn" aria-haspopup="listbox"><span class="tsw" id="themeSw"></span><span class="nm" id="themeName"></span><span class="cv">▾</span></button></div>
   <div class="themelist" id="themeList" role="listbox" hidden></div>
   <div class="act setrow" id="pedalRow"><span class="lbl">Foot Pedal <button class="infoi" id="pedalInfo" aria-label="How to use a foot pedal" title="How to use a foot pedal">i</button></span>
     <div class="seg" id="pedalSeg"><button data-m="smart" title="Scroll, then go to the next song">Scroll, Then Next</button><button data-m="split" title="Separate buttons for scrolling and changing songs">Separate Buttons</button></div>
   </div>
   <p class="m pedalhelp" id="pedalHelp" hidden></p>
+  <button class="act" id="dlPartBtn" style="display:none"></button>
   <label class="act" id="invRow" style="display:flex;align-items:center;gap:10px;justify-content:space-between;cursor:pointer" title="On the projector, songs' slides (their PowerPoint slides and drawn music) show white on black. Pictures, videos and speakers' slides stay as they are."><span>Projector: song slides white on black</span><input type="checkbox" id="engDark" style="width:20px;height:20px"></label>
   <button class="act" id="adBtn" style="display:none">Admin ›</button>
   <button class="act" id="saBtn" style="display:none">Super Admin ›</button>
@@ -3161,7 +3162,7 @@ $('#syncBtn').onclick = () => { closeSheet(); sync(true); };
 
 // ------------------------------------------------------------------ search
 let collection = store.get('collection', ''); if (collection === '__ai') { collection = ''; store.set('collection', ''); }   // (the AI Chords tab is gone)
-let sortBy = store.get('sort', 'title'); if (!['title', 'number'].includes(sortBy)) sortBy = 'title';
+let sortBy = store.get('sort', 'title'); if (!['title', 'number', 'used'].includes(sortBy)) sortBy = 'title';
 const myPart = '';
 let results = [], sel = -1, lastQ = '';
 $('#sort').value = sortBy;
@@ -3183,6 +3184,7 @@ function runSearch(q) {
     const list = pool.slice();
     if (sortBy === 'number') list.sort((a, b) => a.collection.localeCompare(b.collection) || (parseInt(a.number) || 1e9) - (parseInt(b.number) || 1e9) || a.nTitle.localeCompare(b.nTitle));
     else if (sortBy === 'recent') list.sort((a, b) => b.modified.localeCompare(a.modified));
+    else if (sortBy === 'used') list.sort((a, b) => ((usageMap[b.key] || {}).count || 0) - ((usageMap[a.key] || {}).count || 0) || a.nTitle.localeCompare(b.nTitle));   // most sung by the church first
     else if (sortBy === 'plays') list.sort((a, b) => songPlays(b) - songPlays(a) || a.nTitle.localeCompare(b.nTitle));
     else list.sort((a, b) => a.nTitle.localeCompare(b.nTitle) || a.collection.localeCompare(b.collection));
     return list.map(s => ({ s, fuzzy: false }));
@@ -3261,25 +3263,29 @@ let debounce;
 $('#q').addEventListener('input', () => { clearTimeout(debounce); debounce = setTimeout(search, 80); });
 $('#q').addEventListener('keydown', e => { if (e.key === 'Enter') { $('#q').blur(); if (results.length) playSong(results[0].s); } });
 $('#clearQ').onclick = () => { $('#q').value = ''; search(); };
-let filterBy = store.get('filt', '');
+let filterBy = store.get('filt', ''); if (filterBy === 'chords') { filterBy = ''; store.set('filt', ''); }   // (With Chord Sheets was taken out)
 $('#filt').value = filterBy;
 $('#filt').onchange = e => { filterBy = e.target.value; store.set('filt', filterBy); search(); window.scrollTo({ top: 0 }); };
 $('#sort').onchange = e => { sortBy = e.target.value; store.set('sort', sortBy); search(); };
-// Sort and filter: one button for what the list shows, its order, and saving it for offline (the selects stay, hidden)
+// Filter and Sort: a button each, both opening the same little menu (the selects stay, hidden)
+let sfWhich = 'filt';
 function renderSfMenu() {
   const opt = (sel, v, label) => `<button role="menuitemradio" class="${$(sel).value === v ? 'on' : ''}" data-sf="${sel}" data-v="${esc(v)}">${label}</button>`;
-  const dl = $('#dlTabBtn');
-  $('#sfMenu').innerHTML = '<p>Show</p>' + [...$('#filt').options].map(o => opt('#filt', o.value, esc(o.text))).join('')
-    + '<hr><p>Sort by</p>' + [...$('#sort').options].map(o => opt('#sort', o.value, esc(o.text))).join('')
-    + (dl.style.display !== 'none' ? `<hr><button data-sf="dl">${esc(dl.title || 'Save these songs for offline')}</button>` : '');
-  $('#sfBtn').classList.toggle('on', !!$('#filt').value);
-  $('#sfBtn span').textContent = $('#filt').value ? $('#filt').selectedOptions[0].text : 'Sort and filter';
+  $('#sfMenu').innerHTML = sfWhich === 'filt' ? '<p>Show</p>' + [...$('#filt').options].map(o => opt('#filt', o.value, esc(o.text))).join('')
+    : '<p>Sort by</p>' + [...$('#sort').options].map(o => opt('#sort', o.value, esc(o.text))).join('');
+  $('#filtBtn').classList.toggle('on', !!$('#filt').value);
+  $('#filtBtn span').textContent = $('#filt').value ? $('#filt').selectedOptions[0].text : 'Filter';
+  $('#sortBtn').classList.toggle('on', $('#sort').value !== 'title');
+  $('#sortBtn span').textContent = $('#sort').value !== 'title' && $('#sort').selectedOptions[0] ? $('#sort').selectedOptions[0].text : 'Sort';
 }
-$('#sfBtn').onclick = e => { e.stopPropagation(); renderSfMenu(); $('#sfMenu').classList.toggle('show'); };
+for (const [id, w] of [['#filtBtn', 'filt'], ['#sortBtn', 'sort']]) $(id).onclick = e => {
+  e.stopPropagation(); const open = $('#sfMenu').classList.contains('show') && sfWhich === w;
+  sfWhich = w; renderSfMenu(); $('#sfMenu').classList.toggle('show', !open);
+  $('#sfMenu').style.right = w === 'filt' ? ($('#sortBtn').offsetWidth + 6) + 'px' : '0px';
+};
 $('#sfMenu').onclick = e => {
   const b = e.target.closest('[data-sf]'); if (!b) return;
   $('#sfMenu').classList.remove('show');
-  if (b.dataset.sf === 'dl') { $('#dlTabBtn').click(); return; }
   const sel = $(b.dataset.sf); sel.value = b.dataset.v; sel.dispatchEvent(new Event('change'));
   renderSfMenu();
 };
@@ -8351,7 +8357,8 @@ function updateSheet() {
   const mb = N ? (N.downloadedBytes() / 1048576).toFixed(0) : 0;
   $('#storageInfo').textContent = N ? `${downloaded.size} file${downloaded.size === 1 ? '' : 's'} saved on this device (${mb} MB).` : 'Offline saving isn\'t available in this browser.';
   const scope = collection === '__fav' ? 'Favorites' : collection || 'all books';
-  $('#dlPartBtn').textContent = `Save every song in ${scope} for offline`;
+  $('#dlPartBtn').textContent = `Save every song in ${scope === 'all books' ? 'every book' : scope} for offline`;
+  $('#dlPartBtn').style.display = N ? '' : 'none';   // (the app only: a browser can't keep the music)
 
   
   $('#aboutLine').textContent = `${summary()} · ${library.synced ? 'last refreshed ' + ago(library.synced) : 'not refreshed yet'}`;
