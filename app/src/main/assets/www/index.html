@@ -3495,7 +3495,8 @@ $('#list').addEventListener('click', e => {
   const row = e.target.closest('.song'); if (!row) return;
   const s = results[+row.dataset.i].s;
   if (mselSkip) { mselSkip = false; return; }   // the click that ends a long press
-  if (mselOn() || e.ctrlKey || e.metaKey) { if (!mselOn() || !e.target.closest('.acts')) { mselToggle(s, row); return; } }
+  if (e.shiftKey && !e.target.closest('.acts')) { const a = results.findIndex(r => r.s.key === mselAnchor); if (a >= 0) { mselRange(a, +row.dataset.i); return; } }   // Shift+click: everything in between
+  if (mselOn() || e.ctrlKey || e.metaKey || e.shiftKey) { if (!mselOn() || !e.target.closest('.acts')) { mselToggle(s, row); return; } }
   if (e.target.closest('.title') && !e.target.closest('button') && hasMusic(s)) { sel = +row.dataset.i; openViewer(s); return; }
   if (!e.target.closest('button, a, [data-act], .parts')) {
     const was = openRows.has(s.key);
@@ -3509,15 +3510,22 @@ $('#list').addEventListener('click', e => {
 });
 // ---- Picking several songs: hold a blank part of a song (or Ctrl/⌘+click) to start; tap more to add them; then add them all
 // to a playlist or a song list.
-let mselSkip = false, mselTimer = null;
+let mselSkip = false, mselTimer = null, mselAnchor = null;   // the key of the last song ticked or un-ticked (where Shift+click counts from)
 const mselOn = () => document.body.classList.contains('msel');
+function mselRange(a, b) {
+  const [lo, hi] = a < b ? [a, b] : [b, a];
+  for (let i = lo; i <= hi; i++) { const r = results[i]; if (r) msel.add(r.s.key); }
+  document.querySelectorAll('#list .song').forEach(el => { const r = results[+el.dataset.i]; if (r) el.classList.toggle('picked', msel.has(r.s.key)); });
+  mselAnchor = results[b] && results[b].s.key; document.body.classList.toggle('msel', msel.size > 0); $('#mselN').textContent = `${msel.size} selected`;
+}
 function mselToggle(s, row) {
+  mselAnchor = s.key;
   if (msel.has(s.key)) msel.delete(s.key); else msel.add(s.key);
   if (row) row.classList.toggle('picked', msel.has(s.key));
   document.body.classList.toggle('msel', msel.size > 0);   // un-ticking the last one ends picking
   $('#mselN').textContent = `${msel.size} selected`;
 }
-function mselEnd() { msel.clear(); document.body.classList.remove('msel'); document.querySelectorAll('#list .song.picked').forEach(r => r.classList.remove('picked')); }
+function mselEnd() { msel.clear(); mselAnchor = null; document.body.classList.remove('msel'); document.querySelectorAll('#list .song.picked').forEach(r => r.classList.remove('picked')); }
 const mselSongs = () => [...msel].map(k => songIndex.get(k)).filter(Boolean);
 $('#list').addEventListener('pointerdown', e => {
   const row = e.target.closest('.song'); if (!row || mselOn() || e.button > 0 || e.target.closest('button, a, [data-act], .parts')) return;
