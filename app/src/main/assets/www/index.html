@@ -3273,10 +3273,9 @@ function renderSfMenu() {
   const opt = (sel, v, label) => `<button role="menuitemradio" class="${$(sel).value === v ? 'on' : ''}" data-sf="${sel}" data-v="${esc(v)}">${label}</button>`;
   $('#sfMenu').innerHTML = sfWhich === 'filt' ? '<p>Show</p>' + [...$('#filt').options].map(o => opt('#filt', o.value, esc(o.text))).join('')
     : '<p>Sort by</p>' + [...$('#sort').options].map(o => opt('#sort', o.value, esc(o.text))).join('');
-  $('#filtBtn').classList.toggle('on', !!$('#filt').value);
-  $('#filtBtn span').textContent = $('#filt').value ? $('#filt').selectedOptions[0].text : 'Filter';
-  $('#sortBtn').classList.toggle('on', $('#sort').value !== 'title');
-  $('#sortBtn span').textContent = $('#sort').value !== 'title' && $('#sort').selectedOptions[0] ? $('#sort').selectedOptions[0].text : 'Sort';
+  // each button just says what it's set to (no highlight)
+  $('#filtBtn span').textContent = ($('#filt').selectedOptions[0] || {}).text || 'All Songs';
+  $('#sortBtn span').textContent = ($('#sort').selectedOptions[0] || {}).text || 'Title A–Z';
 }
 for (const [id, w] of [['#filtBtn', 'filt'], ['#sortBtn', 'sort']]) $(id).onclick = e => {
   e.stopPropagation(); const open = $('#sfMenu').classList.contains('show') && sfWhich === w;
