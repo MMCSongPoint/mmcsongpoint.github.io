@@ -7831,7 +7831,9 @@ $('#vKey').addEventListener('click', e => {
   const n = e.target.closest('.startn'); if (n) { const st = startNote(viewing); if (st) playPitch(st.p, n); }
 });
 // sheet music: a PDF or page scan, a chord sheet, or the song's own score (drawn by the app)
-const hasMusic = s => !!(s && (LISTEN ? hasScoreSafe(s) : (s.sheets.length || (s.chords && s.chords.length) || hasScoreSafe(s))));   // the listening page: the score only
+const hasMusic = s => !!(s && (LISTEN ? hasScoreSafe(s) && !listenBlocked(s) : (s.sheets.length || (s.chords && s.chords.length) || hasScoreSafe(s))));   // the listening page: the score only
+// the listening page is public: a score under copyright isn't shown there (the server won't send it either)
+function listenBlocked(s) { try { return !!copyrightOf(s); } catch { return true; } }
 function hasScoreSafe(s) { try { return hasScoreFor(s); } catch { return false; } }   // (the score list isn't set up yet early in loading)
 let viewerMode = 'sheet';   // 'chords' once the chords tab is picked (stays while swiping through a list)
 function openViewer(s, keepOpen = false, list = null, mode = null) {
