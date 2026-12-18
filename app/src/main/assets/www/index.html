@@ -238,8 +238,9 @@
   .song.swiping { position: relative; z-index: 1; background: var(--panel); }
   .swipebg { position: absolute; left: 0; right: 0; z-index: 0; background: var(--accent); color: var(--accent-ink); display: flex; align-items: center; gap: 8px; padding-left: 18px; font-weight: 600; pointer-events: none; }
   html:not(.listen) #list .song { touch-action: pan-y; }
-  /* songs with sheet music have no ⋮: hold the sheet music icon (or the song's name) for the song's menu */
-  .song:has(.acts [data-act=sheet]) .dl.more { display: none; }
+  /* the song's name opens its music; a tap on the card's empty space shows more about it; ⋮ is its menu */
+  .song.hasmusic .info .title { cursor: pointer; }
+  .song .info { cursor: default; }
   .song [data-act=sheet], .song .info { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
   .sub2 .keyb .pipe { width: 15px; height: 15px; }
   .sub2 .startn b { font-size: 13px; } .sub2 .startn b i { margin: 0 0 0 2px; }
@@ -3099,7 +3100,8 @@ function syncSpin(on) { syncBusy = Math.max(0, syncBusy + (on ? 1 : -1)); docume
 $('#syncBtn').onclick = () => { closeSheet(); sync(true); };
 
 // ------------------------------------------------------------------ search
-let collection = store.get('collection', ''), sortBy = store.get('sort', 'title'); if (!['title', 'number'].includes(sortBy)) sortBy = 'title';
+let collection = store.get('collection', ''); if (collection === '__ai') { collection = ''; store.set('collection', ''); }   // (the AI Chords tab is gone)
+let sortBy = store.get('sort', 'title'); if (!['title', 'number'].includes(sortBy)) sortBy = 'title';
 const myPart = '';
 let results = [], sel = -1, lastQ = '';
 $('#sort').value = sortBy;
@@ -3392,13 +3394,13 @@ function songRow(s, i, words = [], fuzzy = false, inPanel = false, tuneOf = null
   const allSaved = songFiles(s).every(p => downloaded.has(p.id)), busy = songFiles(s).some(p => downloading.has(p.id));
   // the part buttons (Soprano, Alto…) only show on the song that's playing
   const showParts = s.parts.length > 1 && playing;
-  return `<div class="song${openRows.has(s.key) ? ' open' : ''}${i === sel && !inPanel ? ' sel' : ''}${playing ? ' playing' : ''}${isKnown(s) ? ' known' : ''}" data-i="${i}">
-    <div class="info"${audioLess && hasMusic(s) ? ' data-act="sheet"' : ''}>
+  return `<div class="song${openRows.has(s.key) ? ' open' : ''}${i === sel && !inPanel ? ' sel' : ''}${playing ? ' playing' : ''}${isKnown(s) ? ' known' : ''}${hasMusic(s) ? ' hasmusic' : ''}" data-i="${i}">
+    <div class="info">
       <div class="title">${!LISTEN && s.parts.some(p => p.midi && !isAiTrack(p, s)) ? `<button class="mplay" data-act="play" aria-label="Play the recording" title="Has an approved recording (tap to play)">${playing && !audio.paused ? '❚❚' : '▶'}</button>` : ''}${highlight(s.title, words)}${fuzzy ? '<span class="badge">close match</span>' : ''}${tuneOf ? `<span class="badge" title="Same melody as ${esc(tuneOf.title)}">same tune</span>` : ''}</div>
       ${lyric && s.firstLine ? `<div class="sub fline">“${highlight(s.firstLine, words)}…”</div>` : ''}
       <div class="sub sub2"><span class="bk">${highlight(bookShort(s.collection), words)}${s.number ? ' ' + highlight(s.number, words) : ''}</span>${keyButton(s)}${solButton(s)}<span class="xtra">${picking ? fileChips(s) + tuneLine(s) : `${s.subfolder ? esc(s.subfolder) : ''}${fileChips(s)}${tuneLine(s)}${usageMap[s.key] ? ` · <span class="used">used ${shortDate(usageMap[s.key].last)}</span>` : ''}${mine.duration ? ' · ' + fmt(mine.duration) : ''}`}</span></div>
     </div>
-    <div class="acts">${audioLess ? '<span class="playgap"></span>' : `<button class="play" data-act="play" aria-label="Play">${playing && !audio.paused ? ICON_PAUSE : ICON_PLAY}</button>`}${picking ? `<button class="dl pick${picking.songs.some(x => x.key === s.key) ? ' on' : ''}" data-act="pick" aria-label="Add to song list">${picking.songs.some(x => x.key === s.key) ? '✓' : '+'}</button>` : ''}${hasMusic(s) ? `<button class="dl sm" data-act="sheet" aria-label="Sheet Music">${ICON_MUSIC}</button>` : ''}<button class="dl more${isFav(s) ? ' fav' : ''}${busy ? ' busy' : ''}" data-act="more" aria-label="More options"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="19" r="2"/></svg></button></div>
+    <div class="acts">${audioLess ? '<span class="playgap"></span>' : `<button class="play" data-act="play" aria-label="Play">${playing && !audio.paused ? ICON_PAUSE : ICON_PLAY}</button>`}${picking ? `<button class="dl pick${picking.songs.some(x => x.key === s.key) ? ' on' : ''}" data-act="pick" aria-label="Add to song list">${picking.songs.some(x => x.key === s.key) ? '✓' : '+'}</button>` : ''}<button class="dl more${isFav(s) ? ' fav' : ''}${busy ? ' busy' : ''}" data-act="more" aria-label="More options"><svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="19" r="2"/></svg></button></div>
     ${showParts ? `<div class="parts">${s.parts.map(p =>
       `<button class="pp${(playing ? now.part === p : chosenPart.get(s.key) === p.id) ? ' now' : ''}${isMine && p === mine ? ' mine' : ''}" data-act="part" data-id="${esc(p.id)}">${highlight(p.part, words)}</button>`).join('')}</div>` : ''}
   </div>`;
@@ -3435,7 +3437,8 @@ $('#list').addEventListener('click', e => {
   if (e.target.id === 'moreBtn') { limit += LIMIT_STEP; render(); return; }
   const row = e.target.closest('.song'); if (!row) return;
   const s = results[+row.dataset.i].s;
-  if (narrow() && e.target.closest('.info') && !e.target.closest('button')) {
+  if (e.target.closest('.title') && !e.target.closest('button') && hasMusic(s)) { sel = +row.dataset.i; openViewer(s); return; }
+  if (!e.target.closest('button, a, [data-act], .parts')) {
     const was = openRows.has(s.key);
     openRows.clear(); document.querySelectorAll('#list .song.open').forEach(r => r.classList.remove('open'));   // one at a time
     if (!was) { openRows.add(s.key); row.classList.add('open'); }
