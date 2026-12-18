@@ -13148,10 +13148,11 @@ function placeRowMenu(btn) {
   let swipedAt = 0;   // the tap that ends a swipe doesn't also open the row
   list.addEventListener('click', e => { if (Date.now() - swipedAt < 400) { e.stopPropagation(); e.preventDefault(); } }, true);
 })();
-// press and hold a song's sheet music icon, or its name, for the song's menu (what ⋮ used to open)
+// press and hold a song's sheet music icon, or its name, for the song's menu (what ⋮ used to open). Not in the main list:
+// holding a song there starts picking several songs.
 (() => {
   let t = 0, x0 = 0, y0 = 0, held = 0;
-  const target = e => e.target.closest && e.target.closest('.song [data-act=sheet], .song .info');
+  const target = e => e.target.closest && !e.target.closest('#list') && e.target.closest('.song [data-act=sheet], .song .info');
   document.addEventListener('pointerdown', e => {
     const el = target(e); if (!el || (e.button && e.button !== 0)) return;
     const more = el.closest('.song').querySelector('[data-act=more]'); if (!more) return;
