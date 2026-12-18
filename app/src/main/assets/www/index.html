@@ -1277,7 +1277,6 @@
   <div class="phead">
     <button class="icon" data-close="notesPanel" aria-label="Back"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M15 5l-7 7 7 7"/></svg></button>
     <h2>Song Lists</h2>
-    <button class="pbtn ghost" id="usageBtn">Usage</button>
     <button class="pbtn" id="newNoteBtn">+ New</button>
   </div>
   <div class="pbody">
@@ -1928,6 +1927,7 @@
     <button class="act" id="adBack">‹ Settings</button>
     <button class="act" id="usersBtn">Manage Users</button>
     <button class="act" id="logoBtn" style="display:none">Church Logo</button>
+    <button class="act" id="usageBtn">Song Usage</button>
     <button class="act" id="ssBtn" style="display:none">SongSelect Import and Scores</button>
   </div>
   <div id="saBox">
@@ -9233,7 +9233,7 @@ $('#usageBody').addEventListener('click', e => {
   closePanel('usagePanel'); closePanel('notesPanel');
   $('#q').value = s.number || s.title; collection = ''; renderTabs(); search();
 });
-$('#usageBtn').onclick = () => { renderUsage(); openPanel('usagePanel'); loadUsage(true); };
+$('#usageBtn').onclick = () => { closeSheet(); renderUsage(); openPanel('usagePanel'); loadUsage(true); };
 $('#usageRefresh').onclick = () => loadUsage(true);
 
 // ------------------------------------------------------------------ accounts
