@@ -1941,7 +1941,7 @@
   </div>
   <div class="act" id="ccliRow" style="display:none;align-items:center;gap:10px;justify-content:space-between"><span>CCLI License Number</span><span id="ccliIn" class="ccliin" contenteditable="true" role="textbox" aria-label="CCLI License Number" inputmode="numeric" spellcheck="false"></span></div>
   <label class="act" id="invRow" style="display:flex;align-items:center;gap:10px;justify-content:space-between;cursor:pointer" title="On the projector, songs' slides (their PowerPoint slides and drawn music) show white on black. Pictures, videos and speakers' slides stay as they are."><span>Projector: song slides white on black</span><input type="checkbox" id="engDark" style="width:20px;height:20px"></label>
-  <button class="act" id="changePwBtn">Change Password</button>
+  <button class="act" id="changePwBtn" style="display:none">Change Password</button>
   <button class="act" id="switchUserBtn" style="display:none">Switch User</button>
   <button class="act" id="signOutBtn" style="display:none">Sign Out</button>
   <div hidden><button class="act" id="syncBtn"></button><p id="aboutLine"></p><p id="storageInfo"></p><button class="act" id="dlPartBtn"></button><button class="act danger" id="clearDlBtn"></button></div>
@@ -9320,7 +9320,7 @@ function renderWelcome() {
   $('#dReviewSlides').hidden = true;   // (it's in Settings › Super Admin)
   $('#midiBtn').style.display = isSuper() ? '' : 'none';
   $('#churchesBtn').style.display = isSuper() ? '' : 'none'; $('#saBtn').style.display = isSuper() ? '' : 'none';
-  $('#vcBtn').hidden = !isSuper();
+  $('#vcBtn').hidden = true;   // (it's in Music Theory now)
   $('#logoBtn').style.display = isAdmin() && !signedOut() ? '' : 'none';
   $('#recordsBtn').style.display = isSuper() ? '' : 'none';
   $('#appUseBtn').style.display = isSuper() ? '' : 'none';
@@ -12150,6 +12150,7 @@ function renderAcctList() {
   const row = (act, icon, name, sub, bg) => `<button data-a="${esc(act)}"><span class="dsm"${bg ? ` style="background:${esc(bg)}"` : ''}>${icon}</span><span class="dwho"><b>${esc(name)}</b>${sub ? `<small>${esc(sub)}</small>` : ''}</span></button>`;
   $('#dAccts').innerHTML = others.map(a => row('u:' + a.user.username, a.user.photo ? '' : esc((a.user.name || '?').trim()[0].toUpperCase()), a.user.name, [chName(a), a.user.username].filter(Boolean).join(' · '), a.user.photo ? `${acctColor(a) || '#555'} url(${a.user.photo}) center / cover` : acctColor(a) || '#555')).join('')
     + (auth.user && auth.user.photo && !isGuest() ? row('nophoto', '<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6M3 3l18 18"/></svg>', 'Remove your picture', '') : '')
+    + (auth.user && !isGuest() && !isVisitor() ? row('pw', '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>', 'Change password', '') : '')
     + row('add', '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg>', 'Add another account', '')
     + row('out', '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M15 4h4v16h-4M10 8l-4 4 4 4M6 12h11"/></svg>', `Sign out ${auth.user ? auth.user.name : ''}`, '');
 }
@@ -12165,6 +12166,7 @@ $('#dAccts').onclick = e => {
   if (a === 'add') return addAccount();
   if (a === 'out') return signOut();
   if (a === 'nophoto') return savePhoto('');
+  if (a === 'pw') return showLock('change');
 };
 // your profile picture: tap the pencil on your picture in the menu, choose a photo; it's cut to a small square here
 $('#dAvEdit').onclick = e => { e.stopPropagation(); $('#photoFile').value = ''; $('#photoFile').click(); };
@@ -12790,7 +12792,9 @@ function mtFont() {
 function mtShow(view) { ['mtMenu', 'mtPlay', 'mtSum'].forEach(id => { $('#' + id).style.display = id === view ? '' : 'none'; }); $('#theoryPanel .pbody').scrollTop = 0; }
 function mtMenu() {
   $('#mtMenu').innerHTML = '<p class="m" style="margin:0 0 4px;color:var(--muted)">Pick a skill to practice. Tap <b>End Session</b> any time to see how you did.</p>'
-    + Object.entries(MT_GAMES).map(([id, g]) => `<button class="mtgame" data-g="${id}"><b>${esc(g.name)}</b><small>${esc(g.blurb)}</small></button>`).join('');
+    + Object.entries(MT_GAMES).map(([id, g]) => `<button class="mtgame" data-g="${id}"><b>${esc(g.name)}</b><small>${esc(g.blurb)}</small></button>`).join('')
+    + (isSuper() ? '<button class="mtgame" id="mtCoach"><b>Vocal Coach (Beta)</b><small>Sing your part with the score, and see how close you are.</small></button>' : '');
+  const c = $('#mtCoach'); if (c) c.onclick = () => $('#vcBtn').onclick();
   mtShow('mtMenu');
 }
 function mtStart(id) {
