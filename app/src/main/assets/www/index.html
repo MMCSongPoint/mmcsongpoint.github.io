@@ -1226,7 +1226,7 @@
 
 <div class="toast" id="toast"></div>
 <div id="secView" hidden>
-  <div class="sechead"><span id="secLogo" class="seclogo"></span><div style="flex:1;min-width:0"><b>Prayer Requests</b><small id="secWho"></small></div><button class="pbtn ghost" id="secOut">Sign Out</button></div>
+  <div class="sechead"><span id="secLogo" class="seclogo"></span><div style="flex:1;min-width:0"><b>Prayer Requests</b><small id="secWho"></small></div><button class="pbtn ghost" id="secOut">Switch User</button></div>
   <div class="secbody">
     <textarea id="secTa" rows="3" placeholder="Type a prayer request"></textarea>
     <button class="pbtn" id="secSend">Send</button>
@@ -9498,7 +9498,8 @@ async function accountMenu() {
   const others = otherAccounts();
   const c = await choose(auth.user.name, `Signed in as ${auth.user.username}${others.length ? '. Also signed in on this device: ' + others.map(a => a.user.name).join(', ') + '.' : ''}`,
     [...others.map(a => ({ label: `Switch to ${a.user.name}`, value: 'u:' + a.user.username, primary: true, color: acctColor(a) })),
-     { label: 'Add Another Account', value: 'add', primary: !others.length }, { label: `Sign Out ${auth.user.name}`, value: 'out' }]);
+     { label: 'Add Another Account', value: 'add', primary: !others.length }, { label: `Sign Out ${auth.user.name}`, value: 'out' }, { label: 'Cancel', value: 'cancel' }]);
+  if (!c) return;
   if (c.startsWith('u:')) return switchUser(c.slice(2));
   if (c === 'add') return addAccount();
   if (c === 'out') return signOut();
@@ -9585,7 +9586,7 @@ $('#secSend').onclick = secSend;
 $('#secTa').addEventListener('keydown', e => { if (e.key === 'Enter' && !e.shiftKey && !('ontouchstart' in window)) { e.preventDefault(); secSend(); } });
 $('#secList').onclick = async e => { const b = e.target.closest('[data-sdel]'); if (!b) return; const r = await prayerEdit('del', '', +b.dataset.sdel); if (r) { secItems = r.list; secDraw(); } };
 $('#secClear').onclick = async () => { if (!confirm('Clear all of today\'s prayer requests?')) return; const r = await prayerEdit('clear'); if (r) { secItems = r.list; secDraw(); $('#secNote').textContent = ''; } };
-$('#secOut').onclick = () => { if (confirm('Sign out?')) signOut(); };
+$('#secOut').onclick = () => accountMenu();   // the secretary's screen: switch to someone else signed in here, add one, or sign out
 function signOut(expired = false) {
   try { mark('sign out' + (expired ? ' (server said sign in again)' : '')); } catch {}
   const visitor = !!(auth.user && auth.user.visitor);
