@@ -2830,8 +2830,12 @@ function applyVerseCounts(list) {
 }
 applyVerseCounts(store.get('verseCounts', []));
 async function loadVerseCounts() { try { const r = await api('verseCounts'); if (r.ok) { store.set('verseCounts', r.verses); applyVerseCounts(r.verses); } } catch {} }
+const scoreVerseN = new Map();   // song key -> [score text, its number of verses]
 function versesOf(s) {
   if (!s) return 0;
+  // a song with a score: its verses are the score's (the lists of verses don't have every song)
+  const sx = typeof scoreXmls !== 'undefined' && scoreXmls.get(s.key);
+  if (sx) { let c = scoreVerseN.get(s.key); if (!c || c[0] !== sx) { c = [sx, Math.max(0, ...[...sx.matchAll(/<lyric[^>]*\bnumber="(\d+)"/g)].map(m => +m[1]))]; scoreVerseN.set(s.key, c); } if (c[1] > 0) return c[1]; }
   if (s.verses === undefined) s.verses = sheetVerses.get(s.collection + '|' + (s.number ? '#' + s.number : s.nTitle)) || sheetVerses.get(s.collection + '|' + normalize(baseTitle(s.title))) || (s.number && verseNumbers.get(s.collection + '|' + s.number))
     || verseTitles.get(s.collection + '|' + s.nTitle) || verseTitles.get(s.collection + '|' + normalize(baseTitle(s.title))) || 0;
   return s.verses;
@@ -3587,6 +3591,7 @@ function fadeTo(v, ms) {
 audio.addEventListener('playing', () => { if (level < 1) fadeTo(1, 60); });
 function clearShiftBuffer() { if (shift && shift.reset) shift.reset(); }
 function playTrack(song, part, keepTime = false, autoplay = true) {
+  if (song && !scoreXmls.has(song.key) && typeof hasScoreFor === 'function' && hasScoreFor(song)) scoreXmlFor(song).then(() => { if (now && now.song === song) renderLoop(); }).catch(() => {});   // its verse count, for Repeat
   if (noPlay()) return toast('Music is off while you\'re following a leader', 2500);
   if (now && now.part === part) return togglePlay();
   if (!queue.includes(song)) queue = results.some(r => r.s === song) ? results.map(r => r.s).filter(x => x.parts.length) : [song];
