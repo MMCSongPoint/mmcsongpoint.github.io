@@ -8418,7 +8418,7 @@ function renderPedal() {
     ? 'Pair the pedal in your device\'s Bluetooth settings. In a song: right pedal scrolls down, and at the end goes to the next song. Left pedal scrolls up, and at the top goes back a song.'
     : 'Pair the pedal in your device\'s Bluetooth settings. Up/down (or Page Up/Page Down) scroll; left/right go to the previous/next song in the list.';
 }
-$('#pedalInfo').onclick = () => { const h = $('#pedalHelp'); h.hidden = !h.hidden; };   // the foot pedal's instructions, on request
+$('#pedalInfo').onclick = () => choose('Foot Pedal', $('#pedalHelp').textContent, [{ label: 'OK', value: 'ok', primary: true }]);   // the foot pedal's instructions, in a pop-up
 $('#pedalSeg').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; pedalMode = b.dataset.m; store.set('pedalMode', pedalMode); renderPedal(); });
 renderPedal();
 document.addEventListener('keydown', e => {
