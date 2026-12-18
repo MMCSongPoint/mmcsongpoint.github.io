@@ -1689,7 +1689,7 @@
   <button class="ditem" id="dReviewSlides" hidden><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="12" rx="1.5"/><path d="M12 16v4M8 20h8M9 10l2 2 4-4"/></svg>Review Slides</button>
   <button class="ditem" id="vcBtn" hidden><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10a7 7 0 0 0 14 0M12 17v4M8 21h8"/></svg>Vocal Coach (Beta)</button>
   <button class="ditem" id="dTunes"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>Index of Tunes</button>
-  <button class="ditem" id="dFavs"><span class="dstar">★</span>Favorites<small id="dFavCount"></small></button>
+  <button class="ditem" id="dFavs" style="display:none"><span class="dstar">★</span>Favorites<small id="dFavCount"></small></button>
   <button class="ditem" id="dSwitch" hidden><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M17 8h5m0 0-2-2m2 2-2 2M22 15h-5m0 0 2-2m-2 2 2 2"/></svg>Switch User</button>
   <button class="ditem" id="dPlaylists"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h12M4 11h12M4 16h7"/><path d="M15 15v6l5-3z" fill="currentColor"/></svg>Playlists</button>
   <button class="ditem" id="dTheory"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>Music Theory</button>
@@ -3322,13 +3322,14 @@ function renderTabs() {
   const main = songs.filter(s => !isTextDoc(s));
   for (const s of main) counts[s.collection] = (counts[s.collection] || 0) + 1;
   const favCount = songs.filter(isFav).length;
-  if (collection && collection !== '__ai' && !counts[collection]) collection = '';   // (AI Chords isn't a book: it stays)
+  if (collection && collection !== '__ai' && collection !== '__fav' && !counts[collection]) collection = '';   // (AI Chords isn't a book: it stays)
 
   // every book with songs, including ones that only have chords / sheet music / slides so far (e.g. "Worship Team")
   const all = [...library.collections, ...Object.keys(counts).filter(c => !library.collections.includes(c)).sort()];
   const order = store.get('tabOrder', []), rank = c => { const i = order.indexOf(c); return i < 0 ? 999 + all.indexOf(c) : i; };
   const books = all.filter(c => counts[c]).sort((a, b) => rank(a) - rank(b));
   const tabs = [['', 'All', main.length], ...books.map(c => [c, bookShort(c), counts[c]])];
+  if (!LISTEN && (favCount || collection === '__fav')) tabs.push(['__fav', '★ Favorites', favCount]);   // starred songs: the last tab
   if (collection === '__ai') collection = '';   // (the AI Chords tab was taken away, Dec 2026)
   $('#tabs').innerHTML = tabs.map(([v, label, n]) =>
     `<button class="tab${v === collection ? ' on' : ''}" data-c="${esc(v)}">${esc(label)}<small>${n}</small></button>`).join('');
@@ -3336,9 +3337,9 @@ function renderTabs() {
 // Press and hold a book tab, then drag it left or right to change the order ("All" stays first).
 (() => {
   const bar = $('#tabs'); let hold = null, drag = null, sx = 0, sy = 0, suppress = false;
-  const tabs = () => [...bar.querySelectorAll('.tab')].filter(t => t.dataset.c);
+  const tabs = () => [...bar.querySelectorAll('.tab')].filter(t => t.dataset.c && t.dataset.c !== '__fav');   // (Favorites stays last)
   bar.addEventListener('pointerdown', e => {
-    const t = e.target.closest('.tab'); if (!t || !t.dataset.c) return;
+    const t = e.target.closest('.tab'); if (!t || !t.dataset.c || t.dataset.c === '__fav') return;
     sx = e.clientX; sy = e.clientY;
     hold = setTimeout(() => {
       drag = { t, id: e.pointerId }; t.classList.add('tabdrag'); bar.classList.add('reordering');
@@ -14563,7 +14564,7 @@ const TUTOR = [
     { t: 'PowerPoint', x: 'A speaker\'s PowerPoint then plays in real PowerPoint on the projector, animations included. Windows needs PowerPoint installed.' },
     { go: tDrawer, wait: 300, el: '#dRemote', t: 'Remote Control', x: 'Run the slides from your phone while the computer presents.' } ] },
   { id: 'settings', icon: '⚙', t: 'Settings and Offline', d: 'Appearance, foot pedals, favorites, offline songs', steps: [
-    { go: tDrawer, wait: 300, el: '#dFavs', t: 'Favorites', x: 'Songs you starred. Star a song from its ⋮ menu.' },
+    { el: () => $('#tabs [data-c="__fav"]') || $('#tabs'), t: 'Favorites', x: 'Star a song from its ⋮ menu, and a Favorites tab appears at the end of these tabs with all your starred songs.' },
     { el: '#themeRow', t: 'Theme', x: 'Pick a colour theme, or Auto to follow the church season.' },
     { el: '#pedalSeg', t: 'Foot Pedal', x: 'Choose how a Bluetooth page-turner pedal moves through songs.' },
     { el: '#bugBtn', t: 'Report a Problem', x: 'Tell us what went wrong. You can record a short voice note.' },
