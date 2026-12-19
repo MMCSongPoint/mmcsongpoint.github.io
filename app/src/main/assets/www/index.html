@@ -3740,7 +3740,7 @@ function playTrack(song, part, keepTime = false, autoplay = true) {
   if (song && !scoreXmls.has(song.key) && typeof hasScoreFor === 'function' && hasScoreFor(song)) scoreXmlFor(song).then(() => { if (now && now.song === song) renderLoop(); }).catch(() => {});   // its verse count, for Repeat
   if (noPlay()) return toast('Music is off while you\'re following a leader', 2500);
   if (now && now.part === part) return togglePlay();
-  if (!queue.includes(song)) queue = results.some(r => r.s === song) ? results.map(r => r.s).filter(x => x.parts.length) : [song];
+  if (!queue.includes(song) && !(cycQ && queue === cycQ.songs && cycQ.back)) queue = results.some(r => r.s === song) ? results.map(r => r.s).filter(x => x.parts.length) : [song];   // (a song played in between keeps the queue)
   const t = keepTime ? audio.currentTime : 0, resume = autoplay && (!keepTime || !audio.paused);
   const newSong = !now || now.song !== song;
   now = { song, part };
