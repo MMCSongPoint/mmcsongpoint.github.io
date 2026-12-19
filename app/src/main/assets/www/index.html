@@ -269,7 +269,9 @@
   #appName { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   @media (max-width: 420px) { .brand { font-size: 16.5px; gap: 7px; } header .hbtn { width: 37px; height: 37px; } }
   .meta-bar #dlTabBtn { display: none !important; }   /* saving for offline is in Sort and filter */
-  .meta-bar #status { max-width: none !important; white-space: nowrap; }
+  .meta-bar #status { max-width: none !important; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .meta-bar .stwrap { flex: 1 1 auto !important; min-width: 0; }   /* (a phone: the count gives way, nothing runs off the screen) */
+  .meta-bar .sfbtn { min-width: 0; } .meta-bar .sfbtn span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 9em; }
   /* a song list opened from a link that isn't one of yours: look only, or add a copy to your lists */
   .linkonly { display: none; } #notePanel.linked .linkonly { display: inline-flex; } #notePanel.linked #noteEdit, #notePanel.linked #noteLink, #notePanel.linked .listacts { display: none !important; }
   .listbanner { padding: 12px 14px; border-bottom: 1px solid var(--line); } .listbanner b { font-size: 17px; display: block; } .listbanner small { color: var(--muted); }
@@ -1212,7 +1214,7 @@
   <div class="tabs scroller" id="tabs"></div>
   <div class="meta-bar">
     <span class="stwrap"><span id="status"></span><button class="dl sm" id="dlTabBtn" style="display:none" hidden aria-label="Save these songs for offline"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 4v11m0 0-4-4m4 4 4-4M5 20h14"/></svg></button></span>
-    <span style="position:relative;flex:none;display:flex;gap:6px"><button class="sfbtn" id="filtBtn" aria-haspopup="true"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16l-6 7.5V19l-4-2v-4.5z"/></svg><span>Filter</span></button><button class="sfbtn" id="sortBtn" aria-haspopup="true"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4v16m0 0-3-3m3 3 3-3M17 20V4m0 0-3 3m3-3 3 3"/></svg><span>Sort</span></button><div class="sfmenu" id="sfMenu" role="menu"></div></span>
+    <span style="position:relative;flex:0 1 auto;min-width:0;display:flex;gap:6px"><button class="sfbtn" id="filtBtn" aria-haspopup="true"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16l-6 7.5V19l-4-2v-4.5z"/></svg><span>Filter</span></button><button class="sfbtn" id="sortBtn" aria-haspopup="true"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4v16m0 0-3-3m3 3 3-3M17 20V4m0 0-3 3m3-3 3 3"/></svg><span>Sort</span></button><div class="sfmenu" id="sfMenu" role="menu"></div></span>
     <select id="filt" aria-label="Show" hidden>
       <option value="">All Songs</option>
       <option value="known">Songs We Know</option>
@@ -3687,6 +3689,14 @@ function prefetchNext() {
   if (!driveBlocked() || !now || !canRelay()) return;
   const i = queue.indexOf(now.song), next = i >= 0 ? queue[i + 1] : null;
   if (next && next.parts.length) { const p = pickPart(next); if (!(N && N.localUrl(p.id))) relayFile(p.id).catch(() => {}); }
+}
+// a song swiped to the right: with the player open, it goes in the queue after the song there (playing or not); the
+// song that's in the player pauses if playing. With no player, the song opens in it, ready: ▶ there starts it.
+function swipeSong(s) {
+  if (now && s.parts.includes(now.part)) { if (!audio.paused) togglePlay(); else toast('Tap ▶ below to play it', 1800); return; }
+  if (now) return queueAdd(s);
+  queue = results.map(r => r.s).filter(x => x.parts.length);
+  playTrack(s, pickPart(s), false, false);
 }
 function playSong(s) {
   if (!s.parts.length) return openViewer(s);
@@ -13273,8 +13283,9 @@ function placeRowMenu(btn) {
       if (dx < 14 || dx < Math.abs(dy) * 1.5) return;
       const s = results[+sw.row.dataset.i] && results[+sw.row.dataset.i].s; if (!s || !s.parts.length) { sw = null; return; }
       sw.on = true; sw.row.classList.add('swiping');
-      const playing = now && s.parts.includes(now.part) && !audio.paused, toQ = now && !audio.paused && !s.parts.includes(now.part);
-      sw.bg = Object.assign(document.createElement('div'), { className: 'swipebg', innerHTML: toQ ? '<b style="font-size:20px">+</b>Add to the Queue' : (playing ? ICON_PAUSE : ICON_PLAY) + (playing ? 'Pause' : 'Play') });
+      // with the player open: added to the queue (or the song in it paused); otherwise the song opens in the player, ready to play
+      const mine = now && s.parts.includes(now.part), playing = mine && !audio.paused, toQ = now && !mine;
+      sw.bg = Object.assign(document.createElement('div'), { className: 'swipebg', innerHTML: toQ ? '<b style="font-size:20px">+</b>Add to the Queue' : playing ? ICON_PAUSE + 'Pause' : mine ? 'In the player' : ICON_PLAY + 'Open in the Player' });
       sw.bg.style.top = sw.row.offsetTop + 'px'; sw.bg.style.height = sw.row.offsetHeight + 'px'; list.appendChild(sw.bg);
       try { sw.row.setPointerCapture(e.pointerId); } catch {}
     }
@@ -13287,7 +13298,7 @@ function placeRowMenu(btn) {
     row.style.transition = 'transform .18s'; row.style.transform = '';
     setTimeout(() => { row.style.transition = ''; row.classList.remove('swiping'); bg && bg.remove(); }, 200);
     swipedAt = Date.now();
-    if (dx >= 80) { const s = results[+row.dataset.i].s; if (navigator.vibrate) navigator.vibrate(15); if (now && !audio.paused && !s.parts.includes(now.part)) queueAdd(s); else playSong(s); }
+    if (dx >= 80) { const s = results[+row.dataset.i].s; if (navigator.vibrate) navigator.vibrate(15); swipeSong(s); }
   };
   list.addEventListener('pointerup', end); list.addEventListener('pointercancel', end);
   let swipedAt = 0;   // the tap that ends a swipe doesn't also open the row
@@ -14647,7 +14658,7 @@ const TUTOR = [
     { go: tHome, el: '#searchBox', t: 'Search', x: 'Type a title, some of the words, or a hymn number.' },
     { el: '#tabs', t: 'Books', x: 'Each book has its own tab. All shows every song.' },
     { el: '#filt', t: 'Show', x: 'Show only some songs: favorites, songs with chord sheets, songs we know, and more.' },
-    { el: () => LISTEN ? tFirst('.song .play') : tFirst('.song .info'), t: 'Play', x: LISTEN ? 'Plays the recording.' : 'Swipe a song to the right to play its recording (swipe again to pause). Once it\'s playing, pick your part (Soprano, Alto, Tenor, Bass).' },
+    { el: () => LISTEN ? tFirst('.song .play') : tFirst('.song .info'), t: 'Play', x: LISTEN ? 'Plays the recording.' : 'Swipe a song to the right to open it in the player, then tap ▶ there. While the player is open, swiping more songs adds them to the queue. Pick your part (Soprano, Alto, Tenor, Bass) in the player.' },
     { el: () => tFirst('.song .keyb'), t: 'Key', x: 'Tap to hear the starting note. Hold, then drag up or down to change the key.' },
     { el: () => tFirst('.song [data-act=sheet]'), t: 'Sheet Music', x: 'Opens the song: sheet music, chords and slides.' },
     { el: () => tFirst('.song .acts [data-act=sheet]') || tFirst('.song [data-act=more]'), t: 'More', x: 'Press and hold the sheet music icon (or ⋮ on songs without sheet music) for favorites, saving for offline, and chord sheet options.' },
