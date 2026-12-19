@@ -951,6 +951,8 @@
   #rowMenu .qhead { padding: 6px 12px; font-size: 12px; color: var(--muted); }
   .player.listmode .listonly { display: grid; }
   .player.listmode .ctrls { gap: 4px; }
+  .ctrls .big { flex: none; aspect-ratio: 1; }   /* (round, however many buttons are beside it) */
+  .ctrls .icon { flex: 0 1 auto; min-width: 0; }
   .player.listmode .icon.skip { min-width: 40px; }
   #songsPanel .pbody { padding-bottom: 200px; }
   .tab.tabdrag { background: var(--row); border-radius: 10px; box-shadow: 0 4px 14px rgba(0,0,0,.25); transform: scale(1.06); position: relative; z-index: 2; }
@@ -1259,6 +1261,7 @@
       <button class="icon" id="miniBtn" title="Minimize player" aria-label="Minimize player"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="m6 9 6 6 6-6"/></svg></button>
       <div class="extras">
         <button class="icon" id="listenBtn" style="display:none" title="Listen together (everyone in their own part)" aria-label="Listen together"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="9" cy="8" r="3.2"/><path d="M3 19c.6-3.2 3-5 6-5s5.4 1.8 6 5"/><circle cx="17" cy="9" r="2.4"/><path d="M16 14.2c2.6.1 4.4 1.8 5 4.6"/></svg></button>
+        <button class="icon cyconly" id="qBtn" aria-label="Queue" title="The queue"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h12M4 11h12M4 16h7"/><path d="M15 15v6l5-3z" fill="currentColor"/></svg><span id="qN" class="qn"></span></button>
         <button class="icon sm" id="musicBtn" title="Sheet Music" style="display:none"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"><path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5"/><path d="M10 17.5a1.5 1.5 0 1 1-1.5-1.5H10v-6l4-1"/></svg></button>
         <button class="icon" id="moreBtn" title="More" aria-label="More"><svg width="21" height="21" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg></button>
       </div>
@@ -1270,7 +1273,6 @@
       <button class="icon skip" id="back5Btn" aria-label="Back 5 seconds" title="Back 5 seconds"><svg width="34" height="34" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M8 6.07A8 8 0 1 1 4.48 15.74"/></g><g><path d="M5.4 7.6 9.1 8 6.9 4.15Z" fill="currentColor" stroke="currentColor" stroke-width="1" stroke-linejoin="round"/></g><text x="12" y="16.3" text-anchor="middle" font-size="8.5" font-weight="700" fill="currentColor" font-family="system-ui,sans-serif">5</text></svg></button>
       <button class="big" id="toggleBtn" aria-label="Play or pause"></button>
       <button class="icon skip" id="fwd5Btn" aria-label="Forward 5 seconds" title="Forward 5 seconds"><svg width="34" height="34" viewBox="0 0 24 24" aria-hidden="true"><g transform="matrix(-1 0 0 1 24 0)" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M8 6.07A8 8 0 1 1 4.48 15.74"/></g><g transform="matrix(-1 0 0 1 24 0)"><path d="M5.4 7.6 9.1 8 6.9 4.15Z" fill="currentColor" stroke="currentColor" stroke-width="1" stroke-linejoin="round"/></g><text x="12" y="16.3" text-anchor="middle" font-size="8.5" font-weight="700" fill="currentColor" font-family="system-ui,sans-serif">5</text></svg></button>
-      <button class="icon cyconly" id="qBtn" aria-label="Queue" title="The queue"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h12M4 11h12M4 16h7"/><path d="M15 15v6l5-3z" fill="currentColor"/></svg><span id="qN" class="qn"></span></button>
       <button class="icon listonly" id="nextBtn" aria-label="Next song" title="Next song"><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M16 5h2v14h-2zM4 5v14l11-7z"/></svg></button>
       <button class="icon" id="loopBtn" title="Repeat: off" aria-label="Repeat: off"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12V9a3 3 0 0 1 3-3h13m-3-3 3 3-3 3M20 12v3a3 3 0 0 1-3 3H4m3 3-3-3 3-3"/></svg><span class="lpn" id="loopN"></span></button>
     </div>
