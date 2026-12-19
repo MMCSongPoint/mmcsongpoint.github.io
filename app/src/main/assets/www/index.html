@@ -3607,7 +3607,9 @@ function rowAction(s, btn, act, list = null) {
   else if (act === 'key') keyTap(s, btn);
   else if (act === 'startn') { const st = startNote(s); if (st) playPitch(st.p, btn); }
   else if (act === 'play') {
-    if (list && !(now && s.parts.includes(now.part))) { queue = list.filter(x => x.parts.length); playTrack(s, pickPart(s)); }
+    // a queue or playlist going: this song plays now (not added to it), then the queue carries on where it was
+    if (cycQ && queue === cycQ.songs && !(now && s.parts.includes(now.part)) && s.parts.length) { if (now && cycQ.songs.includes(now.song)) cycQ.back = now.song; playTrack(s, pickPart(s)); }
+    else if (list && !(now && s.parts.includes(now.part))) { queue = list.filter(x => x.parts.length); playTrack(s, pickPart(s)); }
     else playSong(s);
   }
   else if (!act && list && !s.parts.length && hasMusic(s)) openViewer(s);
@@ -3827,7 +3829,11 @@ $('#playerParts').addEventListener('click', e => {
 });
 function step(d) {
   if (!now) return;
-  const i = queue.indexOf(now.song), next = cycQ && queue === cycQ.songs && queue.length ? queue[(i + d + queue.length) % queue.length] : queue[i + d];   // the queue and playlists go round
+  let i = queue.indexOf(now.song);
+  if (i < 0 && cycQ && queue === cycQ.songs && cycQ.back && queue.includes(cycQ.back)) {   // a song played in between: back to the queue,
+    i = queue.indexOf(cycQ.back); cycQ.back = null; if (d < 0) d = 0;                       // the next one (or, going back, the one it interrupted)
+  }
+  const next = cycQ && queue === cycQ.songs && queue.length ? queue[(i + d + queue.length) % queue.length] : queue[i + d];   // the queue and playlists go round
   if (!next) return toast(d > 0 ? 'End of the list' : 'Start of the list');
   playTrack(next, pickPart(next, myPart || now.part.part));
 }
