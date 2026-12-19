@@ -7732,7 +7732,7 @@ function perfSlideView(st) {
   const key = [st.song, st.slideIdx, st.blank, st.pic ? st.pic.length + st.pic.slice(-24) : ''].join('|'); if (key === pipKey) return; pipKey = key;
   if (st.blank) return msg('Screen is blank');
   if (st.eng && s && perfMusicChords(s)) {   // drawn music with chords over it: drawn here, in the leader's key, the same slide
-    const kb = scoreBase(s), sh = st.keyP != null && kb != null ? (((st.keyP - kb) % 12 + 12) % 12 > 6 ? ((st.keyP - kb) % 12 + 12) % 12 - 12 : ((st.keyP - kb) % 12 + 12) % 12) : prEngShift(s);
+    const kb = scoreBase(s), sh = st.keyP != null && kb != null ? keyShiftFrom(kb, st.keyP, null) : prEngShift(s);
     const pic = st.pic; if (!box.querySelector('img').getAttribute('src')) msg('Adding the chords…');
     prEngDeck(s, sh, true).then(d => {
       if (pipKey !== key) return; const src = d && d.imgs[st.slideIdx ?? st.slideNo ?? 0]; if (!src) throw 0;
@@ -10820,7 +10820,7 @@ const scFocusRole = () => /^[SATB]$/.test(midiFocus || '') ? midiFocus : SLUR_RO
 async function scoreShow(s) {
   if (sco.key !== s.key) sco = { key: s.key, part: store.get('scorePart', ''), shift: 0, wall: sco.wall, verse: 1, zo: Math.min(1, zoom) };
   sco.part = scFocusRole();   // my part in the music: the part picked in the player (the one brought forward)
-  const kb = scoreBase(s); if (kb != null) { let d = ((songKeyState(s).p - kb) % 12 + 12) % 12; if (d > 6) d -= 12; sco.shift = d; }
+  const kb = scoreBase(s); if (kb != null) sco.shift = keyShiftFrom(kb, songKeyState(s).p, s);
   const box = $('#vPages'); $('#vBody').scrollTo(0, 0);
   box.innerHTML = `<div id="scOut"><div class="vmsg">Loading…</div></div>`;
   try {
@@ -11125,7 +11125,14 @@ $('#vPages').addEventListener('click', e => {
 // written key, or with no score, keep their PowerPoint slides.
 const engDecks = new Map();
 let engFont = null, engFontData = '';
-const prEngShift = s => { const kb = scoreBase(s); if (kb == null) return 0; let d = ((songKeyState(s).p - kb) % 12 + 12) % 12; if (d > 6) d -= 12; return d; };
+// the half-steps from the score's key to the key sung (-6 .. +6). Six either way is the same key, so it goes the way the
+// key was moved: 6 down stays down (it used to go 6 up, an octave too high)
+function keyShiftFrom(kb, p, s) {
+  let d = ((p - kb) % 12 + 12) % 12; if (d > 6) d -= 12;
+  if (d === 6 && ((s && shiftSemis(s) < 0) || p - kb < 0)) d = -6;
+  return d;
+}
+const prEngShift = s => { const kb = scoreBase(s); if (kb == null) return 0; return keyShiftFrom(kb, songKeyState(s).p, s); };
 const hasScoreFor = s => !!(s && scoreSet && scoreKey(s) && scoreSet.has(scoreKey(s)));
 // drawn music on the wall: a beta tester's Present Drawn or a song in a new key; and for everyone, a song that has a
 // score but no approved slides (instead of a black wall)
