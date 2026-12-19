@@ -65,6 +65,11 @@
   .ptr.busy svg { animation: spin 1s linear infinite; }
   #pipeBtn .pipe { width: 22px; height: 22px; color: var(--accent-text); display: block; }
   @keyframes spin { to { transform: rotate(360deg); } }
+  /* the play button while the song is still loading: a spinning ring (after a moment, so a quick start doesn't flash) */
+  #toggleBtn.loading, #miniToggle.loading { position: relative; }
+  #toggleBtn.loading > *, #miniToggle.loading > * { animation: ldhide 0s .15s forwards; }
+  #toggleBtn.loading::after, #miniToggle.loading::after { content: ''; position: absolute; inset: 22%; border-radius: 50%; border: 3px solid currentColor; border-right-color: transparent; opacity: 0; animation: ldshow 0s .15s forwards, spin .8s linear infinite; }
+  @keyframes ldhide { to { opacity: 0; } } @keyframes ldshow { to { opacity: 1; } }
   .syncline { color: var(--muted); font-size: 12.5px; margin: -4px 2px 10px; min-height: 16px; }
   .syncline.err { color: var(--danger); }
   .syncline:empty { display: none; }
@@ -3832,9 +3837,14 @@ function togglePlay() {
     if (!audio.paused) { perf.following = false; audio.pause(); renderPerfBar(); toast('Paused. Tap ▶ to play along with the leader again.', 3000); return; }
     perf.following = true; renderPerfBar(); listenApply(perf.last && perf.last.listen ? perf.last : perf.ls); if (!perf.ls.playing) toast('Waiting for the leader to press play…', 2000); return;
   }
-  audio.paused ? audio.play().catch(() => {}) : audio.pause();
+  if (audio.paused) { setLoading(true); audio.play().then(() => { if (!audio.paused && (audio.readyState == null || audio.readyState >= 3)) setLoading(false); }, () => setLoading(false)); }
+  else audio.pause();
 }
 window.togglePlay = togglePlay;
+// play pressed, the song not ready yet: the play button spins until it's playing (or stopped)
+function setLoading(on) { for (const b of [$('#toggleBtn'), $('#miniToggle')]) if (b) b.classList.toggle('loading', !!on); }
+audio.addEventListener('waiting', () => { if (!audio.paused || pendingPlay || audio._wantPlay) setLoading(true); });
+for (const ev of ['playing', 'pause', 'error', 'emptied', 'ended']) audio.addEventListener(ev, () => setLoading(false));
 function notifyNative() {
   if (!N || !now) return;
   N.playbackState(!audio.paused, (now.song.number ? now.song.number + '. ' : '') + now.song.title, `${now.part.part} · ${now.song.collection}`);
