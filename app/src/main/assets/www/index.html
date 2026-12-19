@@ -2493,8 +2493,11 @@ class MidiPlayer extends EventTarget {
   // resolves once every recorded note this song needs is decoded (null if they all are already); gives up after 20 s
   // (e.g. offline the first time), and then the built-in stand-in plays instead
   _readyWait() {
-    this._prep(); const ps = [];
-    for (const v of sampleBufs.values()) if (v && v.then) ps.push(v.catch(() => {}));
+    // waits only for the sounds of what's playing: the accompaniment's instruments (Piano Chords) never hold up the
+    // start (they're the built-in stand-in until downloaded), unless they're all that plays
+    this._prep(); const ps = [], need = new Set();
+    if (this.song) for (const x of this.song.notes) { const acc = /^Acc /.test(x.vo || ''); if (acc === !!this.chordsOnly) need.add(midiSoundFor(x.vo)); }
+    for (const [id, v] of sampleBufs) if (v && v.then && need.has(id.slice(0, id.lastIndexOf(':')))) ps.push(v.catch(() => {}));
     return ps.length ? Promise.race([Promise.all(ps), new Promise(r => setTimeout(r, 20000))]) : null;
   }
   _go() {
@@ -11290,7 +11293,9 @@ async function pianoChordsApply() {
   const mk = p.song; mk.notes = mk.notes.filter(x => !isAcc(x)); p.chordsOnly = false;
   const resume = () => { if (!p.paused && p.song === mk) { const pos = p.currentTime + 0.3; const i = mk.notes.findIndex(x => x.t >= pos); p._next = i < 0 ? mk.notes.length : i; } };
   if (pianoChords === 'off' || !pcInst.length || !song || !song.chords || !song.chords.length || !hasScoreFor(song)) { resume(); return; }
-  let verses; try { verses = await pcForSong(song); } catch { return; }
+  let verses; const slow = setTimeout(() => toast('Adding the accompaniment…', 2000), 800);
+  try { verses = await pcForSong(song); } catch { clearTimeout(slow); return toast('Couldn\'t load this song\'s chords or music for the accompaniment', 2600); }
+  clearTimeout(slow);
   if (p.song !== mk || !now || now.song !== song || pianoChords === 'off') return;
   for (const V of verses) V.acc = pcPattern(V.w, pcInst);
   if (!verses.some(V => V.acc.length)) return toast('Couldn\'t line up this song\'s chords with its music', 2200);
