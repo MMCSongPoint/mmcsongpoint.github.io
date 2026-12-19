@@ -342,7 +342,7 @@
   .icon { background: none; border: none; color: var(--muted); min-width: 40px; height: 40px; border-radius: 8px; display: grid; place-items: center; font-size: 14px; font-weight: 600; }
   .icon.on { color: var(--accent-text); }
   #loopBtn { position: relative; }
-  #loopBtn .lpn { position: absolute; right: 1px; bottom: 3px; font-size: 10px; font-weight: 800; line-height: 1; }
+  #loopBtn .lpn { position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%); font-size: 9px; font-weight: 800; line-height: 1; letter-spacing: -.3px; pointer-events: none; }   /* the 1 or ×3, inside the repeat arrows */
   #loopBtn { color: var(--muted); } #loopBtn.on { color: var(--accent-text); }
   .big { width: 54px; height: 54px; border-radius: 50%; background: var(--accent); color: var(--accent-ink); border: none; display: grid; place-items: center; }
   .seek { display: flex; align-items: center; gap: 10px; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
