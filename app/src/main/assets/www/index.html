@@ -3820,7 +3820,7 @@ function renderPlayerParts() {
     + (part.midi ? `<h4>Instrument</h4><select class="pp ppinst" aria-label="Instrument">${instOpts()}</select>`
       + (midiVoiceSounds ? `<div class="ppvoices">${['Lead', 'Alto', 'Tenor', 'Bass'].map(v => `<label>${v === 'Lead' ? 'Soprano' : v}<select class="pp ppvoice" data-v="${v}" aria-label="${v === 'Lead' ? 'Soprano' : v} instrument">${midiOpts(midiVoiceSounds[v])}</select></label>`).join('')}</div>` : '')
       + (vsShowChords || pianoChords !== 'off' ? `<h4>Piano Chords <span class="ppbeta">hidden</span></h4>` + (song.chords && song.chords.length && hasScoreFor(song)
-          ? `<div class="vsg">${[['off', 'Off'], ['add', 'With the Voices'], ['only', 'Chords Only']].map(([v, l]) => `<button class="pp${pianoChords === v ? ' now' : ''}" data-pchords="${v}">${l}</button>`).join('')}</div><div class="vsg" style="margin-top:6px">${PC_INST.map(([k, l]) => `<button class="pp${pcInst.includes(k) ? ' now' : ''}" data-pinst="${k}">${pcInst.includes(k) ? '✓ ' : ''}${l}</button>`).join('')}</div><p class="ppnote">The chord sheet's chords played along. Piano: a soft upright, bass note on the strong beats, the chord between. Bass: the root on the strong beats. Guitar: a strumming pattern (down and up strums) to fit the time signature. Strings and Organ: each chord held.</p>`
+          ? `<div class="vsg">${[['off', 'Off'], ['add', 'With the Voices'], ['only', 'Chords Only']].map(([v, l]) => `<button class="pp${pianoChords === v ? ' now' : ''}" data-pchords="${v}">${l}</button>`).join('')}</div><div class="vsg" style="margin-top:6px">${PC_INST.map(([k, l]) => `<button class="pp${pcInst.includes(k) ? ' now' : ''}" data-pinst="${k}">${pcInst.includes(k) ? '✓ ' : ''}${l}</button>`).join('')}</div><p class="ppnote">The chord sheet's chords played along. Piano: a soft upright, bass note on the strong beats, the chord between. Bass: the root on the strong beats. Guitar: a strumming pattern (down and up strums) to fit the time signature. Strings and Organ: each chord held. Accordion: bass on the strong beats, the chord between.</p>`
           : `<p class="ppnote">This song needs a chord sheet and its music (a score) for the piano chords.</p>`) : '')
       + `<p class="ppnote">Recorded instruments download the first time they're used (2–3 MB each), then work offline. Sounds: FluidR3 GM by Frank Wen (CC BY 3.0), via midi-js-soundfonts.</p>` : '');
   // the button: shown when there's something to choose, saying what's chosen
@@ -11246,7 +11246,7 @@ function pcWalk(doc) {
 // the accompaniment for one verse, in score time (quarter notes), for the instruments chosen:
 //   piano: the bass note on the strong beats, the chord on the others · bass: the root on the strong beats
 //   guitar: a strum on every beat · strings, organ: the chord held until the next one
-const PC_INST = [['piano', 'Piano', 'upright'], ['bass', 'Bass', 'bass'], ['guitar', 'Guitar', 'guitar'], ['strings', 'Strings', 'strings'], ['organ', 'Organ', 'pipe']];
+const PC_INST = [['piano', 'Piano', 'upright'], ['bass', 'Bass', 'bass'], ['guitar', 'Guitar', 'guitar'], ['strings', 'Strings', 'strings'], ['organ', 'Organ', 'pipe'], ['accordion', 'Accordion', 'accordion']];
 let pcInst = store.get('pcInst', ['piano']);
 function pcPattern(w, inst) {
   const out = []; if (!w.chords.length) return out;
@@ -11258,6 +11258,8 @@ function pcPattern(w, inst) {
     const p = pcParse(c.name); if (!p) return;
     if (has('piano')) { if (strong) ev('piano', t, d * 0.95, low(36, p.bass), 0.6); else for (const n of within(55, 67)(p.pcs)) ev('piano', t, d * 0.8, n, 0.42); }
     if (has('bass') && strong) ev('bass', t, d * 0.9, low(28, p.bass), 0.75);
+    // accordion: its left hand, the bass button on the strong beats and the chord button on the others ("oom-pah")
+    if (has('accordion')) { if (strong) ev('accordion', t, d * 0.9, low(40, p.bass), 0.45); else for (const n of within(52, 64)(p.pcs)) ev('accordion', t, d * 0.75, n, 0.3); }
   };
   // the guitar: a strumming pattern on the eighth notes, by time signature (D down, U up, . a rest); a down strum
   // sweeps the strings low to high, an up strum the top ones high to low and lighter; beat 1 is a little stronger
@@ -11311,7 +11313,7 @@ function pcPattern(w, inst) {
   for (const [vo, xs] of byVo) {
     xs.sort((a, b) => a.t - b.t);
     const starts = []; for (const x of xs) if (!starts.length || x.t - starts[starts.length - 1] > 0.12) starts.push(x.t);
-    const lowOnly = vo === 'Acc piano';   // the piano's bass notes ring under its off-beat chords
+    const lowOnly = vo === 'Acc piano' || vo === 'Acc accordion';   // the bass notes ring under the off-beat chords
     for (const x of xs) {
       let nx = null;
       if (lowOnly && x.n < 50) { const nb = xs.find(y => y.t > x.t + 0.12 && y.n < 50); nx = nb ? nb.t : null; }
