@@ -343,6 +343,7 @@
   .icon.on { color: var(--accent-text); }
   #loopBtn { position: relative; }
   #loopBtn .lpn { position: absolute; right: 1px; bottom: 3px; font-size: 10px; font-weight: 800; line-height: 1; }
+  #loopBtn { color: var(--muted); } #loopBtn.on { color: var(--accent-text); }
   .big { width: 54px; height: 54px; border-radius: 50%; background: var(--accent); color: var(--accent-ink); border: none; display: grid; place-items: center; }
   .seek { display: flex; align-items: center; gap: 10px; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
   input[type=range] { flex: 1; accent-color: var(--accent-text); height: 28px; }
@@ -1264,14 +1265,16 @@
     </div>
     <div class="seek"><span id="cur">0:00</span><input type="range" id="seek" min="0" max="1000" value="0"><span id="len">0:00</span></div>
     <div class="ctrls">
+      <button class="icon listonly" id="shufBtn" title="Shuffle: off" aria-label="Shuffle: off"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/></svg></button>
       <button class="icon listonly" id="prevBtn" aria-label="Previous song" title="Previous song"><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M6 5h2v14H6zM20 5v14L9 12z"/></svg></button>
       <button class="icon skip" id="back5Btn" aria-label="Back 5 seconds" title="Back 5 seconds"><svg width="34" height="34" viewBox="0 0 24 24" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M8 6.07A8 8 0 1 1 4.48 15.74"/></g><g><path d="M5.4 7.6 9.1 8 6.9 4.15Z" fill="currentColor" stroke="currentColor" stroke-width="1" stroke-linejoin="round"/></g><text x="12" y="16.3" text-anchor="middle" font-size="8.5" font-weight="700" fill="currentColor" font-family="system-ui,sans-serif">5</text></svg></button>
       <button class="big" id="toggleBtn" aria-label="Play or pause"></button>
       <button class="icon skip" id="fwd5Btn" aria-label="Forward 5 seconds" title="Forward 5 seconds"><svg width="34" height="34" viewBox="0 0 24 24" aria-hidden="true"><g transform="matrix(-1 0 0 1 24 0)" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M8 6.07A8 8 0 1 1 4.48 15.74"/></g><g transform="matrix(-1 0 0 1 24 0)"><path d="M5.4 7.6 9.1 8 6.9 4.15Z" fill="currentColor" stroke="currentColor" stroke-width="1" stroke-linejoin="round"/></g><text x="12" y="16.3" text-anchor="middle" font-size="8.5" font-weight="700" fill="currentColor" font-family="system-ui,sans-serif">5</text></svg></button>
       <button class="icon cyconly" id="qBtn" aria-label="Queue" title="The queue"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h12M4 11h12M4 16h7"/><path d="M15 15v6l5-3z" fill="currentColor"/></svg><span id="qN" class="qn"></span></button>
       <button class="icon listonly" id="nextBtn" aria-label="Next song" title="Next song"><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M16 5h2v14h-2zM4 5v14l11-7z"/></svg></button>
+      <button class="icon" id="loopBtn" title="Repeat: off" aria-label="Repeat: off"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12V9a3 3 0 0 1 3-3h13m-3-3 3 3-3 3M20 12v3a3 3 0 0 1-3 3H4m3 3-3-3 3-3"/></svg><span class="lpn" id="loopN"></span></button>
     </div>
-    <div class="pparts pbar"><button class="pp vsbtn" id="vsBtn"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="9" cy="8" r="3.2"/><path d="M3 20a6 6 0 0 1 12 0"/><path d="M16 4.5a3.2 3.2 0 0 1 0 6.3M18 14a6 6 0 0 1 3 5.5"/></svg><span id="vsLabel">Voices and Sound</span></button><label class="ratewrap" title="Tempo"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.5 3h5l4 18h-13z"/><path d="M8 15h8"/><path d="M12 15l5-9"/></svg><select id="rate" aria-label="Tempo"><option value="1" selected></option></select></label><button class="icon listonly" id="shufBtn" title="Shuffle: off" aria-label="Shuffle: off"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M16 3h5v5M4 20 21 3M21 16v5h-5M15 15l6 6M4 4l5 5"/></svg></button><button class="icon" id="loopBtn" title="Repeat: off" aria-label="Repeat: off"><span class="lp">⟲</span><span class="lpn" id="loopN"></span></button></div>
+    <div class="pparts pbar"><button class="pp vsbtn" id="vsBtn"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="9" cy="8" r="3.2"/><path d="M3 20a6 6 0 0 1 12 0"/><path d="M16 4.5a3.2 3.2 0 0 1 0 6.3M18 14a6 6 0 0 1 3 5.5"/></svg><span id="vsLabel">Voices and Sound</span></button><label class="ratewrap" title="Tempo"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.5 3h5l4 18h-13z"/><path d="M8 15h8"/><path d="M12 15l5-9"/></svg><select id="rate" aria-label="Tempo"><option value="1" selected></option></select></label></div>
     <div class="minibar"><i id="miniProg"></i></div>
   </div>
   <audio id="audio" preload="auto"></audio>
@@ -3828,22 +3831,28 @@ $('#playerParts').addEventListener('click', e => {
   if (listenGuest() && p) { listenPart = p.part; store.set('listenPart', listenPart); toast(`Your part: ${p.part}`, 1500); if (p !== now.part) { audio.pause(); playTrack(now.song, p, false, false); } listenSync(); return; }
   if (p && p !== now.part) playTrack(now.song, p, true);   // switch part, keep position
 });
-function step(d) {
+function step(d, auto = false) {   // auto: the song ended (at the end of the list: stop, unless Repeat)
   if (!now) return;
   let i = queue.indexOf(now.song);
   if (i < 0 && cycQ && queue === cycQ.songs && cycQ.back && queue.includes(cycQ.back)) {   // a song played in between: back to the queue,
     i = queue.indexOf(cycQ.back); cycQ.back = null; if (d < 0) d = 0;                       // the next one (or, going back, the one it interrupted)
   }
-  let next = cycQ && queue === cycQ.songs && queue.length ? queue[(i + d + queue.length) % queue.length] : queue[i + d];   // the queue and playlists go round
+  const wrap = repeatMode === 'all' || !auto;   // Next/Previous by hand go round; at the end of the last song, only with Repeat
+  let next = queue.length && wrap && (repeatMode === 'all' || (cycQ && queue === cycQ.songs)) ? queue[(i + d + queue.length) % queue.length] : queue[i + d];
   if (shuffleOn && queue.length > 1 && d !== 0) {   // shuffle: forward, a song not played yet this round (at random); back, the one before
     if (d > 0) {
       shufPlayed.add(now.song); let pool = queue.filter(x => x !== now.song && !shufPlayed.has(x));
-      if (!pool.length) { if (!(cycQ && queue === cycQ.songs)) return toast('End of the list'); shufPlayed = new Set([now.song]); pool = queue.filter(x => x !== now.song); }
+      if (!pool.length) { if (repeatMode !== 'all') { shufPlayed = new Set(); return endOfList(auto); } shufPlayed = new Set([now.song]); pool = queue.filter(x => x !== now.song); }
       next = pool[Math.floor(Math.random() * pool.length)]; shufHist.push(now.song);
     } else if (shufHist.length) next = shufHist.pop();
   }
-  if (!next) return toast(d > 0 ? 'End of the list' : 'Start of the list');
+  if (!next) return d > 0 ? endOfList(auto) : toast('Start of the list');
   playTrack(next, pickPart(next, myPart || now.part.part));
+}
+function endOfList(auto) {
+  const what = cycQ && queue === cycQ.songs ? (cycQ.id ? 'the playlist' : 'the queue') : 'the list';
+  if (auto) { audio.currentTime = 0; refreshPlaying(); toast(`End of ${what}. Turn on Repeat to keep going round.`, 2600); }
+  else toast(`End of ${what}`);
 }
 function togglePlay() {
   if (!now) return;
@@ -3877,7 +3886,7 @@ audio.addEventListener('play', refreshPlaying);
 audio.addEventListener('pause', refreshPlaying);
 // A track stops when it ends. Only "Play all" from a song list moves on to the next song.
 let playAllQueue = null, pendingPlay = false;
-// ---- the queue (a song swiped while another plays) and playlists: they go round and round, they don't stop at the end
+// ---- the queue (a song swiped while another plays) and playlists: they stop at the end, or go round with Repeat
 let cycQ = null;   // { songs, name, plays: null (the repeat button decides) | 'all' (every verse) | n (times each song), id (a playlist's) }
 const cycTimes = s => !cycQ || queue !== cycQ.songs || !cycQ.plays ? 0 : cycQ.plays === 'all' ? Math.max(1, versesOf(s)) : cycQ.plays;
 const versePlay = () => repeatMode === 'verses' || cycTimes(now && now.song) > 1;
@@ -3890,7 +3899,7 @@ function queueAdd(s) {
 function showQueue(btn) {
   if (!cycQ) return; rowMenuSong = null;
   const m = $('#rowMenu');
-  m.innerHTML = `<div class="qhead">${cycQ.id ? 'Playlist: ' + esc(cycQ.name) : 'The queue'} · ${cycQ.songs.length} song${cycQ.songs.length === 1 ? '' : 's'} · plays round and round</div>`
+  m.innerHTML = `<div class="qhead">${cycQ.id ? 'Playlist: ' + esc(cycQ.name) : 'The queue'} · ${cycQ.songs.length} song${cycQ.songs.length === 1 ? '' : 's'} · ${repeatMode === 'all' ? 'repeats' : 'stops at the end'}</div>`
     + cycQ.songs.map((x, i) => `<div class="qrow"><button data-q="go" data-i="${i}"${now && now.song === x ? ' class="qnow"' : ''}><span class="ic">${now && now.song === x ? '▶' : i + 1}</span>${esc(x.title)}</button>${now && now.song === x ? '' : `<button class="qx" data-q="rm" data-i="${i}" aria-label="Take out">✕</button>`}</div>`).join('')
     + (cycQ.id ? '' : `<button data-q="savepl"><span class="ic">♫</span>Save as Playlist…</button>`)
     + (auth.token && !isGuest() && !isVisitor() ? `<button data-q="savelist"><span class="ic">☰</span>Save as Song List…</button>` : '')
@@ -3981,7 +3990,7 @@ function renderPlaylists() {
   $('#plTitle').textContent = pl ? pl.name : 'Playlists';
   if (!pl) {
     plOpen = null;
-    box.innerHTML = `<p class="m" style="margin-top:0">Songs to listen to one after another, round and round. Add songs with a song's ⋮ menu › Add to Playlist. Playlists are kept with your account, on each of your devices, and aren't counted as using a song.</p>`
+    box.innerHTML = `<p class="m" style="margin-top:0">Songs to listen to one after another (turn on Repeat in the player to keep going round). Add songs with a song's ⋮ menu › Add to Playlist. Playlists are kept with your account, on each of your devices, and aren't counted as using a song.</p>`
       + (L.length ? L.map(x => `<div class="ssres plrow" data-pl-open="${esc(x.id)}" style="display:flex;align-items:center;gap:8px;cursor:pointer"><div style="flex:1;min-width:0"><b>${esc(x.name)}</b><div><small>${x.keys.length} song${x.keys.length === 1 ? '' : 's'} · ${esc((PLAYS.find(p => p[0] === (x.plays || 'all')) || [0, x.plays + '×'])[1])} each</small></div></div><button class="pbtn" data-pl-play="${esc(x.id)}">▶ Play</button></div>`).join('') : '<div class="vmsg" style="padding:12px">No playlists yet.</div>')
       + `<button class="pbtn ghost" id="plNew" style="margin-top:10px">＋ New Playlist</button>`;
     return;
@@ -4018,11 +4027,12 @@ audio.addEventListener('ended', () => {
   if (repeatMode === 'verses' && now && verseNo < versesOf(now.song)) {   // play the track once per verse
     verseNo++; refreshSub(); audio.currentTime = 0; audio.play().catch(() => {}); return;
   }
-  if (cycQ && queue === cycQ.songs && now && repeatMode === 'off' && verseNo < (cycTimes(now.song) || 1)) {   // a playlist: each song so many times
+  if (cycQ && queue === cycQ.songs && now && (repeatMode === 'off' || repeatMode === 'all') && verseNo < (cycTimes(now.song) || 1)) {   // a playlist: each song so many times
     verseNo++; refreshSub(); audio.currentTime = 0; audio.play().catch(() => {}); return;
   }
   if (verseNo > 1) { verseNo = 1; refreshSub(); }
-  if (queue === playAllQueue) return step(1);
+  if (queue === playAllQueue) return step(1, true);
+  if (repeatMode === 'all') { audio.currentTime = 0; audio.play().catch(() => {}); return; }   // one song, Repeat: again
   audio.currentTime = 0; refreshPlaying();
 });
 audio.addEventListener('loadedmetadata', () => { if (now && isFinite(audio.duration)) now.part.duration = audio.duration; });
@@ -4100,6 +4110,8 @@ const nudge = d => { audio.currentTime = Math.max(0, Math.min((audio.duration ||
 $('#back5Btn').onclick = () => nudge(-5);
 $('#fwd5Btn').onclick = () => nudge(5);
 // Repeat has three settings: off → on (forever) → once per verse (×N, only when the song's verse count is known) → off.
+// Repeat (the right end of the controls): off → all (the list, queue or playlist starts over; one song: again) →
+// one (this song over and over) → verses (once per verse; songs with more than one) → off
 let repeatMode = 'off', verseNo = 1;
 // Shuffle (beside Repeat, while a list, queue or playlist plays): the next song is any not played yet this time round
 var shuffleOn = store.get('shuffle', false), shufPlayed = new Set(), shufHist = [];
@@ -4109,17 +4121,17 @@ renderShuffle();
 function renderLoop() {
   const n = now ? versesOf(now.song) : 0, b = $('#loopBtn');
   b.classList.toggle('on', repeatMode !== 'off');
-  $('#loopN').textContent = repeatMode === 'verses' ? '×' + (n > 1 ? n : 1) : repeatMode === 'on' ? '∞' : '';
-  const label = repeatMode === 'off' ? 'Repeat: off' : repeatMode === 'on' ? 'Repeat: on' : `Repeat: once per verse (${n > 1 ? n : 1}×)`;
+  $('#loopN').textContent = repeatMode === 'verses' ? '×' + (n > 1 ? n : 1) : repeatMode === 'one' ? '1' : '';
+  const label = repeatMode === 'off' ? 'Repeat: off' : repeatMode === 'all' ? 'Repeat' : repeatMode === 'one' ? 'Repeat this song' : `Repeat: once per verse (${n > 1 ? n : 1}×)`;
   b.title = label; b.setAttribute('aria-label', label);
 }
 $('#loopBtn').onclick = () => {
   const n = now ? versesOf(now.song) : 0;
-  repeatMode = repeatMode === 'off' ? 'on' : repeatMode === 'on' && n > 1 ? 'verses' : 'off';
-  audio.loop = repeatMode === 'on';
+  repeatMode = repeatMode === 'off' ? 'all' : repeatMode === 'all' ? 'one' : repeatMode === 'one' && n > 1 ? 'verses' : 'off';
+  audio.loop = repeatMode === 'one';
   if (repeatMode === 'verses') verseNo = 1;
   renderLoop(); refreshSub();
-  toast(repeatMode === 'off' ? 'Repeat off' : repeatMode === 'on' ? 'Repeat on' : `Play ${n} times (${n} verses)`, 1400);
+  toast(repeatMode === 'off' ? 'Repeat off' : repeatMode === 'all' ? (playAllQueue && queue === playAllQueue ? 'Repeat: starts over at the end' : 'Repeat') : repeatMode === 'one' ? 'Repeat this song' : `Play ${n} times (${n} verses)`, 1400);
 };
 $('#rate').onchange = e => {
   audio.playbackRate = +e.target.value;
