@@ -954,7 +954,8 @@
   #rowMenu .qhead { padding: 6px 12px; font-size: 12px; color: var(--muted); }
   .player.listmode .listonly { display: grid; }
   .player.listmode .ctrls { gap: 4px; }
-  .ctrls .big { flex: none; aspect-ratio: 1; }   /* (round, however many buttons are beside it) */
+  .ctrls .big { flex: none; aspect-ratio: 1; }
+  .player:not(.mini) #playerInfo.hasmusic { cursor: pointer; }   /* (round, however many buttons are beside it) */
   .ctrls .icon { flex: 0 1 auto; min-width: 0; }
   .player.listmode .icon.skip { min-width: 40px; }
   #songsPanel .pbody { padding-bottom: 200px; }
@@ -3783,7 +3784,8 @@ function playTrack(song, part, keepTime = false, autoplay = true) {
   applyShift();
   renderPlayerParts();
   $('#player').classList.add('show'); document.body.classList.add('playing-bar');
-  $('#musicBtn').style.display = hasMusic(song) ? '' : 'none';
+  $('#musicBtn').style.display = 'none';   // (the sheet music opens by tapping the song's name)
+  $('#playerInfo').classList.toggle('hasmusic', hasMusic(song));
   if (viewing && viewing !== song && hasMusic(song)) openViewer(song, true);
   if (!keepTime) { plays[part.id] = (plays[part.id] || 0) + 1; store.set('plays', plays); }
   render();
@@ -3884,7 +3886,8 @@ function refreshPlaying() { $('#toggleBtn').innerHTML = $('#miniToggle').innerHT
 function setMini(on) { $('#player').classList.toggle('mini', on); store.set('playerMini', on); $('#miniBtn').title = on ? 'Expand player' : 'Minimize player'; }
 setMini(store.get('playerMini', false));
 $('#miniBtn').onclick = () => setMini(!$('#player').classList.contains('mini'));
-$('#playerInfo').onclick = () => { if ($('#player').classList.contains('mini')) setMini(false); };
+// the song's name: in the small bar, opens the player; in the player, opens the song's music
+$('#playerInfo').onclick = () => { if ($('#player').classList.contains('mini')) setMini(false); else if (now && hasMusic(now.song)) openViewer(now.song); };
 $('#miniToggle').onclick = () => togglePlay();
 audio.addEventListener('timeupdate', () => { if (isFinite(audio.duration) && audio.duration) $('#miniProg').style.width = (audio.currentTime / audio.duration * 100) + '%'; });
 audio.addEventListener('play', refreshPlaying);
