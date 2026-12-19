@@ -2031,7 +2031,7 @@ $('#appName').textContent = CFG.appName; document.title = CFG.appName;
 const LISTEN = /[?&]listen\b/.test(location.search) || /(^|\.)songpoint\.(web\.app|firebaseapp\.com)$/i.test(location.hostname);   // …/?listen, or its own site
 if (LISTEN) document.documentElement.classList.add('listen');
 const LISTEN_BOOKS = /^(sfp|songs of faith and praise|zion['’]?s? praises|christian hymnal)$/i;
-const USER_KEYS = new Set(['notes', 'offlineLists', 'pendingLists', 'outbox', 'people', 'listTab', 'favs', 'favsPend', 'favsSynced', 'usage', 'plays', 'church']);
+const USER_KEYS = new Set(['notes', 'offlineLists', 'pendingLists', 'outbox', 'people', 'listTab', 'favs', 'favsPend', 'favsSynced', 'playlists', 'plPend', 'plSynced', 'usage', 'plays', 'church']);
 const curUser = () => { if (LISTEN) return ''; try { const a = JSON.parse(localStorage.getItem('auth') || '{}'); return (a.user && a.user.username) || ''; } catch { return ''; } };
 const skey = k => { if (LISTEN) return k === 'library' ? k : 'listen~' + k; const u = USER_KEYS.has(k) && curUser(); return u ? `u~${u}~${k}` : k; };
 // The device's settings store holds about 5 MB; big things (the library, chord sheets) are kept compressed in it, so it
@@ -3882,8 +3882,35 @@ $('#rowMenu').addEventListener('click', async e => {
   else if (b.dataset.q === 'clear') { closeRowMenu(); const keep = now && now.song; cycQ = null; queue = keep ? [keep] : []; playAllQueue = null; updatePlayerMode(); toast('The queue is cleared: this song plays on its own'); }
 });
 // playlists: kept on this device; just for listening (no dates, notes or presenting; not counted as using a song)
+// Playlists are this person's, kept on the server (so they're on each of their devices) with a copy here for offline.
+// A change is saved here at once and sent (or sent when back online); a playlist changed on two devices: the later wins.
 const playlists = () => store.get('playlists', []);
-const savePlaylists = L => store.set('playlists', L);
+function savePlaylists(L) {
+  const old = new Map(playlists().map(p => [p.id, p])), pend = store.get('plPend', {}), now = Date.now();
+  for (const pl of L) { const o = old.get(pl.id); if (!o || JSON.stringify({ ...o, updated: 0 }) !== JSON.stringify({ ...pl, updated: 0 })) { pl.updated = now; pend[pl.id] = pl; } old.delete(pl.id); }
+  for (const id of old.keys()) pend[id] = { id, deleted: true, updated: now };
+  store.set('playlists', L); store.set('plPend', pend); syncPlaylists();
+}
+let plSyncing = false, plAgain = false;
+async function syncPlaylists() {
+  if (LISTEN || !auth.token || !auth.user || auth.user.guest || auth.user.visitor || !navigator.onLine) return;
+  if (plSyncing) { plAgain = true; return; }
+  plSyncing = true;
+  try {
+    const pend = store.get('plPend', {});
+    if (!store.get('plSynced', false)) for (const pl of playlists()) if (!(pl.id in pend)) pend[pl.id] = { ...pl, updated: pl.updated || Date.now() };   // (the first time: this device's go up)
+    const sent = Object.values(pend), r = await api('playlistsSync', { changes: sent });
+    if (r.ok && Array.isArray(r.playlists)) {
+      const left = store.get('plPend', {}); for (const p of sent) if (left[p.id] && left[p.id].updated === p.updated) delete left[p.id];
+      store.set('plPend', left); store.set('plSynced', true);
+      const next = r.playlists.filter(p => !(p.id in left) ); for (const p of Object.values(left)) if (!p.deleted) next.push(p);
+      const same = JSON.stringify(next) === JSON.stringify(playlists());
+      store.set('playlists', next);
+      if (!same) { if ($('#plPanel').classList.contains('show')) renderPlaylists(); if (cycQ && cycQ.id && !next.some(p => p.id === cycQ.id)) cycQ.id = null; }
+    }
+  } catch {} finally { plSyncing = false; if (plAgain) { plAgain = false; syncPlaylists(); } }
+}
+addEventListener('online', () => { if (Object.keys(store.get('plPend', {})).length) syncPlaylists(); });
 function playPlaylist(pl, start = 0) {
   const ss = pl.keys.map(k => songIndex.get(k)).filter(x => x && x.parts.length);
   if (!ss.length) return toast('None of its songs has a recording yet');
@@ -3918,7 +3945,7 @@ function renderPlaylists() {
   $('#plTitle').textContent = pl ? pl.name : 'Playlists';
   if (!pl) {
     plOpen = null;
-    box.innerHTML = `<p class="m" style="margin-top:0">Songs to listen to one after another, round and round. Add songs with a song's ⋮ menu › Add to Playlist. Playlists are kept on this device and aren't counted as using a song.</p>`
+    box.innerHTML = `<p class="m" style="margin-top:0">Songs to listen to one after another, round and round. Add songs with a song's ⋮ menu › Add to Playlist. Playlists are kept with your account, on each of your devices, and aren't counted as using a song.</p>`
       + (L.length ? L.map(x => `<div class="ssres plrow" data-pl-open="${esc(x.id)}" style="display:flex;align-items:center;gap:8px;cursor:pointer"><div style="flex:1;min-width:0"><b>${esc(x.name)}</b><div><small>${x.keys.length} song${x.keys.length === 1 ? '' : 's'} · ${esc((PLAYS.find(p => p[0] === (x.plays || 'all')) || [0, x.plays + '×'])[1])} each</small></div></div><button class="pbtn" data-pl-play="${esc(x.id)}">▶ Play</button></div>`).join('') : '<div class="vmsg" style="padding:12px">No playlists yet.</div>')
       + `<button class="pbtn ghost" id="plNew" style="margin-top:10px">＋ New Playlist</button>`;
     return;
@@ -12020,7 +12047,7 @@ function closeDrawer() { $('#dAcct').classList.remove('open'); $('#drawer').clas
 $('#menuBtn').onclick = openDrawer;
 $('#drawerBg').onclick = closeDrawer;
 $('#drawerClose').onclick = closeDrawer;
-$('#dPlaylists').onclick = () => { closeDrawer(); plOpen = null; renderPlaylists(); openPanel('plPanel'); };
+$('#dPlaylists').onclick = () => { closeDrawer(); plOpen = null; renderPlaylists(); openPanel('plPanel'); syncPlaylists(); };   // (and the latest from your other devices)
 $('#dNotes').onclick = () => { closeDrawer(); renderNotes(); openPanel('notesPanel'); loadLists(); };
 $('#dSlides').onclick = () => { closeDrawer(); openSlides(); };
 $('#dSettings').onclick = () => { closeDrawer(); openSheet(); };
@@ -14929,7 +14956,7 @@ function startApp(fresh = false) {
     flushLog();
     if (fresh || !usage || Date.now() - (usage.fetched || 0) > 3600000) loadUsage();
     if (navigator.onLine && auth.token) loadTextDocs();
-    if (navigator.onLine && auth.token) { loadKnown(); loadVerseCounts(); syncFavs(); loadTunes(); loadFirstLines(); mark('signed in: loading'); loadSettings(); loadShared(); loadSlideQueue(); pushSetup(); if (aiTabOk()) setTimeout(aiChordScan, 5000); setTimeout(pushOpen, 1500); }
+    if (navigator.onLine && auth.token) { loadKnown(); loadVerseCounts(); syncFavs(); syncPlaylists(); loadTunes(); loadFirstLines(); mark('signed in: loading'); loadSettings(); loadShared(); loadSlideQueue(); pushSetup(); if (aiTabOk()) setTimeout(aiChordScan, 5000); setTimeout(pushOpen, 1500); }
     if (navigator.onLine && auth.token) { loadKeyChecks(); loadSlideSecs(); shareNewPictures(); }
     if (navigator.onLine && auth.token) { loadApproved(); loadSlidesApproved(); }
     if (navigator.onLine && auth.token) loadArrangements(true);

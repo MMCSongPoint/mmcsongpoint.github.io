@@ -87,7 +87,7 @@ function setUserChurch_(d) {
 var ROUNDS = 2000;
 // A guest account (shared, e.g. for visiting musicians): views songs and follows presentations; nothing else.
 var GUEST_BLOCKED = ['setChurchLogo', 'listLink', 'setPhoto', 'shareSong', 'sharedAdd', 'sharedDismiss', 'chordIssueAdd', 'chordIssueDelete', 'changePassword', 'buildSlides', 'slidesExists', 'replaceSlides', 'finalizeSlides', 'chordUpload',
-  'listSave', 'listKey', 'listDelete', 'listShare', 'listsImport', 'setArrangement', 'deleteArrangement', 'perfHost', 'perfCode', 'perfRemote', 'perfRemoteCode', 'perfChurch', 'log', 'slideUpload', 'listPeople', 'favsSync', 'slideOffice'];
+  'listSave', 'listKey', 'listDelete', 'listShare', 'listsImport', 'setArrangement', 'deleteArrangement', 'perfHost', 'perfCode', 'perfRemote', 'perfRemoteCode', 'perfChurch', 'log', 'slideUpload', 'listPeople', 'favsSync', 'playlistsSync', 'slideOffice'];
 // A visitor (joined by QR code, no account) can only follow the performance they joined.
 var VISITOR_OK = ['me', 'perfJoin', 'perfSend', 'perfPoll', 'perfState', 'file', 'slideDeck', 'deckFile', 'slideLive', 'getArrangements', 'slideSections',
   'slidesApproved', 'mp3Approved', 'getKnown', 'getTuneMains', 'getKeyChecks', 'churchChords', 'getTextDocs', 'slideImagesIndex', 'slideChordsIndex', 'slideChordsGet'];
@@ -413,7 +413,7 @@ function activityStats_() {
 }
 
 // ------------------------------------------------------------------ request handling
-function doGet() { return json_({ ok: true, app: 'MMC SongPoint server', version: 134 }); }
+function doGet() { return json_({ ok: true, app: 'MMC SongPoint server', version: 135 }); }
 
 function doPost(e) {
   var d;
@@ -470,7 +470,8 @@ function handle_(d) {
   if (a === 'getTextDocs') return { ok: true, textDocs: textDocs_() };
   if (a === 'getKnown') return { ok: true, known: known_(me.church) };
   if (a === 'verseCounts') return verseCounts_();
-  if (a === 'favsSync') return favsSync_(me, d);   // this person's favorite songs (kept per user, on every device)
+  if (a === 'favsSync') return favsSync_(me, d);
+  if (a === 'playlistsSync') return playlistsSync_(me, d);   // this person's playlists (kept per user, on every device)   // this person's favorite songs (kept per user, on every device)
   if (a === 'getKeyChecks') return { ok: true, keys: keyChecks_(me.church), starts: startNotes_(me.church) };
   if (a === 'churchChords') return { ok: true, chords: churchChords_(me.church) };
   if (a === 'mp3Approved') return { ok: true, reviewed: mp3Reviewed_() };
@@ -1133,6 +1134,35 @@ function favsSync_(me, d) {
       if (rows.length) sh.getRange(2, 1, rows.length, 3).setValues(rows);
     }
     return { ok: true, favs: rows.filter(function (r) { return String(r[0]) === user; }).map(function (r) { return String(r[1]); }) };
+  } finally { lock.releaseLock(); }
+}
+
+/** Playlists, per person: one row per playlist in the "Playlists" tab (its songs as a JSON list of song keys).
+ *  playlistsSync takes the playlists changed in the app ({ id, name, keys, plays, rate, updated } or { id, deleted, updated }):
+ *  each replaces the saved one unless that was changed later. Returns that person's playlists. */
+var PLISTS = 'Playlists', PLHEAD = ['User', 'Id', 'Name', 'Songs', 'Plays', 'Rate', 'Updated', 'Deleted'];
+function playlistsSync_(me, d) {
+  var ch = d.changes || [], user = me.username, lock = LockService.getScriptLock(); lock.waitLock(20000);
+  try {
+    var sh = tab_(PLISTS, PLHEAD), n = sh.getLastRow() - 1, W = PLHEAD.length;
+    var rows = n > 0 ? sh.getRange(2, 1, n, W).getValues() : [], changed = false;
+    ch.forEach(function (p) {
+      if (!p || !p.id) return;
+      var i = -1; for (var j = 0; j < rows.length; j++) if (String(rows[j][0]) === user && String(rows[j][1]) === String(p.id)) { i = j; break; }
+      var when = +p.updated || Date.now();
+      if (i >= 0 && +rows[i][6] > when) return;   // changed later on another device: that one stays
+      var row = [user, String(p.id), String(p.name || '').slice(0, 200), p.deleted ? '' : JSON.stringify((p.keys || []).map(String).slice(0, 500)),
+        p.deleted ? '' : String(p.plays || 'all'), p.deleted ? '' : (+p.rate || 1), when, p.deleted ? 'yes' : ''];
+      if (i >= 0) rows[i] = row; else rows.push(row);
+      changed = true;
+    });
+    if (changed) sh.getRange(2, 1, rows.length, W).setValues(rows);
+    var mine = rows.filter(function (r) { return String(r[0]) === user && !r[7]; }).map(function (r) {
+      var keys = []; try { keys = JSON.parse(r[3] || '[]'); } catch (e) {}
+      var pl = String(r[4] || 'all'); return { id: String(r[1]), name: String(r[2]), keys: keys, plays: /^\d+$/.test(pl) ? +pl : pl, rate: +r[5] || 1, updated: +r[6] || 0 };
+    });
+    mine.sort(function (a, b) { return a.updated - b.updated; });
+    return { ok: true, playlists: mine };
   } finally { lock.releaseLock(); }
 }
 
