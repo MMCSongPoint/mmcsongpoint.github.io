@@ -944,6 +944,9 @@
   body.overviewer.playing-bar .player:not(.mini) ~ .viewer .vfloat { bottom: calc(216px + env(safe-area-inset-bottom)); }
   .player .listonly, .player .cyconly { display: none; }
   .player.listmode #shufBtn { display: grid; flex: none; } #shufBtn.on { color: var(--accent-text); }
+  /* one song (no list): Shuffle, Previous and Next keep their places, unseen, so ▶ stays in the middle */
+  .player .ctrls .listonly { display: grid; visibility: hidden; } .player.listmode .ctrls .listonly { visibility: visible; }
+  .player .ctrls { gap: 6px; }
   .player.cycmode .cyconly { display: grid; position: relative; }
   .qn { position: absolute; top: 2px; right: 0; font-size: 10px; font-weight: 700; background: var(--accent); color: var(--accent-ink); border-radius: 8px; padding: 0 4px; line-height: 14px; }
   #rowMenu .qrow { display: flex; align-items: center; } #rowMenu .qrow > button:first-child { flex: 1; } #rowMenu .qrow .qx { flex: none; width: 40px; justify-content: center; color: var(--muted); }
