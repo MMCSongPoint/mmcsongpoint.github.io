@@ -211,10 +211,12 @@
   body.msel #list .song { cursor: pointer; user-select: none; -webkit-user-select: none; }
   .song.picked .mck { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
   .song.picked { background: var(--row); }
-  #mselBar { position: fixed; left: 50%; transform: translateX(-50%); top: calc(10px + env(safe-area-inset-top)); z-index: 60; width: min(880px, calc(100% - 20px)); display: none; align-items: center; gap: 8px; flex-wrap: wrap;
+  #mselBar { position: fixed; left: 10px; right: 10px; margin: 0 auto; max-width: 880px; box-sizing: border-box; top: calc(10px + env(safe-area-inset-top)); z-index: 60; display: none; align-items: center; gap: 8px; flex-wrap: nowrap;
     background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 8px 10px; box-shadow: 0 6px 24px rgba(0,0,0,.35); }
   body.msel #mselBar { display: flex; }
-  #mselBar .n { flex: 1; font-weight: 600; min-width: 90px; }
+  #mselBar .n { flex: 1; font-weight: 600; min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #mselBar .pbtn { white-space: nowrap; flex: none; padding-left: 12px; padding-right: 12px; }
+  @media (max-width: 560px) { #mselBar .lg { display: none; } #mselBar { gap: 6px; padding: 6px 8px; } #mselBar .pbtn { padding-left: 10px; padding-right: 10px; } }
   .play { width: 40px; height: 40px; border-radius: 50%; border: none; background: var(--row); display: grid; place-items: center; }
   .song.playing .play { background: var(--accent); color: var(--accent-ink); }
   .info { min-width: 0; }
@@ -1701,7 +1703,7 @@
 </nav>
 
 <!-- Song row "more" menu -->
-<div id="mselBar" role="toolbar" aria-label="Selected songs"><button class="pbtn ghost" id="mselX" aria-label="Stop selecting" title="Stop selecting (Esc)">✕</button><span class="n" id="mselN">0 selected</span><button class="pbtn" id="mselPl">♫ Add to Playlist</button><button class="pbtn" id="mselList">☰ Add to Song List</button></div>
+<div id="mselBar" role="toolbar" aria-label="Selected songs"><button class="pbtn ghost" id="mselX" aria-label="Stop selecting" title="Stop selecting (Esc)">✕</button><span class="n" id="mselN">0 selected</span><button class="pbtn" id="mselPl">♫ <span class="lg">Add to </span>Playlist</button><button class="pbtn" id="mselList">☰ <span class="lg">Add to </span>Song List</button></div>
 <div class="rowmenu" id="rowMenu" role="menu"></div>
 
 <!-- Remote control (phone): control your own presentation running on another device -->
