@@ -3819,7 +3819,7 @@ function renderPlayerParts() {
     + (part.midi ? `<h4>Instrument</h4><select class="pp ppinst" aria-label="Instrument">${instOpts()}</select>`
       + (midiVoiceSounds ? `<div class="ppvoices">${['Lead', 'Alto', 'Tenor', 'Bass'].map(v => `<label>${v === 'Lead' ? 'Soprano' : v}<select class="pp ppvoice" data-v="${v}" aria-label="${v === 'Lead' ? 'Soprano' : v} instrument">${midiOpts(midiVoiceSounds[v])}</select></label>`).join('')}</div>` : '')
       + (vsShowChords || pianoChords !== 'off' ? `<h4>Piano Chords <span class="ppbeta">hidden</span></h4>` + (song.chords && song.chords.length && hasScoreFor(song)
-          ? `<div class="vsg">${[['off', 'Off'], ['add', 'With the Voices'], ['only', 'Chords Only']].map(([v, l]) => `<button class="pp${pianoChords === v ? ' now' : ''}" data-pchords="${v}">${l}</button>`).join('')}</div><div class="vsg" style="margin-top:6px">${PC_INST.map(([k, l]) => `<button class="pp${pcInst.includes(k) ? ' now' : ''}" data-pinst="${k}">${pcInst.includes(k) ? '✓ ' : ''}${l}</button>`).join('')}</div><p class="ppnote">The chord sheet's chords played along. Piano: a soft upright, bass note on the strong beats, the chord between. Bass: the root on the strong beats. Guitar: a strum each beat. Strings and Organ: each chord held.</p>`
+          ? `<div class="vsg">${[['off', 'Off'], ['add', 'With the Voices'], ['only', 'Chords Only']].map(([v, l]) => `<button class="pp${pianoChords === v ? ' now' : ''}" data-pchords="${v}">${l}</button>`).join('')}</div><div class="vsg" style="margin-top:6px">${PC_INST.map(([k, l]) => `<button class="pp${pcInst.includes(k) ? ' now' : ''}" data-pinst="${k}">${pcInst.includes(k) ? '✓ ' : ''}${l}</button>`).join('')}</div><p class="ppnote">The chord sheet's chords played along. Piano: a soft upright, bass note on the strong beats, the chord between. Bass: the root on the strong beats. Guitar: a strumming pattern (down and up strums) to fit the time signature. Strings and Organ: each chord held.</p>`
           : `<p class="ppnote">This song needs a chord sheet and its music (a score) for the piano chords.</p>`) : '')
       + `<p class="ppnote">Recorded instruments download the first time they're used (2–3 MB each), then work offline. Sounds: FluidR3 GM by Frank Wen (CC BY 3.0), via midi-js-soundfonts.</p>` : '');
   // the button: shown when there's something to choose, saying what's chosen
@@ -11257,8 +11257,22 @@ function pcPattern(w, inst) {
     const p = pcParse(c.name); if (!p) return;
     if (has('piano')) { if (strong) ev('piano', t, d * 0.95, low(36, p.bass), 0.6); else for (const n of within(55, 67)(p.pcs)) ev('piano', t, d * 0.8, n, 0.42); }
     if (has('bass') && strong) ev('bass', t, d * 0.9, low(28, p.bass), 0.75);
-    if (has('guitar')) { const ns = [low(40, p.bass), ...within(52, 64)(p.pcs), ...within(64, 70)(p.pcs.slice(0, 2))]; ns.forEach((n, i) => ev('guitar', t + i * 0.025, d * 0.85, n, strong ? 0.5 : 0.38)); }
   };
+  // the guitar: a strumming pattern on the eighth notes, by time signature (D down, U up, . a rest); a down strum
+  // sweeps the strings low to high, an up strum the top ones high to low and lighter; beat 1 is a little stronger
+  const STRUM = { '4/4': 'D.DU.UDU', '2/2': 'D.DU.UDU', '3/4': 'D.DUDU', '2/4': 'D.DU', '6/8': 'D.UD.U', '9/8': 'D.UD.UD.U', '12/8': 'D.UD.UD.UD.U', '6/4': 'D.DUDUD.DUDU' };
+  const strum = (t, d, c, up, accent) => {
+    const p = pcParse(c.name); if (!p) return;
+    let ns = [low(40, p.bass), ...within(52, 64)(p.pcs), ...within(64, 70)(p.pcs.slice(0, 2))];
+    if (up) ns = ns.slice(-4).reverse();
+    ns.forEach((n, i) => ev('guitar', t + i * (up ? 0.018 : 0.025), Math.max(0.1, d - i * 0.02), n, (up ? 0.32 : 0.45) + (accent ? 0.12 : 0)));
+  };
+  if (has('guitar')) for (const m of w.meas) {
+    const pat = STRUM[m.beats + '/' + m.unit] || (m.unit === 8 ? 'D..'.repeat(Math.max(1, Math.round(m.beats / 3))) : 'D.'.repeat(m.beats * (4 / m.unit)));
+    const full = m.beats * 4 / m.unit, off = m.len < full - 0.01 ? full - m.len : 0;   // a pickup measure: counted from the end
+    const hits = [...pat].map((ch, i) => ({ ch, t: m.t + i * 0.5 - off })).filter(h => h.ch !== '.' && h.t >= m.t - 0.001 && h.t < m.t + m.len - 0.001);
+    hits.forEach((h, i) => { const c = chordAt(h.t); if (!c) return; const nx = i + 1 < hits.length ? hits[i + 1].t : m.t + m.len; strum(h.t, Math.max(0.25, nx - h.t) * 0.95, c, h.ch === 'U', h.t - (m.t - off) < 0.01); });
+  }
   for (const m of w.meas) {
     const q = 4 / m.unit, compound = m.unit === 8 && m.beats % 3 === 0;
     const pulse = compound ? 1.5 : q, n = compound ? m.beats / 3 : m.beats, full = n * pulse;
