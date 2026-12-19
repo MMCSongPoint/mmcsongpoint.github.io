@@ -4136,7 +4136,9 @@ $('#loopBtn').onclick = () => {
   audio.loop = repeatMode === 'one';
   if (repeatMode === 'verses') verseNo = 1;
   renderLoop(); refreshSub();
-  toast(repeatMode === 'off' ? 'Repeat off' : repeatMode === 'all' ? (playAllQueue && queue === playAllQueue ? 'Repeat: starts over at the end' : 'Repeat') : repeatMode === 'one' ? 'Repeat this song' : `Play ${n} times (${n} verses)`, 1400);
+  // what each setting does: said the first time through only (the button shows it after that)
+  const seen = store.get('loopTips', []);
+  if (!seen.includes(repeatMode)) { store.set('loopTips', [...seen, repeatMode]); toast(repeatMode === 'off' ? 'Repeat off' : repeatMode === 'all' ? 'Repeat: starts over at the end' : repeatMode === 'one' ? 'Repeat this song' : `Play ${n} times (${n} verses)`, 1400); }
 };
 $('#rate').onchange = e => {
   audio.playbackRate = +e.target.value;
