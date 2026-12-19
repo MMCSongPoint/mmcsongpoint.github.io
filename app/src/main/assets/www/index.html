@@ -11317,7 +11317,7 @@ function pcPattern(w, inst) {
       if (lowOnly && x.n < 50) { const nb = xs.find(y => y.t > x.t + 0.12 && y.n < 50); nx = nb ? nb.t : null; }
       else { for (const st of starts) if (st > x.t + 0.12) { nx = st; break; } }
       if (nx == null) nx = Math.min(w.len, x.t + x.d + 1);
-      x.d = Math.min(4, Math.max(x.d, nx - x.t + 0.08));
+      x.d = Math.min(vo === 'Acc strings' || vo === 'Acc organ' ? 16 : 4, Math.max(x.d, nx - x.t + 0.08));   // (held chords: as long as the chord lasts)
     }
   }
   return out;
