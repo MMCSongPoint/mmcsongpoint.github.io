@@ -1086,7 +1086,8 @@
   .ditem:active, .ditem:hover { background: var(--row); }
   .ditem svg, .ditem .dstar { width: 22px; flex: none; color: var(--accent-text); text-align: center; font-size: 20px; }
   .ditem small { margin-left: auto; color: var(--muted); font-size: 13px; }
-  .rowmenu { position: fixed; z-index: 74; background: var(--raised, var(--panel)); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 8px 28px rgba(0,0,0,.3); padding: 4px; display: none; min-width: 210px; }
+  .rowmenu { position: fixed; z-index: 89;   /* (above the panels, the music viewer and the player over them) */
+    background: var(--raised, var(--panel)); border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 8px 28px rgba(0,0,0,.3); padding: 4px; display: none; min-width: 210px; }
   .rowmenu.show { display: block; }
   .rowmenu button { display: flex; align-items: center; gap: 10px; width: 100%; background: none; border: none; color: var(--text); font: inherit; font-size: 15px; padding: 11px 12px; border-radius: 8px; text-align: left; }
   .rowmenu button:active, .rowmenu button:hover { background: var(--row); }
