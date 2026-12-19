@@ -2338,7 +2338,7 @@ if (!MIDI_SOUNDS[midiSound]) midiSound = 'grand';
 // "A different sound for each voice": Lead, Alto, Tenor and Bass each played on their own instrument
 let midiVoiceSounds = store.get('midiVoiceSounds', null);   // null = off; else { Lead: 'flute', … }
 const MIDI_VOICE_DEFAULTS = { Lead: 'flute', Alto: 'choir', Tenor: 'choir', Bass: 'strings' };
-function midiSoundFor(vo) { if (vo === 'Piano Chords') return 'upright'; return midiSoundFor0(vo); }
+function midiSoundFor(vo) { if (vo && vo.startsWith('Acc ')) { const i = PC_INST.find(x => 'Acc ' + x[0] === vo); return i ? i[2] : 'upright'; } return midiSoundFor0(vo); }
 function midiSoundFor0(vo) { vo = (vo || '').replace(/\s*\d$/, ''); return (midiVoiceSounds && vo && MIDI_SOUNDS[midiVoiceSounds[vo === 'Soprano' ? 'Lead' : vo]]) ? midiVoiceSounds[vo === 'Soprano' ? 'Lead' : vo] : midiSound; }
 // one note: its own small set of audio nodes, from start to off (seconds on the audio clock)
 function midiNote(ctx, out, key, f, start, off, peak, waves, n, leg) {
@@ -2517,7 +2517,7 @@ class MidiPlayer extends EventTarget {
     while (this._next < notes.length && notes[this._next].t < until) {
       const x = notes[this._next++]; if (x.t + x.d <= pos - 0.02) continue;
       if (x.ch === 9) continue;   // drums: not for hymns
-      if (this.chordsOnly && x.vo !== 'Piano Chords') continue;   // Piano Chords on their own
+      if (this.chordsOnly && !/^Acc /.test(x.vo || '')) continue;   // the accompaniment on its own
       const start = Math.max(ctx.currentTime, this._t0 + (x.t - this._at0) / this._rate), len = x.d / this._rate - Math.max(0, (pos - x.t) / this._rate);
       const vf = this.vgain ? (this.vgain[x.vo] ?? this.vgain['*'] ?? 1) : this.focus ? (x.vo === this.focus ? 1.25 : 0.28) : 1;
       const key = midiSoundFor(x.vo), snd = MIDI_SOUNDS[key], so = snd.opts;
@@ -3813,7 +3813,7 @@ function renderPlayerParts() {
     + (part.midi ? `<h4>Instrument</h4><select class="pp ppinst" aria-label="Instrument">${instOpts()}</select>`
       + (midiVoiceSounds ? `<div class="ppvoices">${['Lead', 'Alto', 'Tenor', 'Bass'].map(v => `<label>${v === 'Lead' ? 'Soprano' : v}<select class="pp ppvoice" data-v="${v}" aria-label="${v === 'Lead' ? 'Soprano' : v} instrument">${midiOpts(midiVoiceSounds[v])}</select></label>`).join('')}</div>` : '')
       + (vsShowChords || pianoChords !== 'off' ? `<h4>Piano Chords <span class="ppbeta">hidden</span></h4>` + (song.chords && song.chords.length && hasScoreFor(song)
-          ? `<div class="vsg">${[['off', 'Off'], ['add', 'With the Voices'], ['only', 'Chords Only']].map(([v, l]) => `<button class="pp${pianoChords === v ? ' now' : ''}" data-pchords="${v}">${l}</button>`).join('')}</div><p class="ppnote">The chord sheet's chords on a soft upright piano: the bass note on the strong beats, the chord between.</p>`
+          ? `<div class="vsg">${[['off', 'Off'], ['add', 'With the Voices'], ['only', 'Chords Only']].map(([v, l]) => `<button class="pp${pianoChords === v ? ' now' : ''}" data-pchords="${v}">${l}</button>`).join('')}</div><div class="vsg" style="margin-top:6px">${PC_INST.map(([k, l]) => `<button class="pp${pcInst.includes(k) ? ' now' : ''}" data-pinst="${k}">${pcInst.includes(k) ? '✓ ' : ''}${l}</button>`).join('')}</div><p class="ppnote">The chord sheet's chords played along. Piano: a soft upright, bass note on the strong beats, the chord between. Bass: the root on the strong beats. Guitar: a strum each beat. Strings and Organ: each chord held.</p>`
           : `<p class="ppnote">This song needs a chord sheet and its music (a score) for the piano chords.</p>`) : '')
       + `<p class="ppnote">Recorded instruments download the first time they're used (2–3 MB each), then work offline. Sounds: FluidR3 GM by Frank Wen (CC BY 3.0), via midi-js-soundfonts.</p>` : '');
   // the button: shown when there's something to choose, saying what's chosen
@@ -3847,6 +3847,8 @@ $('#playerParts').addEventListener('change', e => {
 $('#playerParts').addEventListener('click', e => {
   const pcb = e.target.closest('[data-pchords]');
   if (pcb) { pianoChords = pcb.dataset.pchords; store.set('pianoChords', pianoChords); renderPlayerParts(); pianoChordsApply(); return; }
+  const pib = e.target.closest('[data-pinst]');
+  if (pib) { const k = pib.dataset.pinst; pcInst = pcInst.includes(k) ? pcInst.filter(x => x !== k) : [...pcInst, k]; store.set('pcInst', pcInst); renderPlayerParts(); pianoChordsApply(); return; }
   const vb = e.target.closest('[data-voice]');
   if (vb && now) { midiFocus = vb.dataset.voice; store.set('midiFocus', midiFocus); renderPlayerParts();
     if (vSheet === 'Score' && viewing && $('#viewer').classList.contains('show') && scFocusRole() !== sco.part) scoreShow(viewing);   // the music marks the part picked
@@ -11224,24 +11226,39 @@ function pcWalk(doc) {
   }
   return { on: [...ons].sort((a, b) => a - b), len, meas, chords: chords.sort((a, b) => a.t - b.t), pcs };
 }
-// the accompaniment for one verse, in score time (quarter notes): bass on the strong beats, the chord on the others
-function pcPattern(w) {
+// the accompaniment for one verse, in score time (quarter notes), for the instruments chosen:
+//   piano: the bass note on the strong beats, the chord on the others · bass: the root on the strong beats
+//   guitar: a strum on every beat · strings, organ: the chord held until the next one
+const PC_INST = [['piano', 'Piano', 'upright'], ['bass', 'Bass', 'bass'], ['guitar', 'Guitar', 'guitar'], ['strings', 'Strings', 'strings'], ['organ', 'Organ', 'pipe']];
+let pcInst = store.get('pcInst', ['piano']);
+function pcPattern(w, inst) {
   const out = []; if (!w.chords.length) return out;
-  const chordAt = t => { let c = null; for (const x of w.chords) if (x.t <= t + 0.01) c = x; else break; return c; };
-  const bassN = pc => 36 + ((pc - 36) % 12 + 12) % 12, voice = pcs => pcs.map(pc => 55 + ((pc - 55) % 12 + 12) % 12).sort((a, b) => a - b);
-  const play = (t, d, c, strong) => { const p = pcParse(c.name); if (!p) return; if (strong) out.push({ t, d: d * 0.95, n: bassN(p.bass), v: 0.6 }); else for (const n of voice(p.pcs)) out.push({ t, d: d * 0.8, n, v: 0.42 }); };
+  const has = k => inst.includes(k), chordAt = t => { let c = null; for (const x of w.chords) if (x.t <= t + 0.01) c = x; else break; return c; };
+  const within = (lo, hi) => pcs => pcs.map(pc => lo + ((pc - lo) % 12 + 12) % 12).filter(n => n < hi).sort((a, b) => a - b);
+  const low = (lo, pc) => lo + ((pc - lo) % 12 + 12) % 12;
+  const ev = (vo, t, d, n, v) => out.push({ t, d, n, v, vo: 'Acc ' + vo });
+  const pulseAt = (t, d, c, strong) => {
+    const p = pcParse(c.name); if (!p) return;
+    if (has('piano')) { if (strong) ev('piano', t, d * 0.95, low(36, p.bass), 0.6); else for (const n of within(55, 67)(p.pcs)) ev('piano', t, d * 0.8, n, 0.42); }
+    if (has('bass') && strong) ev('bass', t, d * 0.9, low(28, p.bass), 0.75);
+    if (has('guitar')) { const ns = [low(40, p.bass), ...within(52, 64)(p.pcs), ...within(64, 70)(p.pcs.slice(0, 2))]; ns.forEach((n, i) => ev('guitar', t + i * 0.025, d * 0.85, n, strong ? 0.5 : 0.38)); }
+  };
   for (const m of w.meas) {
-    const q = 4 / m.unit, compound = m.unit === 8 && m.beats % 3 === 0, cut = m.unit === 2;
+    const q = 4 / m.unit, compound = m.unit === 8 && m.beats % 3 === 0;
     const pulse = compound ? 1.5 : q, n = compound ? m.beats / 3 : m.beats, full = n * pulse;
     const off = m.len < full - 0.01 ? full - m.len : 0;   // a pickup measure: its beats counted from the end
     for (let k = 0; k < n; k++) {
       const t0 = m.t + k * pulse - off; if (t0 < m.t - 0.001 || t0 >= m.t + m.len - 0.001) continue;
-      const c = chordAt(t0); if (!c) continue;
-      const strong = k === 0 || (n === 4 && k === 2);
-      play(t0, pulse, c, strong);
+      const c = chordAt(t0); if (c) pulseAt(t0, pulse, c, k === 0 || (n === 4 && k === 2));
     }
-    for (const c of w.chords) if (c.t > m.t + 0.01 && c.t < m.t + m.len - 0.01 && Math.abs(((c.t - m.t + off) / pulse) - Math.round((c.t - m.t + off) / pulse)) > 0.05) play(c.t, Math.min(pulse, m.t + m.len - c.t), c, false);   // a chord between the beats
+    for (const c of w.chords) if (c.t > m.t + 0.01 && c.t < m.t + m.len - 0.01 && Math.abs(((c.t - m.t + off) / pulse) - Math.round((c.t - m.t + off) / pulse)) > 0.05) pulseAt(c.t, Math.min(pulse, m.t + m.len - c.t), c, false);   // a chord between the beats
   }
+  // held chords: each from where it starts to the next
+  w.chords.forEach((c, i) => {
+    const p = pcParse(c.name); if (!p) return; const e = i + 1 < w.chords.length ? w.chords[i + 1].t : w.len, d = Math.max(0.25, e - c.t);
+    if (has('strings')) for (const n of within(60, 72)(p.pcs)) ev('strings', c.t, d, n, 0.32);
+    if (has('organ')) { ev('organ', c.t, d, low(43, p.bass), 0.3); for (const n of within(55, 67)(p.pcs)) ev('organ', c.t, d, n, 0.28); }
+  });
   return out;
 }
 function pcForSong(s) {
@@ -11250,7 +11267,7 @@ function pcForSong(s) {
     const nV = Math.max(1, ...[...xml.matchAll(/<lyric[^>]*\bnumber="(\d+)"/g)].map(m => +m[1])), verses = [];
     for (let v = 1; v <= nV; v++) {
       const doc = new DOMParser().parseFromString(xml, 'application/xml'); scAddChords(doc, chart, v);
-      const w = pcWalk(doc); verses.push({ on: w.on, len: w.len, notes: [], acc: pcPattern(w), pcs: w.pcs });
+      const w = pcWalk(doc); verses.push({ on: w.on, len: w.len, notes: [], w, pcs: w.pcs });
     }
     return verses;
   })());
@@ -11259,19 +11276,21 @@ function pcForSong(s) {
 // put the chords into the recording playing (or take them out)
 async function pianoChordsApply() {
   const p = audio.midi, song = now && now.song; if (!p || !p.song) return;
-  const mk = p.song; mk.notes = mk.notes.filter(x => x.vo !== 'Piano Chords'); p.chordsOnly = false;
+  const isAcc = x => /^Acc /.test(x.vo || '');
+  const mk = p.song; mk.notes = mk.notes.filter(x => !isAcc(x)); p.chordsOnly = false;
   const resume = () => { if (!p.paused && p.song === mk) { const pos = p.currentTime + 0.3; const i = mk.notes.findIndex(x => x.t >= pos); p._next = i < 0 ? mk.notes.length : i; } };
-  if (pianoChords === 'off' || !song || !song.chords || !song.chords.length || !hasScoreFor(song)) { resume(); return; }
+  if (pianoChords === 'off' || !pcInst.length || !song || !song.chords || !song.chords.length || !hasScoreFor(song)) { resume(); return; }
   let verses; try { verses = await pcForSong(song); } catch { return; }
   if (p.song !== mk || !now || now.song !== song || pianoChords === 'off') return;
+  for (const V of verses) V.acc = pcPattern(V.w, pcInst);
   if (!verses.some(V => V.acc.length)) return toast('Couldn\'t line up this song\'s chords with its music', 2200);
   // the recording's key against the score's (most recordings match; some were made in another key)
   const mp = new Array(12).fill(0); for (const x of mk.notes) if (x.ch !== 9) mp[x.n % 12] += x.d;
   let best = 0, bs = -1; for (let k = 0; k < 12; k++) { let sc = 0; for (let i = 0; i < 12; i++) sc += mp[(i + k) % 12] * verses[0].pcs[i]; if (sc > bs) { bs = sc; best = k; } }
   const sh = best > 6 ? best - 12 : best;
-  const { f, runs } = scTimeMap({ verses }, mk.notes.filter(x => x.vo !== 'Piano Chords'));
+  const { f, runs } = scTimeMap({ verses }, mk.notes);
   const add = [];
-  for (const { V, off } of runs) for (const x of V.acc) { const t = f(off + x.t), e = f(off + x.t + x.d); if (e > t) add.push({ t, d: e - t, n: x.n + sh, v: x.v, ch: 0, vo: 'Piano Chords' }); }
+  for (const { V, off } of runs) for (const x of V.acc) { const t = f(off + x.t), e = f(off + x.t + x.d); if (e > t) add.push({ t, d: e - t, n: x.n + sh, v: x.v, ch: 0, vo: x.vo }); }
   mk.notes = mk.notes.concat(add).sort((a, b) => a.t - b.t); p.chordsOnly = pianoChords === 'only';
   try { p._prep(); } catch {}
   resume();
