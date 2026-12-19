@@ -11305,6 +11305,21 @@ function pcPattern(w, inst) {
     if (has('strings')) for (const n of within(60, 72)(p.pcs)) ev('strings', c.t, d, n, 0.32);
     if (has('organ')) { ev('organ', c.t, d, low(43, p.bass), 0.3); for (const n of within(55, 67)(p.pcs)) ev('organ', c.t, d, n, 0.28); }
   });
+  // legato: each note rings on until that instrument's next strike (a little overlap, like the sustain pedal), so the
+  // accompaniment flows rather than stopping short between notes; at most a measure or so
+  const byVo = new Map(); for (const x of out) (byVo.get(x.vo) || byVo.set(x.vo, []).get(x.vo)).push(x);
+  for (const [vo, xs] of byVo) {
+    xs.sort((a, b) => a.t - b.t);
+    const starts = []; for (const x of xs) if (!starts.length || x.t - starts[starts.length - 1] > 0.12) starts.push(x.t);
+    const lowOnly = vo === 'Acc piano';   // the piano's bass notes ring under its off-beat chords
+    for (const x of xs) {
+      let nx = null;
+      if (lowOnly && x.n < 50) { const nb = xs.find(y => y.t > x.t + 0.12 && y.n < 50); nx = nb ? nb.t : null; }
+      else { for (const st of starts) if (st > x.t + 0.12) { nx = st; break; } }
+      if (nx == null) nx = Math.min(w.len, x.t + x.d + 1);
+      x.d = Math.min(4, Math.max(x.d, nx - x.t + 0.08));
+    }
+  }
   return out;
 }
 function pcForSong(s) {
