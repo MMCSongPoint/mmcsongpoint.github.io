@@ -2268,7 +2268,8 @@ const MIDI_SOUNDS = {   // made by the app: always there, offline too, and the s
 // slurs are played joined only on held sounds; a plucked or struck one (piano, harp, guitar, bells) needs its attack on
 // every note, or the second note of a slur sounds like nothing happened
 const MIDI_LEGATO = new Set(['organ', 'pipe', 'choir', 'strings', 'flute', 'accordion', 'harmonica']);
-const shiftNote = (o, n) => { let m = n + (o ? o.shift : 0); if (o && o.max) while (m > o.max) m -= 12; return m; };
+const shiftNote = (o, n) => { let m = n + ((o && o.shift) || 0);   // (an instrument's settings without a shift: none)
+  if (o && o.max) while (m > o.max) m -= 12; return m; };
 const MIDI_SAMPLED = {
   grand:   ['Grand Piano', 'acoustic_grand_piano', 1.7, 0.3, 'piano'],
   // a soft upright: the piano recordings, darker (a low-pass) and gentler, to sit under the voices (the Piano Chords' sound)
