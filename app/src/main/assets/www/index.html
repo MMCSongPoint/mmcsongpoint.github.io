@@ -2523,7 +2523,9 @@ class MidiPlayer extends EventTarget {
       if (x.ch === 9) continue;   // drums: not for hymns
       if (this.chordsOnly && !/^Acc /.test(x.vo || '')) continue;   // the accompaniment on its own
       const start = Math.max(ctx.currentTime, this._t0 + (x.t - this._at0) / this._rate), len = x.d / this._rate - Math.max(0, (pos - x.t) / this._rate);
-      const vf = this.vgain ? (this.vgain[x.vo] ?? this.vgain['*'] ?? 1) : this.focus ? (x.vo === this.focus ? 1.25 : 0.28) : 1;
+      const acc = /^Acc /.test(x.vo || '');
+      const vf = (this.vgain ? (this.vgain[x.vo] ?? this.vgain['*'] ?? 1) : this.focus && !acc ? (x.vo === this.focus ? 1.25 : 0.28) : 1)
+        * (acc && !this.chordsOnly ? 0.55 : 1);   // the accompaniment under the voices (full when it plays alone)
       const key = midiSoundFor(x.vo), snd = MIDI_SOUNDS[key], so = snd.opts;
       if (so && x.n + this.transpose < so.min) continue;   // too low for this instrument: left out
       const nn = shiftNote(so, x.n + this.transpose), f = 440 * Math.pow(2, (nn - 69) / 12);
