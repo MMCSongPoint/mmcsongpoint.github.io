@@ -1165,7 +1165,9 @@
   .pscard > #midiVoices .psrow:first-child { border-top: 0; }
   .sheet .act.setrow { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 8px 8px 8px 14px; }
   .setrow .lbl { display: flex; align-items: center; gap: 6px; }
-  .setrow .seg { flex: none; background: var(--bg); }
+  .setrow .seg { flex: none; background: var(--bg); max-width: 100%; }
+  .sheet .act.setrow { flex-wrap: wrap; row-gap: 8px; } .setrow .lbl { white-space: nowrap; }
+  @media (max-width: 520px) { #pedalRow .seg { flex: 1 1 100%; } #pedalRow .seg button { flex: 1; } #pedalRow { padding-right: 8px; } }   /* a phone: the two buttons under "Foot Pedal" */
   .setrow .seg button { padding: 8px 9px; font-size: 13px; white-space: nowrap; }
   .themebtn { display: flex; align-items: center; gap: 8px; background: var(--bg); border: 1px solid var(--line); border-radius: 10px; padding: 7px 10px; font-size: 14px; min-width: 150px; }
   .themebtn .nm { flex: 1; text-align: left; } .themebtn .cv { color: var(--muted); font-size: 12px; }
