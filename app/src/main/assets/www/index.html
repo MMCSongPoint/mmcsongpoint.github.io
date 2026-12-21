@@ -11267,32 +11267,37 @@ function pcPattern(w, inst) {
   // the guitar: a strumming pattern on the eighth notes, by time signature (D down, U up, . a rest); a down strum
   // sweeps the strings low to high, an up strum the top ones high to low and lighter; beat 1 is a little stronger
   const STRUM = { '4/4': 'D.DU.UDU', '2/2': 'D.DU.UDU', '3/4': 'D.DUDU', '2/4': 'D.DU', '6/8': 'D.UD.U', '9/8': 'D.UD.UD.U', '12/8': 'D.UD.UD.UD.U', '6/4': 'D.DUDUD.DUDU' };
-  // a human strum: a little early or late (an up strum lazier, behind the beat), each one a bit louder or softer, the
-  // sweep's speed varying; a down strum leans on the low strings, an up strum on the high ones; the chord voiced as a
-  // guitar would (six strings: a bass note, then chord tones stacked a 3rd to a 5th apart)
-  const rnd = x => { const v = Math.sin(x * 12.9898 + 78.233) * 43758.5453; return v - Math.floor(v); };   // steady per strum
+  // the guitar's feel: a groove, on purpose (no random wobble). Each eighth of the measure has its weight: the strong
+  // strum on 1, the backbeat on 2 and 4, lighter in between; the gaps get soft ghost strums so the hand keeps moving;
+  // a heavy strum sweeps slower and fuller, a light one quick across the top strings; up strums lean a touch behind
+  const GROOVE = { '4/4': [1, .32, .82, .45, .68, .4, .82, .5], '2/2': [1, .32, .82, .45, .68, .4, .82, .5], '3/4': [1, .32, .62, .45, .62, .5],
+    '2/4': [1, .35, .8, .5], '6/8': [1, .3, .45, .8, .3, .5], '9/8': [1, .3, .45, .75, .3, .45, .75, .3, .5], '12/8': [1, .3, .45, .75, .3, .45, .85, .3, .45, .75, .3, .5], '6/4': [1, .32, .62, .45, .62, .5, .85, .32, .62, .45, .62, .5] };
   const gtr = p => { const ns = [low(40, p.bass)]; let at = ns[0];
     while (ns.length < 6) { let best = null; for (const pc of p.pcs) { let n = at + 3; while (((n - pc) % 12 + 12) % 12) n++; if (best == null || n < best) best = n; } if (best > 69) break; ns.push(best); at = best; }
     return ns; };
-  const strum = (t, d, c, up, accent, beat) => {
+  const strum = (t, d, c, up, weight, ghost) => {
     const p = pcParse(c.name); if (!p) return;
-    let ns = gtr(p); if (up) ns = ns.slice(-4).reverse();
-    const r1 = rnd(t), r2 = rnd(t + 7.1), r3 = rnd(t + 3.3);
-    const t0 = t + (r1 - 0.5) * 0.03 + (up ? 0.02 : 0);             // ±15 ms-ish, the up strum laid back
-    const gap = (up ? 0.012 : 0.018) + r2 * 0.012;                    // the sweep's speed
-    const base = (up ? 0.27 : 0.4) + (accent ? 0.14 : beat === 2 ? 0.06 : 0) + (r3 - 0.5) * 0.08;
+    let ns = gtr(p);
+    if (ghost) ns = ns.slice(-3); else if (up || weight < 0.6) ns = ns.slice(-4);   // light strums: the top strings only
+    if (up) ns = ns.slice().reverse();
+    const gap = ghost ? 0.008 : 0.01 + weight * 0.012;                                  // heavy: a slower, fuller sweep
+    const t0 = t + (up ? 0.015 : 0);                                                     // up strums lean back a touch
+    const v = ghost ? 0.13 : 0.16 + weight * 0.36;
     ns.forEach((n, i) => {
-      const lean = up ? 1 - (ns.length - 1 - i) * 0.03 : 1 - i * 0.05;   // down: the low strings strongest; up: the high
-      ev('guitar', t0 + i * gap, Math.max(0.1, d - i * gap + 0.03), n, Math.max(0.12, base * lean));
+      const lean = up ? 1 - (ns.length - 1 - i) * 0.04 : 1 - i * 0.05;   // down: the low strings strongest; up: the high
+      ev('guitar', t0 + i * gap, Math.max(0.1, d - i * gap + 0.03), n, Math.max(0.08, v * lean));
     });
   };
-
   if (has('guitar')) for (const m of w.meas) {
-    const pat = STRUM[m.beats + '/' + m.unit] || (m.unit === 8 ? 'D..'.repeat(Math.max(1, Math.round(m.beats / 3))) : 'D.'.repeat(m.beats * (4 / m.unit)));
+    const key = m.beats + '/' + m.unit, pat = STRUM[key] || (m.unit === 8 ? 'D..'.repeat(Math.max(1, Math.round(m.beats / 3))) : 'D.'.repeat(m.beats * (4 / m.unit)));
+    const wts = GROOVE[key] || [...pat].map((_, i) => i === 0 ? 1 : i % 2 ? 0.4 : 0.7);
     const full = m.beats * 4 / m.unit, off = m.len < full - 0.01 ? full - m.len : 0;   // a pickup measure: counted from the end
-    const hits = [...pat].map((ch, i) => ({ ch, t: m.t + i * 0.5 - off })).filter(h => h.ch !== '.' && h.t >= m.t - 0.001 && h.t < m.t + m.len - 0.001);
-    hits.forEach((h, i) => { const c = chordAt(h.t); if (!c) return; const nx = i + 1 < hits.length ? hits[i + 1].t : m.t + m.len, pos = (h.t - (m.t - off)) / (4 / m.unit);
-      strum(h.t, Math.max(0.25, nx - h.t) * 0.95, c, h.ch === 'U', pos < 0.01, Math.abs(pos - m.beats / 2) < 0.01 && m.beats === 4 ? 2 : 0); });
+    const slots = [...pat].map((ch, i) => ({ ch, i, t: m.t + i * 0.5 - off })).filter(h => h.t >= m.t - 0.001 && h.t < m.t + m.len - 0.001);
+    slots.forEach((h, k) => {
+      const c = chordAt(h.t); if (!c) return;
+      const nx = k + 1 < slots.length ? slots[k + 1].t : m.t + m.len, ghost = h.ch === '.';
+      strum(h.t, Math.max(0.25, (ghost ? 0.5 : nx - h.t)) * 0.95, c, ghost ? h.i % 2 === 1 : h.ch === 'U', wts[h.i] ?? 0.5, ghost);
+    });
   }
   for (const m of w.meas) {
     const q = 4 / m.unit, compound = m.unit === 8 && m.beats % 3 === 0;
