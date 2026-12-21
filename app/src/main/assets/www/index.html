@@ -2032,6 +2032,7 @@ const CFG = Object.assign({ appName: 'SongPoint', syncMinutes: 30, collectionOrd
 // Android app: window.Native (Java). Website / iPhone: window.WebNative (web.js). Opened as a local file: none.
 const msel = new Set();   // the songs picked for adding to a playlist or song list (hold a song, or Ctrl+click)
 const N = (window.Native && window.Native.isAndroid ? window.Native : null) || window.WebNative || null;
+const IN_APP = !!(window.Native && window.Native.isAndroid);   // the Android app itself (N is also set in a browser, by web.js)
 const DESK = window.SongPointDesktop || null;   // the Windows app (desktop/): projector placement and PowerPoint built in
 const $ = s => document.querySelector(s);
 const ICON_PLAY = '<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor"><path d="M7 4v16l13-8z"/></svg>';
@@ -2419,7 +2420,7 @@ class MidiPlayer extends EventTarget {
       // only iPhones/iPads need the stream route (their silent switch mutes plain Web Audio); elsewhere it can
       // sound thin, as Android plays a live stream like a phone call, so the sound goes straight to the speakers
       const ios = /iPhone|iPad|iPod/i.test(navigator.userAgent) || (/Macintosh/.test(navigator.userAgent) && navigator.maxTouchPoints > 1);
-      if (!ios) { this.outEl = null; this._goDirect(); return actx; }
+      if (!ios) { this.outEl = null; this._goDirect(); return actx; }   // (the web app on Android: keepAlive below routes it through a player while hidden)
       try {
         const dest = actx.createMediaStreamDestination(); this.out.connect(dest);
         this.outEl = new Audio(); this.outEl.setAttribute('playsinline', ''); this.outEl.srcObject = dest.stream;
@@ -2582,7 +2583,7 @@ const audio = mediaSwitch($('#audio'), () => !!(now && now.part && now.part.midi
 // page as music, keeps it playing in the background, and shows the usual controls on the lock screen and in the
 // notifications. (Not the Android app, which keeps playing itself, nor an iPhone, which has its own route.)
 const keepAlive = (() => {
-  if (N || !/Android/i.test(navigator.userAgent)) return null;
+  if (IN_APP || !/Android/i.test(navigator.userAgent)) return null;
   let el = null;
   const make = () => {   // 8 seconds, 8 kHz mono 16-bit: a 40 Hz hum far too faint to hear (Chrome ignores pure silence)
     const sr = 8000, n = sr * 8, b = new ArrayBuffer(44 + n * 2), v = new DataView(b), w = (o, t) => [...t].forEach((c, i) => v.setUint8(o + i, c.charCodeAt(0)));
@@ -2596,7 +2597,7 @@ const keepAlive = (() => {
   // the sound switches over to it when the page is hidden, and back when you return (straight is fuller).
   let dest = null, bgEl = null, routed = false;
   const route = hidden => {
-    const m = audio.midi; if (!m || !m.out || !actx) return;
+    const m = audio.midi; if (!m || !m.out || !actx || (m.outEl && !m._direct)) return;   // (already through a player)
     try {
       if (!dest || dest.context !== actx) { dest = actx.createMediaStreamDestination(); bgEl = new Audio(); bgEl.setAttribute('playsinline', ''); bgEl.srcObject = dest.stream; routed = false; }
       if (hidden && !routed) { m.out.connect(dest); try { m.out.disconnect(actx.destination); } catch {} routed = true; }
@@ -2616,7 +2617,7 @@ const keepAlive = (() => {
   };
 })();
 function mediaSessionUpdate() {
-  if (!('mediaSession' in navigator) || N) return;
+  if (!('mediaSession' in navigator) || IN_APP) return;
   try {
     if (!now) { navigator.mediaSession.playbackState = 'none'; return; }
     const t = (now.song.number ? now.song.number + '. ' : '') + now.song.title;
@@ -2625,7 +2626,7 @@ function mediaSessionUpdate() {
     navigator.mediaSession.playbackState = audio.paused ? 'paused' : 'playing';
   } catch {}
 }
-if ('mediaSession' in navigator && !N) try {
+if ('mediaSession' in navigator && !IN_APP) try {
   navigator.mediaSession.setActionHandler('play', () => { if (audio.paused) togglePlay(); });
   navigator.mediaSession.setActionHandler('pause', () => { if (!audio.paused) togglePlay(); });
   navigator.mediaSession.setActionHandler('nexttrack', () => step(1));
