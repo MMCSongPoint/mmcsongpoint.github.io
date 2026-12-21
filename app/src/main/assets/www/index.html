@@ -3692,6 +3692,7 @@ function rowAction(s, btn, act, list = null) {
   else if (act === 'key') keyTap(s, btn);
   else if (act === 'startn') { const st = startNote(s); if (st) playPitch(st.p, btn); }
   else if (act === 'play') {
+    if (keepAlive && s.parts.some(p => p.midi)) keepAlive.on(true);   // (the ▶ beside a song is a tap too)
     // a queue or playlist going: this song plays now (not added to it), then the queue carries on where it was
     if (cycQ && queue === cycQ.songs && !(now && s.parts.includes(now.part)) && s.parts.length) { if (now && cycQ.songs.includes(now.song)) cycQ.back = now.song; playTrack(s, pickPart(s)); }
     else if (list && !(now && s.parts.includes(now.part))) { queue = list.filter(x => x.parts.length); playTrack(s, pickPart(s)); }
