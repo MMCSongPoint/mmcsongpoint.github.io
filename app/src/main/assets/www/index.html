@@ -2584,11 +2584,11 @@ const audio = mediaSwitch($('#audio'), () => !!(now && now.part && now.part.midi
 const keepAlive = (() => {
   if (N || !/Android/i.test(navigator.userAgent)) return null;
   let el = null;
-  const make = () => {   // 8 seconds of silence, 8 kHz mono, as a WAV
-    const sr = 8000, n = sr * 8, b = new ArrayBuffer(44 + n), v = new DataView(b), w = (o, t) => [...t].forEach((c, i) => v.setUint8(o + i, c.charCodeAt(0)));
-    w(0, 'RIFF'); v.setUint32(4, 36 + n, true); w(8, 'WAVE'); w(12, 'fmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
-    v.setUint32(24, sr, true); v.setUint32(28, sr, true); v.setUint16(32, 1, true); v.setUint16(34, 8, true); w(36, 'data'); v.setUint32(40, n, true);
-    new Uint8Array(b, 44).fill(128);
+  const make = () => {   // 8 seconds, 8 kHz mono 16-bit: a 40 Hz hum far too faint to hear (Chrome ignores pure silence)
+    const sr = 8000, n = sr * 8, b = new ArrayBuffer(44 + n * 2), v = new DataView(b), w = (o, t) => [...t].forEach((c, i) => v.setUint8(o + i, c.charCodeAt(0)));
+    w(0, 'RIFF'); v.setUint32(4, 36 + n * 2, true); w(8, 'WAVE'); w(12, 'fmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+    v.setUint32(24, sr, true); v.setUint32(28, sr * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); w(36, 'data'); v.setUint32(40, n * 2, true);
+    for (let i = 0; i < n; i++) v.setInt16(44 + i * 2, Math.round(Math.sin(2 * Math.PI * 40 * i / sr) * 40), true);
     const e = new Audio(URL.createObjectURL(new Blob([b], { type: 'audio/wav' }))); e.loop = true; e.setAttribute('playsinline', ''); return e;
   };
   // With the screen locked (or the app left) the sound itself must go through a media player, not straight to the
@@ -2606,7 +2606,12 @@ const keepAlive = (() => {
   };
   document.addEventListener('visibilitychange', () => { if (audio.isMidi && !audio.paused) route(document.hidden); else if (!document.hidden && routed) route(false); });
   return {
-    on() { if (!audio.isMidi) return; el = el || make(); if (el.paused) el.play().catch(() => {}); route(document.hidden); },
+    on(tap) {   // tap: straight from a tap on ▶ (Chrome lets media start then); a MIDI song only
+      if (!audio.isMidi && !(tap && now && now.part && now.part.midi)) return;
+      el = el || make(); try { audio.midi._ctx(); } catch {}   // (the sound engine made now, so its stream player starts on the tap too)
+      if (el.paused) el.play().catch(e => { if (!keepAlive.told) { keepAlive.told = true; toast('Playing with the phone locked may not work here (' + (e && e.name || 'blocked') + ')', 4000); } });
+      route(document.hidden);
+    },
     off() { if (el && !el.paused) el.pause(); if (bgEl && !bgEl.paused) bgEl.pause(); },
   };
 })();
@@ -3944,6 +3949,7 @@ function endOfList(auto) {
   else toast(`End of ${what}`);
 }
 function togglePlay() {
+  if (keepAlive && audio.paused) keepAlive.on(true);   // (from the tap itself, so Chrome allows it)
   if (!now) return;
   if (noPlay()) return toast('Music is off while you\'re following a leader', 2500);
   if (listenHosting() && audio.paused) return listenScheduledPlay();
