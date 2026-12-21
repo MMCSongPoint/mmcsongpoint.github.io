@@ -15,7 +15,7 @@ var UHEAD = ['Username', 'Name', 'Admin', 'Salt', 'Hash', 'Must change password'
 // The app serves several churches in the district. Each user belongs to one; each church has its own song lists and usage,
 // Songs We Know, saved keys, arrangements, admins and CCLI number, and sees the books the Super Admin picks for it, in its
 // own colour and app name (no books picked = no books). The song library itself is shared. Martindale (the home church) looks after the library.
-var SUPER = ['jadon1676'], HOME_CHURCH = 'martindale';
+var SUPER = ['jadon1676', 'tyrell401'], HOME_CHURCH = 'martindale';
 // beta testers: may use the features still being tried out (Score β) without being the Super Admin
 var BETA = ['tyrell401'], BETA_ACTIONS = [];   // the drawn scores (Score) are for everyone now
 var DEFAULT_CHURCHES = [
@@ -413,7 +413,7 @@ function activityStats_() {
 }
 
 // ------------------------------------------------------------------ request handling
-function doGet() { return json_({ ok: true, app: 'MMC SongPoint server', version: 135 }); }
+function doGet() { return json_({ ok: true, app: 'MMC SongPoint server', version: 136 }); }
 
 function doPost(e) {
   var d;
