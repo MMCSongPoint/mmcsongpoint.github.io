@@ -4035,7 +4035,7 @@ addEventListener('online', () => { if (Object.keys(store.get('plPend', {})).leng
 function playPlaylist(pl, start = 0) {
   const ss = pl.keys.map(k => songIndex.get(k)).filter(x => x && x.parts.length);
   if (!ss.length) return toast('None of its songs has a recording yet');
-  cycQ = { songs: ss, name: pl.name, plays: pl.plays || 'all', id: pl.id, rate: pl.rate || 1 }; queue = playAllQueue = cycQ.songs; verseNo = 1;
+  cycQ = { songs: ss, name: pl.name, plays: null, id: pl.id, rate: pl.rate || 1 }; queue = playAllQueue = cycQ.songs; verseNo = 1;
   const first = ss[Math.min(start, ss.length - 1)]; playTrack(first, pickPart(first)); updatePlayerMode();
   const skipped = pl.keys.length - ss.length; if (skipped) toast(`${skipped} song${skipped === 1 ? ' has' : 's have'} no recording yet: skipped`, 3000);
 }
@@ -4067,14 +4067,12 @@ function renderPlaylists() {
   if (!pl) {
     plOpen = null;
     box.innerHTML = `<p class="m" style="margin-top:0">Songs to listen to one after another (turn on Repeat in the player to keep going round). Add songs with a song's ⋮ menu › Add to Playlist. Playlists are kept with your account, on each of your devices, and aren't counted as using a song.</p>`
-      + (L.length ? L.map(x => `<div class="ssres plrow" data-pl-open="${esc(x.id)}" style="display:flex;align-items:center;gap:8px;cursor:pointer"><div style="flex:1;min-width:0"><b>${esc(x.name)}</b><div><small>${x.keys.length} song${x.keys.length === 1 ? '' : 's'} · ${esc((PLAYS.find(p => p[0] === (x.plays || 'all')) || [0, x.plays + '×'])[1])} each</small></div></div><button class="pbtn" data-pl-play="${esc(x.id)}">▶ Play</button></div>`).join('') : '<div class="vmsg" style="padding:12px">No playlists yet.</div>')
+      + (L.length ? L.map(x => `<div class="ssres plrow" data-pl-open="${esc(x.id)}" style="display:flex;align-items:center;gap:8px;cursor:pointer"><div style="flex:1;min-width:0"><b>${esc(x.name)}</b><div><small>${x.keys.length} song${x.keys.length === 1 ? '' : 's'}</small></div></div><button class="pbtn" data-pl-play="${esc(x.id)}">▶ Play</button></div>`).join('') : '<div class="vmsg" style="padding:12px">No playlists yet.</div>')
       + `<button class="pbtn ghost" id="plNew" style="margin-top:10px">＋ New Playlist</button>`;
     return;
   }
   const ss = pl.keys.map(k => [k, songIndex.get(k)]);
-  box.innerHTML = `<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:10px"><button class="pbtn" data-pl-play="${esc(pl.id)}">▶ Play</button><button class="pbtn ghost" data-pl-shuf="${esc(pl.id)}">⤮ Shuffle</button>
-      <span class="m" style="margin:0 0 0 6px">Each song:</span>${PLAYS.map(([v, l]) => `<button class="pbtn ${(pl.plays || 'all') === v ? '' : 'ghost'}" data-pl-times="${v}">${l}</button>`).join('')}
-      <button class="pbtn ghost" data-pl-times="n">Other…</button></div>`
+  box.innerHTML = `<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:10px"><button class="pbtn" data-pl-play="${esc(pl.id)}">▶ Play</button><button class="pbtn ghost" data-pl-shuf="${esc(pl.id)}">⤮ Shuffle</button></div>`
     + (ss.length ? ss.map(([k, x], i) => `<div class="ssres" style="display:flex;align-items:center;gap:6px"><div style="flex:1;min-width:0"><b>${esc(x ? x.title : k)}</b> <small>${x ? esc(bookShort(x.collection)) + (x.number ? ' ' + esc(x.number) : '') + (x.parts.length ? (versesOf(x) ? ' · ' + versesOf(x) + ' verses' : '') : ' · no recording yet') : 'not found'}</small></div>
         <button class="pbtn ghost" data-pl-from="${i}" title="Play from here">▶</button><button class="pbtn ghost" data-pl-mv="${i}" data-d="-1"${i ? '' : ' disabled'} title="Up">↑</button><button class="pbtn ghost" data-pl-mv="${i}" data-d="1"${i < ss.length - 1 ? '' : ' disabled'} title="Down">↓</button><button class="pbtn ghost" data-pl-rm="${i}" title="Take out">✕</button></div>`).join('')
       : '<div class="vmsg" style="padding:12px">No songs yet: use a song\'s ⋮ menu › Add to Playlist.</div>')
