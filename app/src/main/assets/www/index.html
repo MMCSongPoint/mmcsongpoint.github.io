@@ -2519,7 +2519,7 @@ class MidiPlayer extends EventTarget {
   }
   _tick() {
     if (this.paused || !this.song) return;
-    const ctx = this.ctx, notes = this.song.notes, ahead = document.hidden ? 3 : 0.35;   // a hidden tab only gets a timer once a second
+    const ctx = this.ctx, notes = this.song.notes, ahead = document.hidden ? 6 : 0.35;   // a hidden tab only gets a timer once a second (or less): well ahead
     const pos = this.currentTime, until = pos + ahead * this._rate;
     if (this._wavesCtx !== ctx) { this._waves = {}; this._wavesCtx = ctx; }
     while (this._next < notes.length && notes[this._next].t < until) {
@@ -2595,7 +2595,7 @@ const keepAlive = (() => {
   // With the screen locked (or the app left) the sound itself must go through a media player, not straight to the
   // speakers, or Chrome stops it: so a stream player is started with the song (silent while you're in the app), and
   // the sound switches over to it when the page is hidden, and back when you return (straight is fuller).
-  let dest = null, bgEl = null, routed = false;
+  let dest = null, bgEl = null, routed = false, offT = 0;
   const route = hidden => {
     const m = audio.midi; if (!m || !m.out || !actx || (m.outEl && !m._direct)) return;   // (already through a player)
     try {
@@ -2608,12 +2608,15 @@ const keepAlive = (() => {
   document.addEventListener('visibilitychange', () => { if (audio.isMidi && !audio.paused) route(document.hidden); else if (!document.hidden && routed) route(false); });
   return {
     on(tap) {   // tap: straight from a tap on ▶ (Chrome lets media start then); a MIDI song only
+      clearTimeout(offT);
       if (!audio.isMidi && !(tap && now && now.part && now.part.midi)) return;
       el = el || make(); try { audio.midi._ctx(); } catch {}   // (the sound engine made now, so its stream player starts on the tap too)
       if (el.paused) el.play().catch(e => { if (!keepAlive.told) { keepAlive.told = true; toast('Playing with the phone locked may not work here (' + (e && e.name || 'blocked') + ')', 4000); } });
       route(document.hidden);
     },
-    off() { if (el && !el.paused) el.pause(); if (bgEl && !bgEl.paused) bgEl.pause(); },
+    // a pause: the background track stops only if it's still paused a few seconds later (a song ending and the next
+    // starting is a pause for a moment; stopping then would let Chrome put the page to sleep between songs)
+    off() { clearTimeout(offT); offT = setTimeout(() => { if (!audio.paused) return; if (el && !el.paused) el.pause(); if (bgEl && !bgEl.paused) bgEl.pause(); }, 6000); },
   };
 })();
 function mediaSessionUpdate() {
