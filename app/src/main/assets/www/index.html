@@ -2528,7 +2528,8 @@ class MidiPlayer extends EventTarget {
       const start = Math.max(ctx.currentTime, this._t0 + (x.t - this._at0) / this._rate), len = x.d / this._rate - Math.max(0, (pos - x.t) / this._rate);
       const acc = /^Acc /.test(x.vo || '');
       const vf = (this.vgain ? (this.vgain[x.vo] ?? this.vgain['*'] ?? 1) : this.focus && !acc ? (x.vo === this.focus ? 1.25 : 0.28) : 1)
-        * (acc && !this.chordsOnly ? 0.55 : 1);   // the accompaniment under the voices (full when it plays alone)
+        * (acc && !this.chordsOnly ? 0.55 : 1)   // the accompaniment under the voices (full when it plays alone)
+        * (x.vo === 'Acc guitar' ? 0.7 : 1);    // (its guitar a bit further back)
       const key = midiSoundFor(x.vo), snd = MIDI_SOUNDS[key], so = snd.opts;
       if (so && x.n + this.transpose < so.min) continue;   // too low for this instrument: left out
       const nn = shiftNote(so, x.n + this.transpose), f = 440 * Math.pow(2, (nn - 69) / 12);
