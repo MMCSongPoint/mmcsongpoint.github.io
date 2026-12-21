@@ -4070,6 +4070,7 @@ function playPlaylist(pl, start = null) {   // start: a song's place (its ▶); 
   if (!ss.length) return toast('None of its songs has a recording yet');
   cycQ = { songs: ss, name: pl.name, plays: null, id: pl.id, rate: pl.rate || 1 }; queue = playAllQueue = cycQ.songs; verseNo = 1;
   if (start == null) start = shuffleOn ? Math.floor(Math.random() * ss.length) : 0;
+  repeatMode = 'all'; audio.loop = false; renderLoop();   // a playlist goes round (Repeat on); tap Repeat to change it
   shufPlayed = new Set(); shufHist = [];
   const first = ss[Math.min(start, ss.length - 1)]; playTrack(first, pickPart(first)); updatePlayerMode();
   const skipped = pl.keys.length - ss.length; if (skipped) toast(`${skipped} song${skipped === 1 ? ' has' : 's have'} no recording yet: skipped`, 3000);
