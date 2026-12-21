@@ -2509,7 +2509,7 @@ class MidiPlayer extends EventTarget {
     this._prep();
     const ctx = this.ctx = this._ctx();
     this._t0 = ctx.currentTime + 0.06; this._at0 = this._pos; this._next = this.song.notes.findIndex(x => x.t + x.d > this._pos); if (this._next < 0) this._next = this.song.notes.length;
-    clearInterval(this._timer); this._timer = setInterval(() => this._tick(), 25); this._tick();
+    this._lastTick = 0; clearInterval(this._timer); this._timer = setInterval(() => this._tick(), 25); this._tick();
     clearInterval(this._tu); this._tu = setInterval(() => this._emit('timeupdate'), 250);
   }
   _halt(soft) {
@@ -2519,7 +2519,12 @@ class MidiPlayer extends EventTarget {
   }
   _tick() {
     if (this.paused || !this.song) return;
-    const ctx = this.ctx, notes = this.song.notes, ahead = document.hidden ? 6 : 0.35;   // a hidden tab only gets a timer once a second (or less): well ahead
+    // how far ahead the notes are set going: a hidden tab only gets a timer once a second (or less), so well ahead; just
+    // after the app opens (syncing, loading) or when the page stalls, further ahead for a while, so a busy moment
+    // doesn't leave a gap; otherwise a third of a second (so a change, like bringing a part forward, is heard soon)
+    const tnow = performance.now(), gap = this._lastTick ? (tnow - this._lastTick) / 1000 : 0; this._lastTick = tnow;
+    if (gap > 0.12) this._ahead = Math.min(2, Math.max(this._ahead || 0, gap * 2.5)); else if (this._ahead) this._ahead = Math.max(0, this._ahead * 0.995 - 0.001);
+    const ctx = this.ctx, notes = this.song.notes, ahead = document.hidden ? 6 : Math.max(tnow < 30000 ? 1 : 0.35, this._ahead || 0);
     const pos = this.currentTime, until = pos + ahead * this._rate;
     if (this._wavesCtx !== ctx) { this._waves = {}; this._wavesCtx = ctx; }
     while (this._next < notes.length && notes[this._next].t < until) {
