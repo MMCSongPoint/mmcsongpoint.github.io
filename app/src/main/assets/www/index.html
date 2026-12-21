@@ -2605,14 +2605,14 @@ const keepAlive = (() => {
       if (bgEl.paused) bgEl.play().catch(() => {});
     } catch {}
   };
-  document.addEventListener('visibilitychange', () => { if (audio.isMidi && !audio.paused) route(document.hidden); else if (!document.hidden && routed) route(false); });
+  // (it stays on the player the whole time a song plays: switching as the app was left and reopened made a hiccup)
   return {
     on(tap) {   // tap: straight from a tap on ▶ (Chrome lets media start then); a MIDI song only
       clearTimeout(offT);
       if (!audio.isMidi && !(tap && now && now.part && now.part.midi)) return;
       el = el || make(); try { audio.midi._ctx(); } catch {}   // (the sound engine made now, so its stream player starts on the tap too)
       if (el.paused) el.play().catch(e => { if (!keepAlive.told) { keepAlive.told = true; toast('Playing with the phone locked may not work here (' + (e && e.name || 'blocked') + ')', 4000); } });
-      route(document.hidden);
+      route(true);
     },
     // a pause: the background track stops only if it's still paused a few seconds later (a song ending and the next
     // starting is a pause for a moment; stopping then would let Chrome put the page to sleep between songs)
@@ -2627,8 +2627,16 @@ function mediaSessionUpdate() {
     if (!navigator.mediaSession.metadata || navigator.mediaSession.metadata.title !== t)
       navigator.mediaSession.metadata = new MediaMetadata({ title: t, artist: now.song.collection || 'SongPoint', album: 'SongPoint', artwork: [{ src: 'icons/icon-192.png', sizes: '192x192', type: 'image/png' }] });
     navigator.mediaSession.playbackState = audio.paused ? 'paused' : 'playing';
+    // the song's own length and place (otherwise the notification shows the silent background track's 8 seconds)
+    const d = audio.duration, pos = audio.currentTime;
+    if (navigator.mediaSession.setPositionState && isFinite(d) && d > 0) navigator.mediaSession.setPositionState({ duration: d, position: Math.max(0, Math.min(d, pos || 0)), playbackRate: audio.playbackRate || 1 });
   } catch {}
 }
+let msPosAt = 0;
+audio.addEventListener('timeupdate', () => { if (Date.now() - msPosAt > 5000) { msPosAt = Date.now(); mediaSessionUpdate(); } });
+audio.addEventListener('seeked', () => mediaSessionUpdate());
+audio.addEventListener('loadedmetadata', () => mediaSessionUpdate());
+if ('mediaSession' in navigator && !IN_APP) try { navigator.mediaSession.setActionHandler('seekto', e => { if (e && e.seekTime != null) audio.currentTime = e.seekTime; }); } catch {}
 if ('mediaSession' in navigator && !IN_APP) try {
   navigator.mediaSession.setActionHandler('play', () => { if (audio.paused) togglePlay(); });
   navigator.mediaSession.setActionHandler('pause', () => { if (!audio.paused) togglePlay(); });
