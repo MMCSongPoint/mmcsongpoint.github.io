@@ -2591,9 +2591,23 @@ const keepAlive = (() => {
     new Uint8Array(b, 44).fill(128);
     const e = new Audio(URL.createObjectURL(new Blob([b], { type: 'audio/wav' }))); e.loop = true; e.setAttribute('playsinline', ''); return e;
   };
+  // With the screen locked (or the app left) the sound itself must go through a media player, not straight to the
+  // speakers, or Chrome stops it: so a stream player is started with the song (silent while you're in the app), and
+  // the sound switches over to it when the page is hidden, and back when you return (straight is fuller).
+  let dest = null, bgEl = null, routed = false;
+  const route = hidden => {
+    const m = audio.midi; if (!m || !m.out || !actx) return;
+    try {
+      if (!dest || dest.context !== actx) { dest = actx.createMediaStreamDestination(); bgEl = new Audio(); bgEl.setAttribute('playsinline', ''); bgEl.srcObject = dest.stream; routed = false; }
+      if (hidden && !routed) { m.out.connect(dest); try { m.out.disconnect(actx.destination); } catch {} routed = true; }
+      else if (!hidden && routed) { m.out.connect(actx.destination); try { m.out.disconnect(dest); } catch {} routed = false; }
+      if (bgEl.paused) bgEl.play().catch(() => {});
+    } catch {}
+  };
+  document.addEventListener('visibilitychange', () => { if (audio.isMidi && !audio.paused) route(document.hidden); else if (!document.hidden && routed) route(false); });
   return {
-    on() { if (!audio.isMidi) return; el = el || make(); if (el.paused) el.play().catch(() => {}); },
-    off() { if (el && !el.paused) el.pause(); },
+    on() { if (!audio.isMidi) return; el = el || make(); if (el.paused) el.play().catch(() => {}); route(document.hidden); },
+    off() { if (el && !el.paused) el.pause(); if (bgEl && !bgEl.paused) bgEl.pause(); },
   };
 })();
 function mediaSessionUpdate() {
