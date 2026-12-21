@@ -2577,6 +2577,44 @@ function mediaSwitch(el, midiNow) {
   });
 }
 const audio = mediaSwitch($('#audio'), () => !!(now && now.part && now.part.midi));
+// The web app on Android: a recording made from a MIDI file plays through Web Audio, which Chrome stops when you leave
+// the app (it only keeps ordinary media going). So while one plays, a silent track plays too: Chrome then treats the
+// page as music, keeps it playing in the background, and shows the usual controls on the lock screen and in the
+// notifications. (Not the Android app, which keeps playing itself, nor an iPhone, which has its own route.)
+const keepAlive = (() => {
+  if (N || !/Android/i.test(navigator.userAgent)) return null;
+  let el = null;
+  const make = () => {   // 8 seconds of silence, 8 kHz mono, as a WAV
+    const sr = 8000, n = sr * 8, b = new ArrayBuffer(44 + n), v = new DataView(b), w = (o, t) => [...t].forEach((c, i) => v.setUint8(o + i, c.charCodeAt(0)));
+    w(0, 'RIFF'); v.setUint32(4, 36 + n, true); w(8, 'WAVE'); w(12, 'fmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+    v.setUint32(24, sr, true); v.setUint32(28, sr, true); v.setUint16(32, 1, true); v.setUint16(34, 8, true); w(36, 'data'); v.setUint32(40, n, true);
+    new Uint8Array(b, 44).fill(128);
+    const e = new Audio(URL.createObjectURL(new Blob([b], { type: 'audio/wav' }))); e.loop = true; e.setAttribute('playsinline', ''); return e;
+  };
+  return {
+    on() { if (!audio.isMidi) return; el = el || make(); if (el.paused) el.play().catch(() => {}); },
+    off() { if (el && !el.paused) el.pause(); },
+  };
+})();
+function mediaSessionUpdate() {
+  if (!('mediaSession' in navigator) || N) return;
+  try {
+    if (!now) { navigator.mediaSession.playbackState = 'none'; return; }
+    const t = (now.song.number ? now.song.number + '. ' : '') + now.song.title;
+    if (!navigator.mediaSession.metadata || navigator.mediaSession.metadata.title !== t)
+      navigator.mediaSession.metadata = new MediaMetadata({ title: t, artist: now.song.collection || 'SongPoint', album: 'SongPoint', artwork: [{ src: 'icons/icon-192.png', sizes: '192x192', type: 'image/png' }] });
+    navigator.mediaSession.playbackState = audio.paused ? 'paused' : 'playing';
+  } catch {}
+}
+if ('mediaSession' in navigator && !N) try {
+  navigator.mediaSession.setActionHandler('play', () => { if (audio.paused) togglePlay(); });
+  navigator.mediaSession.setActionHandler('pause', () => { if (!audio.paused) togglePlay(); });
+  navigator.mediaSession.setActionHandler('nexttrack', () => step(1));
+  navigator.mediaSession.setActionHandler('previoustrack', () => step(-1));
+} catch {}
+audio.addEventListener('play', () => { if (keepAlive) keepAlive.on(); mediaSessionUpdate(); });
+audio.addEventListener('playing', () => { if (keepAlive) keepAlive.on(); mediaSessionUpdate(); });
+for (const ev of ['pause', 'ended', 'emptied']) audio.addEventListener(ev, () => { if (keepAlive && audio.paused) keepAlive.off(); mediaSessionUpdate(); });
 // ---- slurs in MIDI playback: notes sung on one syllable (from the hymn's score: slurs, and notes with no new word under
 // them) play joined, like singing, not struck one by one. Each voice's notes are matched to the score's in order; a voice
 // that doesn't match note for note plays as before. Kept on the device once fetched.
@@ -4126,6 +4164,7 @@ function closePlayer() {
   $('#player').classList.remove('show', 'listmode'); document.body.classList.remove('playing-bar');
   if (N && N.stopPlayback) { try { N.stopPlayback(); } catch {} }
   if ('mediaSession' in navigator) { try { navigator.mediaSession.metadata = null; navigator.mediaSession.playbackState = 'none'; } catch {} }
+  if (keepAlive) keepAlive.off();
   updatePlayerMode(); render(); if (viewing) openViewerButtons();
 }
 $('#playerClose').onclick = closePlayer;
