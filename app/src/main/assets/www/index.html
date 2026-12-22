@@ -2283,7 +2283,7 @@ const MIDI_SAMPLED = {
   guitar:  ['Nylon Guitar', 'acoustic_guitar_nylon', 1.8, 0.25, 'piano'],
   steelgtr: ['Steel Guitar', 'acoustic_guitar_steel', 1.6, 0.3, 'piano'],   // brighter, for strumming (the accompaniment's guitar)
   flute:   ['Flute', 'flute', 1.3, 0.15, 'organ'],
-  accordion: ['Accordion', 'accordion', 1.3, 0.15, 'organ'],
+  accordion: ['Accordion', 'accordion', 1.3, 0.15, 'organ', { swell: 1 }],
   harp:    ['Harp', 'orchestral_harp', 1.6, 0.6, 'piano'],
   // tone chimes (a celesta): played an octave up with a short ring; every note plays, bass included
   smallbells: ['Tone Chimes', 'celesta', 1.3, 1.2, 'piano', { shift: 12, min: 0, ring: 1.4 }],
@@ -2372,7 +2372,12 @@ function midiNote(ctx, out, key, f, start, off, peak, waves, n, leg) {
     const p = peak * sm[2] * s.norm, ring = sm[5] && sm[5].ring;
     // slurred on from the note before: no strike, the sound starts past its attack and swells in as the last one fades
     const skip = leg && s.buf.duration > 0.4 ? 0.07 : 0;
-    g.gain.setValueAtTime(0, start); g.gain.linearRampToValueAtTime(p, start + (leg ? 0.06 : 0.004));
+    g.gain.setValueAtTime(0, start);
+    if (sm[5] && sm[5].swell) {   // a recording that bursts in louder than it holds (the accordion's bellows): evened out
+      const a1 = start + (leg ? 0.06 : 0.03), a2 = start + 0.2 - skip, a3 = start + 0.4 - skip;
+      g.gain.linearRampToValueAtTime(p * 0.5, a1);
+      if (off > a3) { g.gain.setValueAtTime(p * 0.5, Math.max(a1, a2)); g.gain.linearRampToValueAtTime(p, a3); }
+    } else g.gain.linearRampToValueAtTime(p, start + (leg ? 0.06 : 0.004));
     if (ring) { g.gain.setTargetAtTime(0, start + 0.05, ring / 4); end = Math.min(end, start + ring + 0.15); }   // a short ring, however long the note
     g.gain.setTargetAtTime(0, off, sm[3] / 3);
     src.connect(g);
