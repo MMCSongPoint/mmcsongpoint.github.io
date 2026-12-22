@@ -2545,7 +2545,9 @@ class MidiPlayer extends EventTarget {
       const v = midiNote(ctx, this.out, key, f, start, off, peak, this._waves, nn, x.legIn && leg); v.start = start; v.idx = this._next - 1; this.live.push(v);
     }
     const now2 = ctx.currentTime; if (this.live.length > 64) this.live = this.live.filter(v => v.end > now2);
-    if (pos >= this.duration - 0.01 && this._next >= notes.length) {
+    // the end: nothing left to start before the song's end (a note timed after it, e.g. an accompaniment chord, doesn't
+    // hold the song open, or it would sit at its end forever)
+    if (pos >= this.duration - 0.01 && (this._next >= notes.length || notes[this._next].t >= this.duration - 0.01)) {
       if (this.loop) { this._pos = 0; this._go(); this._emit('seeked'); this._emit('timeupdate'); return; }   // repeat: straight back to the start
       clearInterval(this._timer); clearInterval(this._tu); this._pos = this.duration; this.paused = true; this.ended = true;
       this._emit('timeupdate'); this._emit('pause'); this._emit('ended');
@@ -11444,7 +11446,9 @@ async function pianoChordsApply() {
   const { f, runs } = scTimeMap({ verses }, mk.notes);
   const add = [];
   for (const { V, off } of runs) for (const x of V.acc) { const t = f(off + x.t), e = f(off + x.t + x.d); if (e > t) add.push({ t, d: e - t, n: x.n + sh, v: x.v, ch: 0, vo: x.vo }); }
-  mk.notes = mk.notes.concat(add).sort((a, b) => a.t - b.t); p.chordsOnly = pianoChords === 'only';
+  const end = p.duration || Infinity;
+  mk.notes = mk.notes.concat(add.filter(x => x.t < end - 0.05).map(x => (x.t + x.d > end ? { ...x, d: Math.max(0.05, end - x.t) } : x))).sort((a, b) => a.t - b.t);   // (none past the song's end)
+  p.chordsOnly = pianoChords === 'only';
   try { p._prep(); } catch {}
   resume();
 }
