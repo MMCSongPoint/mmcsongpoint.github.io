@@ -3935,10 +3935,13 @@ $('#vsBox').addEventListener('click', e => { if (e.target.id === 'vsBox') $('#vs
 // ⋯: the less-used things
 $('#moreBtn').onclick = async () => {
   const at = audio.currentTime || 0, t = now && now.part;
-  const c = await choose('', '', [{ label: perf && (perf.listen || perf.ls) ? 'Listening Together ✓' : 'Listen Together', value: 'listen' },
+  const sg = now && now.song;
+  const c = await choose('', '', [...(sg && !LISTEN ? [{ label: isFav(sg) ? '★ Remove from Favorites' : '☆ Add to Favorites', value: 'fav' }] : []),
+    { label: perf && (perf.listen || perf.ls) ? 'Listening Together ✓' : 'Listen Together', value: 'listen' },
     ...(t ? [{ label: `⚑ Flag a Problem at ${fmt(at)}`, value: 'flag' }] : []), { label: 'Close', value: 'cancel' }]);
   if (c === 'listen') $('#listenBtn').click();
   if (c === 'flag') playerFlag(t, now.song, at);
+  if (c === 'fav' && sg) { const on = !isFav(sg); setFav(sg, on); toast(on ? 'Added to favorites' : 'Removed from favorites'); renderTabs(); if (collection === '__fav') search(); else render(); }
 };
 audio.midi.addEventListener('loadedmetadata', renderPlayerParts);
 $('#playerParts').addEventListener('change', e => {
