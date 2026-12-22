@@ -11429,6 +11429,14 @@ function pcPattern(w, inst) {
       x.d = Math.min(vo === 'Acc strings' || vo === 'Acc organ' ? 32 : 4, Math.max(x.d, nx - x.t + 0.08));   // (held chords: as long as the chord lasts)
     }
   }
+  // the accordion's bellows: pulled one way, then pushed back, turning at the start of a measure every six beats or so
+  // (every measure or two); at each turn the sound breathes: what's sounding stops just short, and the next comes in
+  const acc = byVo.get('Acc accordion');
+  if (acc) {
+    const turns = []; let since = 0;
+    for (const m of w.meas) { if (since >= 6 && m.len > 0) { turns.push(m.t); since = 0; } since += m.len; }
+    for (const x of acc) for (const T of turns) if (T > x.t + 0.05 && T < x.t + x.d + 0.01) { x.d = Math.max(0.1, T - x.t - 0.15); break; }
+  }
   return out;
 }
 function pcForSong(s) {
