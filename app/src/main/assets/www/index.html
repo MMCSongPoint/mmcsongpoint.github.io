@@ -365,6 +365,8 @@
   .player .minibar { display: none; height: 2px; background: var(--line); margin: 8px -14px -8px; }
   .player.mini .minibar { display: block; }
   .player .minibar i { display: block; height: 100%; width: 0; background: var(--accent-text); }
+  .vsrate .ratewrap { position: relative; display: flex; align-items: center; } .vsrate .ratewrap svg { position: absolute; left: 10px; pointer-events: none; color: var(--muted); }
+  .vsrate #rate { width: 100%; padding: 9px 10px 9px 32px; font: inherit; }
   .pparts { margin-top: 6px; } .ppsep { flex: none; width: 1px; background: var(--line); margin: 2px 4px; }
   .pbar { display: flex; gap: 8px; align-items: center; justify-content: center; } .pbar .vsbtn { flex: 1; min-width: 0; display: flex; align-items: center; justify-content: center; gap: 6px; padding: 7px 10px; }
   .pbar .vsbtn span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .pbar .ratewrap { flex: none; position: relative; display: flex; align-items: center; }
@@ -1276,6 +1278,7 @@
       <button class="icon" id="miniBtn" style="display:none" title="Minimize player" aria-label="Minimize player"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="m6 9 6 6 6-6"/></svg></button>
       <div class="extras">
         <button class="icon" id="listenBtn" style="display:none" title="Listen together (everyone in their own part)" aria-label="Listen together"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="9" cy="8" r="3.2"/><path d="M3 19c.6-3.2 3-5 6-5s5.4 1.8 6 5"/><circle cx="17" cy="9" r="2.4"/><path d="M16 14.2c2.6.1 4.4 1.8 5 4.6"/></svg></button>
+        <button class="icon" id="vsBtn" title="Playback settings" aria-label="Playback settings"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 7h10M18 7h2M4 17h4M12 17h8"/><circle cx="16" cy="7" r="2"/><circle cx="10" cy="17" r="2"/></svg><span id="vsLabel" hidden></span></button>
         <button class="icon cyconly" id="qBtn" aria-label="Queue" title="The queue"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h12M4 11h12M4 16h7"/><path d="M15 15v6l5-3z" fill="currentColor"/></svg><span id="qN" class="qn"></span></button>
         <button class="icon sm" id="musicBtn" title="Sheet Music" style="display:none"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"><path d="M6 3h9l4 4v14H6z"/><path d="M14 3v5h5"/><path d="M10 17.5a1.5 1.5 0 1 1-1.5-1.5H10v-6l4-1"/></svg></button>
         <button class="icon" id="moreBtn" title="More" aria-label="More"><svg width="21" height="21" viewBox="0 0 24 24" fill="currentColor"><circle cx="5" cy="12" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="19" cy="12" r="2"/></svg></button>
@@ -1291,7 +1294,6 @@
       <button class="icon listonly" id="nextBtn" aria-label="Next song" title="Next song"><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor"><path d="M16 5h2v14h-2zM4 5v14l11-7z"/></svg></button>
       <button class="icon" id="loopBtn" title="Repeat: off" aria-label="Repeat: off"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12V9a3 3 0 0 1 3-3h13m-3-3 3 3-3 3M20 12v3a3 3 0 0 1-3 3H4m3 3-3-3 3-3"/></svg><span class="lpn" id="loopN"></span></button>
     </div>
-    <div class="pparts pbar"><button class="pp vsbtn" id="vsBtn"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="9" cy="8" r="3.2"/><path d="M3 20a6 6 0 0 1 12 0"/><path d="M16 4.5a3.2 3.2 0 0 1 0 6.3M18 14a6 6 0 0 1 3 5.5"/></svg><span id="vsLabel">Voices and Sound</span></button><label class="ratewrap" title="Tempo"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.5 3h5l4 18h-13z"/><path d="M8 15h8"/><path d="M12 15l5-9"/></svg><select id="rate" aria-label="Tempo"><option value="1" selected></option></select></label></div>
     <div class="minibar"><i id="miniProg"></i></div>
   </div>
   <audio id="audio" preload="auto"></audio>
@@ -1601,7 +1603,8 @@
 
 <div class="wheelbox" id="vsBox">
   <div class="wheel vsw">
-    <h3>Voices and Sound</h3>
+    <h3>Playback</h3>
+    <h4>Tempo</h4><div class="vsrate"><label class="ratewrap" title="Tempo"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.5 3h5l4 18h-13z"/><path d="M8 15h8"/><path d="M12 15l5-9"/></svg><select id="rate" aria-label="Tempo"><option value="1" selected></option></select></label></div>
     <div id="playerParts"></div>
     <div class="row2"><button class="pbtn" id="vsDone">Done</button></div>
   </div>
@@ -3932,7 +3935,7 @@ function renderPlayerParts() {
     + (part.midi && accFor(song) ? `<h4>Accompaniment</h4><div class="vsg">${PC_INST.map(([k, l]) => `<button class="pp${pcInst.includes(k) ? ' now' : ''}" data-pinst="${k}">${pcInst.includes(k) ? '✓ ' : ''}${l}</button>`).join('')}</div>` : '');
   // the button: shown when there's something to choose, saying what's chosen
   const has = song.parts.length > 1 || part.midi;
-  $('#vsBtn').style.display = has ? '' : 'none';
+  $('#vsBtn').style.display = '';   // (tempo's always there)
   $('#vsLabel').textContent = !part.midi ? (song.parts.length > 1 ? part.part : '')
     : [audio.midi.focus ? audio.midi.focus + ' Forward' : voices.length > 1 ? 'All Voices' : '', midiVoiceSounds ? 'Each Voice Its Own Sound' : MIDI_SOUNDS[midiSound].name].filter(Boolean).join(' · ');
 }
