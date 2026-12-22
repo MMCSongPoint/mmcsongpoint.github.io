@@ -4297,7 +4297,7 @@ $('#rate').onchange = e => {
     if (cycQ.id) { const L = playlists(), pl = L.find(x => x.id === cycQ.id); if (pl) { pl.rate = cycQ.rate; savePlaylists(L); } }
   }
 };
-// Tempo: a MIDI song shows its beats per minute (from the file) and can be set to any tempo, in steps of 5.
+// Tempo: a MIDI song shows its beats per minute (from the file) and can be set to any tempo, in steps of 10.
 // Each new song starts at its own tempo.
 // It only changes how fast it plays here; the file isn't changed. MP3s keep the speed choices (0.5×–2×).
 const RATES = [0.5, 0.75, 0.85, 1, 1.15, 1.25, 1.5, 1.75, 2];
@@ -4306,7 +4306,7 @@ function renderRate() {
   const bpm = audio.isMidi && audio.midi.song && audio.midi.song.bpm;
   let opts;
   if (bpm) {
-    const set = new Set([bpm]); for (let b = Math.max(20, Math.ceil(bpm * 0.5 / 5) * 5); b <= Math.min(300, bpm * 2); b += 5) set.add(b);
+    const set = new Set([bpm]); for (let b = Math.max(20, Math.ceil(bpm * 0.5 / 10) * 10); b <= Math.min(300, bpm * 2); b += 10) set.add(b);
     opts = [...set].sort((a, b) => a - b).map(b => [b / bpm, `${b} BPM${b === bpm ? ' (original)' : ''}`]);
   } else opts = RATES.map(x => [x, x + '×']);
   const pick = opts.reduce((m, o) => Math.abs(o[0] - cur) < Math.abs(m[0] - cur) ? o : m, opts[0]);
