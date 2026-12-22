@@ -1236,6 +1236,7 @@
     <select id="filt" aria-label="Show" hidden>
       <option value="">All Songs</option>
       <option value="known">Songs We Know</option>
+      <option value="unknown">Songs We Don't Know</option>
     </select>
     <select id="sort" hidden>
       <option value="title">Title A–Z</option>
@@ -2882,7 +2883,7 @@ const knownBase = s => !!(s && (!church || church.id === HOME_CHURCH) && (/^misc
 const isKnown = s => !!s && (s.key in knownEdits ? !!knownEdits[s.key] : knownBase(s));
 function applyKnown(map) {
   const was = JSON.stringify(knownEdits); knownEdits = map || {}; store.set('knownEdits', knownEdits);
-  if (was !== JSON.stringify(knownEdits)) { if (filterBy === 'known') search(); else render(); if (typeof rvRender === 'function' && $('#mp3Panel').classList.contains('show')) rvRender(); if ($('#tunesPanel').classList.contains('show')) renderTunes(); }
+  if (was !== JSON.stringify(knownEdits)) { if (filterBy === 'known' || filterBy === 'unknown') search(); else render(); if (typeof rvRender === 'function' && $('#mp3Panel').classList.contains('show')) rvRender(); if ($('#tunesPanel').classList.contains('show')) renderTunes(); }
 }
 // ---- Hymn tune index: songs that share a melody ("Hymn tune index.xlsx" in the SongPoint folder, through the server).
 // A group's main tune is the hymn people know that melody by: chosen by an admin (★ Main Tune, shared through the
@@ -3381,7 +3382,7 @@ function search() {
   if (!LISTEN && !picking) results = results.filter(r => !isTextDoc(r.s));   // text docs (readings…) stay out of the main list; song lists can still add them
   if (LISTEN || collection === '__fav') {}   // (Favorites: every starred song, whatever the filter)
   else if (filterBy === 'chords') results = results.filter(r => r.s.chords && r.s.chords.length);
-  else if (filterBy === 'known') results = results.filter(r => isKnown(r.s));
+  else if (filterBy === 'known') results = results.filter(r => isKnown(r.s)); else if (filterBy === 'unknown') results = results.filter(r => !isKnown(r.s));
   if (LISTEN && listenList && !lastQ.trim()) results = listenList.songs.map(r => songIndex.get(r.key)).filter(Boolean).map(s => ({ s, fuzzy: false }));
   meanTopics = null; meanBusy = false;
   if (!LISTEN && !results.length && lastQ.trim()) {   // nothing by title: songs from the topics that fit what was typed
@@ -3390,7 +3391,7 @@ function search() {
     else if (m) {
       meanTopics = m.topics; results = m.results;
       if (filterBy === 'chords') results = results.filter(r => r.s.chords && r.s.chords.length);
-      else if (filterBy === 'known') results = results.filter(r => isKnown(r.s));
+      else if (filterBy === 'known') results = results.filter(r => isKnown(r.s)); else if (filterBy === 'unknown') results = results.filter(r => !isKnown(r.s));
       if (!results.length) meanTopics = null;
     }
   }
@@ -12517,7 +12518,7 @@ function rvStep(d) { const i = rvTracks.findIndex(t => rvCur && t.id === rvCur.i
 function setKnownSong(s, on) {
   const before = knownEdits;
   knownEdits = Object.assign({}, knownEdits, { [s.key]: on }); store.set('knownEdits', knownEdits);
-  if (filterBy === 'known') search(); else render();
+  if (filterBy === 'known' || filterBy === 'unknown') search(); else render();
   if ($('#mp3Panel').classList.contains('show')) rvRender();
   toast(on ? `Marked “${s.title}” as a song we know` : `“${s.title}” is no longer marked`);
   api('setKnown', { key: s.key, known: on, title: s.title, book: s.collection }).then(r => { if (r.ok) applyKnown(r.known); else { applyKnown(before); toast(r.error || 'Couldn\'t save that', 4000); } })
