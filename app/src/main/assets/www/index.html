@@ -2329,7 +2329,21 @@ function sampleBuf(ctx, key, n) {
       const bytes = Uint8Array.from(atob(set.get(near)), c => c.charCodeAt(0));
       const buf = await new Promise((ok, no) => ctx.decodeAudioData(bytes.buffer, ok, no));
       let mx = 0; for (let c = 0; c < buf.numberOfChannels; c++) { const d = buf.getChannelData(c); for (let i = 0; i < d.length; i += 4) { const a = Math.abs(d[i]); if (a > mx) mx = a; } }
-      const v = { buf, rate: Math.pow(2, (n - near) / 12), norm: mx > 0.01 ? 1 / mx : 1 }; sampleBufs.set(id, v); return v;   // every note recorded at the same loudness
+      const v = { buf, rate: Math.pow(2, (n - near) / 12), norm: mx > 0.01 ? 1 / mx : 1 };   // every note recorded at the same loudness
+      // a held sound (organ, strings, accordion…): each recording is only about 3 seconds, so a long note would stop dead;
+      // its steady middle is looped instead, the loop's end blended into the sound just before its start (no click)
+      if (MIDI_LEGATO.has(key) && buf.duration > 2) {
+        const sr = buf.sampleRate, L1 = Math.floor((buf.duration - 0.2) * sr), L0 = L1 - Math.floor(1.2 * sr), X = Math.floor(0.3 * sr);
+        if (L0 - X > sr * 0.3) {
+          const lb = ctx.createBuffer(buf.numberOfChannels, L1, sr);
+          for (let c = 0; c < buf.numberOfChannels; c++) {
+            const d = buf.getChannelData(c), o = lb.getChannelData(c); o.set(d.subarray(0, L1));
+            for (let i = L1 - X; i < L1; i++) { const a = (i - (L1 - X)) / X * Math.PI / 2; o[i] = d[i] * Math.cos(a) + d[i - (L1 - L0)] * Math.sin(a); }
+          }
+          v.buf = lb; v.loop = [L0 / sr, L1 / sr];
+        }
+      }
+      sampleBufs.set(id, v); return v;
     });
     sampleBufs.set(id, p); p.catch(() => sampleBufs.delete(id));
   }
@@ -2351,8 +2365,9 @@ function midiNote(ctx, out, key, f, start, off, peak, waves, n, leg) {
   if (sm) {
     const s = sampleBuf(ctx, key, n);
     if (!s) return midiNote(ctx, out, sm[4], f, start, off, peak, waves, undefined, leg);   // still loading: the built-in sound meanwhile
-    const src = ctx.createBufferSource(), g = ctx.createGain(); let end = Math.min(off + sm[3] * 3, start + s.buf.duration / s.rate);
+    const src = ctx.createBufferSource(), g = ctx.createGain(); let end = s.loop ? off + sm[3] * 3 : Math.min(off + sm[3] * 3, start + s.buf.duration / s.rate);
     src.buffer = s.buf; src.playbackRate.value = s.rate;
+    if (s.loop) { src.loop = true; src.loopStart = s.loop[0]; src.loopEnd = s.loop[1]; }   // held as long as the note lasts
     const p = peak * sm[2] * s.norm, ring = sm[5] && sm[5].ring;
     // slurred on from the note before: no strike, the sound starts past its attack and swells in as the last one fades
     const skip = leg && s.buf.duration > 0.4 ? 0.07 : 0;
@@ -11409,7 +11424,7 @@ function pcPattern(w, inst) {
       if (lowOnly && x.n < 50) { const nb = xs.find(y => y.t > x.t + 0.12 && y.n < 50); nx = nb ? nb.t : null; }
       else { for (const st of starts) if (st > x.t + 0.12) { nx = st; break; } }
       if (nx == null) nx = Math.min(w.len, x.t + x.d + 1);
-      x.d = Math.min(vo === 'Acc strings' || vo === 'Acc organ' ? 16 : 4, Math.max(x.d, nx - x.t + 0.08));   // (held chords: as long as the chord lasts)
+      x.d = Math.min(vo === 'Acc strings' || vo === 'Acc organ' ? 32 : 4, Math.max(x.d, nx - x.t + 0.08));   // (held chords: as long as the chord lasts)
     }
   }
   return out;
