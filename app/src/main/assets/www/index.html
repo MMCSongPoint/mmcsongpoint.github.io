@@ -10851,7 +10851,7 @@ $('#vcSide').addEventListener('click', e => {
         const sAt = new Map(); { let q = 0; for (const e of kids(measures(by.S[0])[i] || doc.createElement('x'))) {
           if (e.nodeName === 'backup') q -= +txt(e, 'duration') || 0; else if (e.nodeName === 'forward') q += +txt(e, 'duration') || 0;
           else if (e.nodeName === 'note' && !kid(e, 'chord') && !kid(e, 'grace')) { const l = pickLy(kids(e, 'lyric'))[0]; if (l) sAt.set(q, txt(l, 'text').trim().toLowerCase()); q += +txt(e, 'duration') || 0; } } }
-        const nm = ms[0].cloneNode(false), rests = new Map(), ferm = new Set(), tup = new Set();   // the first voice's rests, and its fermatas, by where they start
+        const nm = ms[0].cloneNode(false), rests = new Map(), ferm = new Set(), tup = new Set(), heads = new Map();   // the first voice's rests, and its fermatas, by where they start
         // a part doubled in this measure (Soprano 1 and 2, Tenor 1 and 2 singing the same notes): drawn once
         const sig = m => kids(m, 'note').map(n => (kid(n, 'rest') ? 'r' : txt(n, 'step') + txt(n, 'octave') + txt(n, 'alter')) + ':' + txt(n, 'duration') + (kid(n, 'chord') ? 'c' : '')).join(' ');
         const sigs = ms.map(sig), roles = ms.map((_, g) => group[g] ? role(group[g].getAttribute('id')) : ''), keep = [];
@@ -10936,6 +10936,15 @@ $('#vcSide').addEventListener('click', e => {
               if (keepWords && !isHi) kids(e, 'lyric').forEach(l => l.setAttribute('placement', opt.wordsOf ? 'below' : 'above'));   // the lower staff's words between the staves (only the tenor's or bass's words: under its staff, in the clear)
               const who = role(group[gi].getAttribute('id'));
               if (mark && who === mark && group[gi] === by[mark][0] && !kid(e, 'rest'))   /* the first of that part (Soprano 1, not 2): the one the MIDI follows */ e.setAttribute('color', opt.tieColor && [...e.getElementsByTagName('tie')].some(t => t.getAttribute('type') === 'stop') ? opt.tieColor : opt.color || '#b3124a');
+              // the same note, held as long, sung by both voices (soprano and alto both on D, a dotted half): one notehead,
+              // not two side by side
+              const hs = x => (kid(x, 'rest') || kid(x, 'chord') || kid(x, 'grace')) ? '' : txt(kid(x, 'pitch') || doc.createElement('x'), 'step') + txt(kid(x, 'pitch') || doc.createElement('x'), 'octave') + txt(kid(x, 'pitch') || doc.createElement('x'), 'alter') + ':' + txt(x, 'duration') + ':' + kids(x, 'dot').length;
+              const nx = e0.nextElementSibling, chordNext = nx && nx.nodeName === 'note' && kid(nx, 'chord');
+              if (gi === 0 && hs(e) && !chordNext) heads.set(at, hs(e));
+              else if (gi > 0 && hs(e) && !chordNext && heads.get(at) === hs(e) && !kids(e, 'lyric').length && !e.getElementsByTagName('tie').length) {
+                const f = doc.createElement('forward'), fd = doc.createElement('duration'), fv = doc.createElement('voice'); fd.textContent = String(d); fv.textContent = voice; f.appendChild(fd); f.appendChild(fv);
+                nm.appendChild(f); continue;
+              }
             }
             nm.appendChild(e);
           }
