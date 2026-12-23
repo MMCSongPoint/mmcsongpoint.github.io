@@ -10815,6 +10815,12 @@ $('#vcSide').addEventListener('click', e => {
       return doc;
     }
     const hi = [...by.S, ...by.A], lo = [...by.T, ...by.B];
+    // a part that sings now and then (a "Bass Lead" coming in on the refrain): resting in half its measures or more. Its
+    // rests aren't drawn (in a staff shared with others they'd stand among the notes), and it doesn't count as a part
+    // singing words of its own all through
+    const restOnly = m => kids(m, 'note').every(n => kid(n, 'rest'));
+    const occ = new Set(parts.filter(p => { const ms = kids(p, 'measure'); return ms.length > 2 && ms.filter(restOnly).length >= ms.length / 2; }));
+    if (occ.has(by.S[0])) occ.delete(by.S[0]);
     // a song whose parts sing their own words in their own time (echoes all through, as ZP 346): every part's words shown,
     // none left off for being sung on the same beat by another part (that only broke up each part's line). Told by how
     // often another part has words on a beat where the soprano has none: in a third of the measures or more
@@ -10822,7 +10828,7 @@ $('#vcSide').addEventListener('click', e => {
       const at = m => { const out = new Set(); let q = 0; for (const e of kids(m)) {
         if (e.nodeName === 'backup') q -= +txt(e, 'duration') || 0; else if (e.nodeName === 'forward') q += +txt(e, 'duration') || 0;
         else if (e.nodeName === 'note' && !kid(e, 'chord') && !kid(e, 'grace')) { if (kids(e, 'lyric').length) out.add(q); q += +txt(e, 'duration') || 0; } } return out; };
-      const sm = kids(by.S[0], 'measure'), others = [...by.A, ...by.T, ...by.B].map(p => kids(p, 'measure')); let n = 0;
+      const sm = kids(by.S[0], 'measure'), others = [...by.A, ...by.T, ...by.B].filter(p => !occ.has(p)).map(p => kids(p, 'measure')); let n = 0;
       sm.forEach((m, i) => { const s = at(m); if (others.some(l => l[i] && [...at(l[i])].some(q => !s.has(q)))) n++; });
       return sm.length > 2 && n >= sm.length / 3;
     })();
@@ -10904,6 +10910,10 @@ $('#vcSide').addEventListener('click', e => {
               const ts = [...e.getElementsByTagName('tuplet')].filter(t => t.getAttribute('type') === 'start');
               if (ts.length && gi === 0) tup.add(at);
               else if (ts.length && tup.has(at)) ts.forEach(t => { t.setAttribute('show-number', 'none'); t.setAttribute('bracket', 'no'); });
+              if (kid(e, 'rest') && gi > 0 && occ.has(group[gi])) {   // (a now-and-then part's rest: a gap)
+                const f = doc.createElement('forward'), fd = doc.createElement('duration'), fv = doc.createElement('voice'); fd.textContent = String(d); fv.textContent = String(gi + 1); f.appendChild(fd); f.appendChild(fv);
+                nm.appendChild(f); continue;
+              }
               // both voices resting together: one rest, in the middle of the staff (the second voice's becomes a gap)
               if (kid(e, 'rest') && gi === 0) rests.set(at, { e, d });
               if (kid(e, 'rest') && gi > 0 && rests.has(at) && rests.get(at).d === d) {
