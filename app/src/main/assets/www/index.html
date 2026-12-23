@@ -3383,8 +3383,10 @@ function typoMatch(a, b) {
 const songPlays = s => s.parts.reduce((n, p) => n + (plays[p.id] || 0), 0);
 const songFiles = s => [...s.parts, ...s.sheets];
 
+let limitFor = '';
 function search() {
   lastQ = $('#q').value;
+  { const k = [lastQ, collection, filterBy, sortBy].join('|'); if (k !== limitFor) { limitFor = k; limit = LIMIT_STEP; } }   // (a new list starts at 200 again)
   $('#filtBtn').style.display = collection === '__fav' ? 'none' : '';   // (Favorites shows every starred song: no filter)
   $('#searchBox').classList.toggle('has', !!lastQ);
   results = runSearch(lastQ);
@@ -3638,7 +3640,7 @@ function render() {
   } else {
     list.innerHTML = (LISTEN && listenList && !lastQ.trim() ? `<div class="listbanner"><b>${esc(listenList.title || 'Song list')}</b><small>${esc([listenList.date ? new Date(listenList.date + 'T12:00').toLocaleDateString(undefined, { weekday: 'long', month: 'long', day: 'numeric' }) : '', listenList.ownerName ? 'from ' + listenList.ownerName : '', listenList.songs.length + ' songs'].filter(Boolean).join(' · '))}</small>${listenList.text ? `<p class="m" style="margin:6px 0 0;white-space:pre-wrap">${esc(listenList.text)}</p>` : ''}<button class="pbtn ghost" id="listenAll">All Songs</button></div>` : '')
       + (meanTopics ? `<div class="mmhead">No titles match. Songs about ${meanTopics.map(t => `<button class="linkbtn" data-mtp="${esc(t)}">${esc(t)}</button>`).join(', ')}</div>` : '')
-      + results.slice(0, limit).map(({ s, fuzzy, tune, lyric }, i) => songRow(s, i, words, fuzzy, false, tune, lyric)).join('') + (results.length > limit ? `<div class="empty" style="padding:18px"><button class="chip" id="moreBtn">Show more (${results.length - limit})</button></div>` : '');
+      + results.slice(0, limit).map(({ s, fuzzy, tune, lyric }, i) => songRow(s, i, words, fuzzy, false, tune, lyric)).join('') + (results.length > limit ? `<div class="empty" style="padding:18px"><button class="chip" id="listMore">Show all (${results.length - limit} more)</button></div>` : '');
   }
   if ($('#songsPanel').classList.contains('show')) renderSongsPanel();
   if (viewing) renderViewerKey();
@@ -3650,7 +3652,7 @@ function render() {
   renderDlTab();
 }
 $('#list').addEventListener('click', e => {
-  if (e.target.id === 'moreBtn') { limit += LIMIT_STEP; render(); return; }
+  if (e.target.id === 'listMore') { limit = Infinity; render(); return; }   // the rest, all at once
   const row = e.target.closest('.song'); if (!row) return;
   const s = results[+row.dataset.i].s;
   if (mselSkip) { mselSkip = false; return; }   // the click that ends a long press
