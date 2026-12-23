@@ -2691,7 +2691,8 @@ for (const ev of ['pause', 'ended', 'emptied']) audio.addEventListener(ev, () =>
 // ---- slurs in MIDI playback: notes sung on one syllable (from the hymn's score: slurs, and notes with no new word under
 // them) play joined, like singing, not struck one by one. Each voice's notes are matched to the score's in order; a voice
 // that doesn't match note for note plays as before. Kept on the device once fetched.
-const SLUR_ROLE = n => /sop|treble|melody|lead/i.test(n) ? 'S' : /alto/i.test(n) ? 'A' : /ten/i.test(n) ? 'T' : /bass|bari/i.test(n) ? 'B' : '';
+// (a voice's own name first: a "Bass Lead", the basses' lead-in, is a bass part, not the melody)
+const SLUR_ROLE = n => /sop|treble/i.test(n) ? 'S' : /alto/i.test(n) ? 'A' : /ten/i.test(n) ? 'T' : /bass|bari/i.test(n) ? 'B' : /melody|lead/i.test(n) ? 'S' : '';
 function slurApply(song, map) {
   let used = 0;
   for (const part of map.parts || []) {
@@ -9034,7 +9035,7 @@ for (const k in startCache) if (/^1\//.test(startCache[k].ts || '')) delete star
 const SOLF = ['do', 'di', 're', 'me', 'mi', 'fa', 'fi', 'so', 'le', 'la', 'te', 'ti'];
 function startPart(s) {
   const m = (s && s.parts || []).filter(p => p.midi); if (!m.length) return null;
-  return m.find(p => /soprano|lead|melody/i.test(p.part)) || m.find(p => /all parts|standard/i.test(p.part)) || m[0];
+  return m.find(p => /soprano|lead|melody/i.test(p.part) && !/alto|tenor|bass|bari/i.test(p.part)) || m.find(p => /all parts|standard/i.test(p.part)) || m[0];
 }
 function firstSoprano(song) {
   const ns = song.notes.filter(x => x.ch !== 9); if (!ns.length) return null;
@@ -10804,7 +10805,7 @@ $('#vcSide').addEventListener('click', e => {
         seen.set(k, al);
       }
     }
-    const role = id => { const n = (names[id] || '').toLowerCase(); return /sop|treble|melody|lead/.test(n) ? 'S' : /alto/.test(n) ? 'A' : /ten/.test(n) ? 'T' : /bass|bari/.test(n) ? 'B' : ''; };
+    const role = id => SLUR_ROLE(names[id] || '');
     const by = { S: [], A: [], T: [], B: [] }; parts.forEach(p => { const r = role(p.getAttribute('id')); if (r) by[r].push(p); });
     // one part's words only (the part picked to sing): the other parts' words taken off, so its own all show
     if (opt.wordsOf && by[opt.wordsOf] && by[opt.wordsOf].length) parts.forEach(p => { if (role(p.getAttribute('id')) !== opt.wordsOf) [...p.getElementsByTagName('lyric')].forEach(l => l.parentNode.removeChild(l)); });
