@@ -4138,6 +4138,7 @@ const PLAYS = [[1, 'Once'], [2, '2×'], [3, '3×'], ['all', 'Every verse']];
 function renderPlaylists() {
   const L = playlists(), box = $('#plBody'), pl = plOpen && L.find(x => x.id === plOpen);
   $('#plTitle').textContent = pl ? pl.name : 'Playlists';
+  $('#plTitle').style.cursor = pl ? 'pointer' : ''; $('#plTitle').title = pl ? 'Rename' : '';
   if (!pl) {
     plOpen = null;
     box.innerHTML = `<p class="m" style="margin-top:0">Songs to listen to one after another (turn on Repeat in the player to keep going round). Add songs with a song's ⋮ menu › Add to Playlist. Playlists are kept with your account, on each of your devices, and aren't counted as using a song.</p>`
@@ -4146,7 +4147,7 @@ function renderPlaylists() {
     return;
   }
   const ss = pl.keys.map(k => [k, songIndex.get(k)]);
-  box.innerHTML = `<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:10px"><button class="pbtn" data-pl-play="${esc(pl.id)}">▶ Play</button><button class="pbtn ghost" data-pl-shuf="${esc(pl.id)}">⤮ Shuffle</button></div>`
+  box.innerHTML = `<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:10px"><button class="pbtn" data-pl-play="${esc(pl.id)}">▶ Play</button><button class="pbtn ghost" data-pl-shuf="${esc(pl.id)}">⤮ Shuffle</button><button class="pbtn ghost" id="plRename2">✎ Rename</button></div>`
     + (ss.length ? ss.map(([k, x], i) => `<div class="ssres plsong" data-i="${i}" style="display:flex;align-items:center;gap:6px"><span class="plgrip" title="Drag to move" aria-label="Drag to move">⠿</span><div style="flex:1;min-width:0"><b>${esc(x ? x.title : k)}</b> <small>${x ? esc(bookShort(x.collection)) + (x.number ? ' ' + esc(x.number) : '') + (x.parts.length ? (versesOf(x) ? ' · ' + versesOf(x) + (versesOf(x) === 1 ? ' verse' : ' verses') : '') : ' · no recording yet') : 'not found'}</small></div>
         <button class="pbtn ghost" data-pl-from="${i}" title="Play from here">▶</button><button class="pbtn ghost" data-pl-rm="${i}" title="Take out">✕</button></div>`).join('')
       : '<div class="vmsg" style="padding:12px">No songs yet: use a song\'s ⋮ menu › Add to Playlist.</div>')
@@ -4165,7 +4166,7 @@ $('#plPanel').addEventListener('click', async e => {
   }
   if (d('data-pl-from') !== null && t.closest('[data-pl-from]')) { playPlaylist(pl, +d('data-pl-from')); return; }
   if (t.closest('[data-pl-rm]')) { pl.keys.splice(+d('data-pl-rm'), 1); savePlaylists(L); renderPlaylists(); return; }
-  if (t.id === 'plRename') { const name = (await askText('Rename the playlist', pl.name) || '').trim(); if (name) { pl.name = name; savePlaylists(L); renderPlaylists(); } return; }
+  if (t.id === 'plRename' || t.id === 'plRename2') { const name = (await askText('Rename the playlist', pl.name) || '').trim(); if (name) { pl.name = name; savePlaylists(L); renderPlaylists(); } return; }
   if (t.id === 'plDelete') { if (!confirm(`Delete the playlist ${pl.name}?`)) return; savePlaylists(L.filter(x => x !== pl)); plOpen = null; renderPlaylists(); }
 });
 // drag a song by its handle to move it (mouse or finger); the list scrolls when dragged near its top or bottom
@@ -4200,6 +4201,7 @@ $('#plPanel').addEventListener('pointerdown', e => {
   };
   g.addEventListener('pointermove', move); g.addEventListener('pointerup', up); g.addEventListener('pointercancel', up);
 });
+$('#plTitle').onclick = () => { if (plOpen) $('#plRename2') && $('#plRename2').click(); };   // tap the name to rename
 $('#plBack').onclick = () => { if (plOpen) { plOpen = null; renderPlaylists(); } else closePanel('plPanel'); };   // the queue started by a song list's "Play all"
 audio.addEventListener('ended', () => {
   if (audio.loop) return;
