@@ -1141,6 +1141,12 @@ function favsSync_(me, d) {
  *  playlistsSync takes the playlists changed in the app ({ id, name, keys, plays, rate, updated } or { id, deleted, updated }):
  *  each replaces the saved one unless that was changed later. Returns that person's playlists. */
 var PLISTS = 'Playlists', PLHEAD = ['User', 'Id', 'Name', 'Songs', 'Plays', 'Rate', 'Updated', 'Deleted'];
+// a playlist's songs, as many as fit in one sheet cell (50,000 characters: about 3,500 songs)
+function plKeys_(keys) {
+  var k = (keys || []).map(String), j = JSON.stringify(k);
+  while (j.length > 49000 && k.length) { k = k.slice(0, Math.floor(k.length * 0.95)); j = JSON.stringify(k); }
+  return j;
+}
 function playlistsSync_(me, d) {
   var ch = d.changes || [], user = me.username, lock = LockService.getScriptLock(); lock.waitLock(20000);
   try {
@@ -1151,7 +1157,7 @@ function playlistsSync_(me, d) {
       var i = -1; for (var j = 0; j < rows.length; j++) if (String(rows[j][0]) === user && String(rows[j][1]) === String(p.id)) { i = j; break; }
       var when = +p.updated || Date.now();
       if (i >= 0 && +rows[i][6] > when) return;   // changed later on another device: that one stays
-      var row = [user, String(p.id), String(p.name || '').slice(0, 200), p.deleted ? '' : JSON.stringify((p.keys || []).map(String).slice(0, 500)),
+      var row = [user, String(p.id), String(p.name || '').slice(0, 200), p.deleted ? '' : plKeys_(p.keys),
         p.deleted ? '' : String(p.plays || 'all'), p.deleted ? '' : (+p.rate || 1), when, p.deleted ? 'yes' : ''];
       if (i >= 0) rows[i] = row; else rows.push(row);
       changed = true;
