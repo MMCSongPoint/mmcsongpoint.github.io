@@ -367,6 +367,8 @@
   .player .minibar i { display: block; height: 100%; width: 0; background: var(--accent-text); }
   .vsrate .ratewrap { position: relative; display: flex; align-items: center; } .vsrate .ratewrap svg { position: absolute; left: 10px; pointer-events: none; color: var(--muted); }
   .vsrate #rate { width: 100%; padding: 9px 10px 9px 32px; font: inherit; }
+  .plgrip { cursor: grab; touch-action: none; user-select: none; color: var(--muted); font-size: 18px; padding: 6px 4px; line-height: 1; }
+  .plsong.dragging { opacity: .85; outline: 2px solid var(--accent-text); position: relative; z-index: 2; } .plsong.dragging .plgrip { cursor: grabbing; }
   .pparts { margin-top: 6px; } .ppsep { flex: none; width: 1px; background: var(--line); margin: 2px 4px; }
   .pbar { display: flex; gap: 8px; align-items: center; justify-content: center; } .pbar .vsbtn { flex: 1; min-width: 0; display: flex; align-items: center; justify-content: center; gap: 6px; padding: 7px 10px; }
   .pbar .vsbtn span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } .pbar .ratewrap { flex: none; position: relative; display: flex; align-items: center; }
@@ -4145,8 +4147,8 @@ function renderPlaylists() {
   }
   const ss = pl.keys.map(k => [k, songIndex.get(k)]);
   box.innerHTML = `<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin-bottom:10px"><button class="pbtn" data-pl-play="${esc(pl.id)}">▶ Play</button><button class="pbtn ghost" data-pl-shuf="${esc(pl.id)}">⤮ Shuffle</button></div>`
-    + (ss.length ? ss.map(([k, x], i) => `<div class="ssres" style="display:flex;align-items:center;gap:6px"><div style="flex:1;min-width:0"><b>${esc(x ? x.title : k)}</b> <small>${x ? esc(bookShort(x.collection)) + (x.number ? ' ' + esc(x.number) : '') + (x.parts.length ? (versesOf(x) ? ' · ' + versesOf(x) + ' verses' : '') : ' · no recording yet') : 'not found'}</small></div>
-        <button class="pbtn ghost" data-pl-from="${i}" title="Play from here">▶</button><button class="pbtn ghost" data-pl-mv="${i}" data-d="-1"${i ? '' : ' disabled'} title="Up">↑</button><button class="pbtn ghost" data-pl-mv="${i}" data-d="1"${i < ss.length - 1 ? '' : ' disabled'} title="Down">↓</button><button class="pbtn ghost" data-pl-rm="${i}" title="Take out">✕</button></div>`).join('')
+    + (ss.length ? ss.map(([k, x], i) => `<div class="ssres plsong" data-i="${i}" style="display:flex;align-items:center;gap:6px"><span class="plgrip" title="Drag to move" aria-label="Drag to move">⠿</span><div style="flex:1;min-width:0"><b>${esc(x ? x.title : k)}</b> <small>${x ? esc(bookShort(x.collection)) + (x.number ? ' ' + esc(x.number) : '') + (x.parts.length ? (versesOf(x) ? ' · ' + versesOf(x) + (versesOf(x) === 1 ? ' verse' : ' verses') : '') : ' · no recording yet') : 'not found'}</small></div>
+        <button class="pbtn ghost" data-pl-from="${i}" title="Play from here">▶</button><button class="pbtn ghost" data-pl-rm="${i}" title="Take out">✕</button></div>`).join('')
       : '<div class="vmsg" style="padding:12px">No songs yet: use a song\'s ⋮ menu › Add to Playlist.</div>')
     + `<div style="display:flex;gap:6px;margin-top:10px"><button class="pbtn ghost" id="plRename">Rename</button><button class="pbtn ghost" id="plDelete">Delete Playlist</button></div>`;
 }
@@ -4162,10 +4164,41 @@ $('#plPanel').addEventListener('click', async e => {
     pl.plays = v; savePlaylists(L); if (cycQ && cycQ.id === pl.id) cycQ.plays = v; renderPlaylists(); return;
   }
   if (d('data-pl-from') !== null && t.closest('[data-pl-from]')) { playPlaylist(pl, +d('data-pl-from')); return; }
-  if (t.closest('[data-pl-mv]')) { const i = +d('data-pl-mv'), j = i + +t.closest('[data-pl-mv]').dataset.d; [pl.keys[i], pl.keys[j]] = [pl.keys[j], pl.keys[i]]; savePlaylists(L); renderPlaylists(); return; }
   if (t.closest('[data-pl-rm]')) { pl.keys.splice(+d('data-pl-rm'), 1); savePlaylists(L); renderPlaylists(); return; }
   if (t.id === 'plRename') { const name = (await askText('Rename the playlist', pl.name) || '').trim(); if (name) { pl.name = name; savePlaylists(L); renderPlaylists(); } return; }
   if (t.id === 'plDelete') { if (!confirm(`Delete the playlist ${pl.name}?`)) return; savePlaylists(L.filter(x => x !== pl)); plOpen = null; renderPlaylists(); }
+});
+// drag a song by its handle to move it (mouse or finger); the list scrolls when dragged near its top or bottom
+$('#plPanel').addEventListener('pointerdown', e => {
+  const g = e.target.closest('.plgrip'); if (!g) return;
+  e.preventDefault();
+  const row = g.closest('.plsong'), box = row.parentElement, from = +row.dataset.i;
+  let sc = row.parentElement; while (sc && sc !== document.body && !/(auto|scroll)/.test(getComputedStyle(sc).overflowY)) sc = sc.parentElement;
+  sc = sc && sc !== document.body ? sc : document.scrollingElement;
+  row.classList.add('dragging'); g.setPointerCapture(e.pointerId);
+  let y = e.clientY, raf = 0;
+  const place = () => {
+    for (const r of box.querySelectorAll('.plsong')) {
+      if (r === row) continue; const b = r.getBoundingClientRect();
+      if (y < b.top + b.height / 2) { if (r.previousElementSibling !== row) box.insertBefore(row, r); return; }
+    }
+    const last = [...box.querySelectorAll('.plsong')].pop(); if (last && last !== row) last.after(row);
+  };
+  const edge = () => {   // near the edge: keep scrolling
+    const b = sc === document.scrollingElement ? { top: 0, bottom: innerHeight } : sc.getBoundingClientRect();
+    const v = y < b.top + 60 ? -12 : y > b.bottom - 60 ? 12 : 0;
+    if (v) { sc.scrollTop += v; place(); } raf = requestAnimationFrame(edge);
+  };
+  raf = requestAnimationFrame(edge);
+  const move = ev => { y = ev.clientY; place(); };
+  const up = () => {
+    cancelAnimationFrame(raf); g.removeEventListener('pointermove', move); g.removeEventListener('pointerup', up); g.removeEventListener('pointercancel', up);
+    row.classList.remove('dragging');
+    const order = [...box.querySelectorAll('.plsong')].map(r => +r.dataset.i), L = playlists(), pl = plOpen && L.find(x => x.id === plOpen);
+    if (pl && order.some((v, i) => v !== i)) { pl.keys = order.map(i => pl.keys[i]); savePlaylists(L); }
+    renderPlaylists();
+  };
+  g.addEventListener('pointermove', move); g.addEventListener('pointerup', up); g.addEventListener('pointercancel', up);
 });
 $('#plBack').onclick = () => { if (plOpen) { plOpen = null; renderPlaylists(); } else closePanel('plPanel'); };   // the queue started by a song list's "Play all"
 audio.addEventListener('ended', () => {
