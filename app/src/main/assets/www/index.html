@@ -3951,11 +3951,13 @@ $('#moreBtn').onclick = async () => {
   const at = audio.currentTime || 0, t = now && now.part;
   const sg = now && now.song;
   const c = await choose('', '', [...(sg && !LISTEN ? [{ label: isFav(sg) ? '★ Remove from Favorites' : '☆ Add to Favorites', value: 'fav' }] : []),
+    ...(sg && !LISTEN && isSuper() ? [{ label: isKnown(sg) ? 'Unmark as Known' : '✓ Mark as Known', value: 'known' }] : []),
     { label: perf && (perf.listen || perf.ls) ? 'Listening Together ✓' : 'Listen Together', value: 'listen' },
     ...(t ? [{ label: `⚑ Flag a Problem at ${fmt(at)}`, value: 'flag' }] : []), { label: '■ Stop and Close Player', value: 'stop' }, { label: 'Close', value: 'cancel' }]);
   if (c === 'stop') return closePlayer();
   if (c === 'listen') $('#listenBtn').click();
   if (c === 'flag') playerFlag(t, now.song, at);
+  if (c === 'known' && sg) setKnownSong(sg, !isKnown(sg));
   if (c === 'fav' && sg) { const on = !isFav(sg); setFav(sg, on); toast(on ? 'Added to favorites' : 'Removed from favorites'); renderTabs(); if (collection === '__fav') search(); else render(); }
 };
 audio.midi.addEventListener('loadedmetadata', renderPlayerParts);
