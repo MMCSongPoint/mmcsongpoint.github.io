@@ -15500,7 +15500,7 @@ async function startListen() {
   const load = async () => { try { const r = await api('midiApproved'); if (r.ok) { setApproved(r.reviewed); buildIndex(); renderTabs(); search(); } } catch {} };
   if (!library.synced || Date.now() - library.synced > CFG.syncMinutes * 60000) { await Promise.all([sync().catch(() => {}), load()]); buildIndex(); renderTabs(); search(); }
   else load();
-  loadScores().then(() => { try { render(); } catch {} });   // the music: songs with a score show it (tap the name)
+  loadScores().then(() => { try { render(); } catch {} scoreKeysFill(); });   // the music: songs with a score show it (tap the name); a song with no key takes its score's
 }
 if (LISTEN) startListen().then(() => { if (listParam) openLinkedList(listParam); });
 else if (joinParam) joinFromLink(joinParam);
