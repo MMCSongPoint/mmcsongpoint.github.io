@@ -3058,23 +3058,24 @@ for (const b of window.SONG_KEYS_BY_TITLE || []) for (const book of [b.book, ...
 let keyChecks = store.get('keyChecks', {});
 for (const b of window.SONG_KEYS_BY_TITLE || []) for (const book of [b.book, ...(b.aka || [])]) for (const t in b.keys) for (const x of [t, baseTitle(t)]) { const id = book + '|' + normalize(x); if (!keyTitles.has(id)) keyTitles.set(id, b.keys[t]); }
 // the key a song's score is written in, for songs with no key from anywhere else (Misc songs with only a score)
-const scoreKeyNames = store.get('scoreKeyNames', {}), scoreKeyChanges = store.get('scoreKeyChanges', {});   // (and where it changes key: "Changes to Eb (3 flats)")
+const scoreKeyNames = store.get('scoreKeyNames', {}), scoreKeyChanges = store.get('scoreKeyChanges', {}), scoreKeyMods = store.get('scoreKeyMods', {});   // (read again when the score file changes)   // (and where it changes key: "Changes to Eb (3 flats)")
 const accName = f => !f ? 'no sharps or flats' : `${Math.abs(f)} ${f < 0 ? 'flat' : 'sharp'}${Math.abs(f) > 1 ? 's' : ''}`;
 async function scoreKeysFill() {
   let got = false;
   for (const s of songs) {
     if (isTextDoc(s) || !hasScoreFor(s)) continue;
     if (s.musicKey && s.keyFrom !== 'score' || keyChecks[s.key] && keyChecks[s.key].key) continue;   // (a key from anywhere else, or one an admin checked, stays)
-    if (scoreKeyNames[s.key] && scoreKeyChanges[s.key] !== undefined) continue;
+    const mod = scoreMods.get(scoreKey(s)) || '';
+    if (scoreKeyNames[s.key] && scoreKeyChanges[s.key] !== undefined && (scoreKeyMods[s.key] || '') === mod) continue;
     try {
       const x = await scoreXmlFor(s), fs = [...x.matchAll(/<fifths>\s*(-?\d+)\s*<\/fifths>/g)].map(m => +m[1]), f = fs[0] || 0, minor = /<mode>\s*minor\s*<\/mode>/.test(x);
       const MIN = ['Ab', 'Eb', 'Bb', 'F', 'C', 'G', 'D', 'A', 'E', 'B', 'F#', 'C#', 'G#', 'D#', 'A#'];
       const k = minor ? MIN[f + 7] + 'm' : ShapeMusic.KEYS[f + 7]; if (!k) continue;
       const later = fs.find(v => v !== f), ch = later != null && ShapeMusic.KEYS[later + 7] ? `Changes to ${ShapeMusic.KEYS[later + 7]} (${accName(later)}) partway through` : '';
-      scoreKeyNames[s.key] = k; scoreKeyChanges[s.key] = ch; s.musicKey = s.keyOrig = k; s.keyFrom = 'score'; s.keyChange = ch; got = true;
+      scoreKeyNames[s.key] = k; scoreKeyChanges[s.key] = ch; scoreKeyMods[s.key] = mod; s.musicKey = s.keyOrig = k; s.keyFrom = 'score'; s.keyChange = ch; got = true;
     } catch {}
   }
-  if (got) { store.set('scoreKeyNames', scoreKeyNames); store.set('scoreKeyChanges', scoreKeyChanges); try { render(); } catch {} }
+  if (got) { store.set('scoreKeyNames', scoreKeyNames); store.set('scoreKeyChanges', scoreKeyChanges); store.set('scoreKeyMods', scoreKeyMods); try { render(); } catch {} }
 }
 function buildIndex() {
   songIndex = new Map();
