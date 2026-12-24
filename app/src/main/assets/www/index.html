@@ -10820,6 +10820,39 @@ $('#vcSide').addEventListener('click', e => {
         prev = seen;
       }
     }
+    // a syllable held over two or more notes (a melisma: "love" sung on G, F, D) gets its slur where the score left it
+    // out: in each part by its own words, and in a part with no words there by the soprano's (or the first part with words)
+    {
+      const tStop = n => [...kids(n, 'tie')].some(t => t.getAttribute('type') === 'stop');
+      const timed = pt => { const out = []; let t0 = 0;
+        for (const m of kids(pt, 'measure')) { let q = 0, len = 0;
+          for (const e of kids(m)) {
+            if (e.nodeName === 'backup') q -= +txt(e, 'duration') || 0; else if (e.nodeName === 'forward') q += +txt(e, 'duration') || 0;
+            else if (e.nodeName === 'note' && !kid(e, 'chord') && !kid(e, 'grace')) { const d = +txt(e, 'duration') || 0; out.push({ t: t0 + q, e }); q += d; }
+            len = Math.max(len, q);
+          }
+          t0 += len; }
+        return out; };
+      const spansOf = ns => { const sp = []; for (let i = 0; i < ns.length; i++) {
+          const e = ns[i].e; if (kid(e, 'rest') || !kids(e, 'lyric').length) continue;
+          let j = i + 1, real = 0; while (j < ns.length && !kid(ns[j].e, 'rest') && !kids(ns[j].e, 'lyric').length) { if (!tStop(ns[j].e)) real++; j++; }
+          if (real) sp.push([ns[i].t, ns[j - 1].t]); i = j - 1; }
+        return sp; };
+      const all = parts.map(timed), lead = all.find(ns => ns.some(x => kids(x.e, 'lyric').length)) || [];
+      const leadSp = spansOf(lead);
+      all.forEach(ns => {
+        const own = spansOf(ns), worded = ns.filter(x => kids(x.e, 'lyric').length).map(x => x.t);
+        const sp = [...own, ...(ns === lead ? [] : leadSp.filter(([a, b]) => !worded.some(t => t >= a && t <= b)))];
+        for (const [a, b] of sp) {
+          const ins = ns.filter(x => x.t >= a && x.t <= b && !kid(x.e, 'rest'));
+          if (ins.filter(x => !tStop(x.e)).length < 2 || ins.some(x => x.e.getElementsByTagName('slur').length)) continue;
+          [[ins[0].e, 'start'], [ins[ins.length - 1].e, 'stop']].forEach(([e, ty]) => {
+            let nt = kid(e, 'notations'); if (!nt) { nt = doc.createElement('notations'); e.insertBefore(nt, kid(e, 'lyric') || null); }
+            const sl = doc.createElement('slur'); sl.setAttribute('type', ty); sl.setAttribute('number', '3'); nt.appendChild(sl);
+          });
+        }
+      });
+    }
     const role = id => SLUR_ROLE(names[id] || '');
     const by = { S: [], A: [], T: [], B: [] }; parts.forEach(p => { const r = role(p.getAttribute('id')); if (r) by[r].push(p); });
     // one part's words only (the part picked to sing): the other parts' words taken off, so its own all show
