@@ -10982,6 +10982,8 @@ $('#vcSide').addEventListener('click', e => {
                 continue;
               }
               let v = kid(e, 'voice'); if (!v) { v = doc.createElement('voice'); e.appendChild(v); } v.textContent = voice;
+              // each voice's slurs numbered apart (the tenor's and the bass's both "1" on one staff: a slur started by one ended on the other's note)
+              [...e.getElementsByTagName('slur')].forEach(sl => sl.setAttribute('number', String(Math.min(16, gi * 4 + (+sl.getAttribute('number') || 1)))));
               let st = kid(e, 'stem'); if (!kid(e, 'rest')) { if (!st) { st = doc.createElement('stem'); const after = kid(e, 'type') || kid(e, 'voice'); e.insertBefore(st, after ? after.nextSibling : null); } st.textContent = gi === 0 ? 'up' : 'down'; }
               kids(e, 'lyric').forEach(l => { l.removeAttribute('color'); [...l.getElementsByTagName('*')].forEach(x => x.removeAttribute('color')); });   // the words in black
               if (!keepWords) kids(e, 'lyric').forEach(l => e.removeChild(l));
