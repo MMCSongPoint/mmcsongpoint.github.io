@@ -10860,6 +10860,17 @@ $('#vcSide').addEventListener('click', e => {
     if (!by.S.length || !(by.A.length || by.T.length || by.B.length)) {   // not SATB (a melody line): as it is, without its part's name or the tempo mark
       kids(list, 'score-part').forEach(sp => ['part-name', 'part-abbreviation'].forEach(n => { const pn = kid(sp, n); if (pn) { pn.setAttribute('print-object', 'no'); pn.textContent = ''; } }));
       [...doc.getElementsByTagName('direction')].filter(d => d.getElementsByTagName('metronome').length).forEach(d => d.parentNode.removeChild(d));
+      // one verse's words only (a slide of verse 2): the same pick as the SATB staves make below. Without it a melody
+      // line kept every verse's words, stacked under "Verse 1" (This Is My Commandment, 4 verses on one melody)
+      // (a note with no words of this verse takes verse 1's, as a refrain written once does, only in a measure where this
+      // verse has no words at all: a note this verse holds over from the one before, as verse 4's "lives", stays blank)
+      const num = l => +(l.getAttribute('number') || 1);
+      if (opt.verse) for (const e of [...doc.getElementsByTagName('note')]) {
+        const ls = kids(e, 'lyric'); if (!ls.length) continue;
+        const mine = ls.filter(l => num(l) === opt.verse), inBar = [...e.parentNode.getElementsByTagName('lyric')].some(l => num(l) === opt.verse);
+        const keep = mine.length ? mine : !inBar && Math.max(...ls.map(num)) < opt.verse ? ls.filter(l => num(l) === Math.min(...ls.map(num))) : [];
+        ls.forEach(l => { if (!keep.includes(l)) e.removeChild(l); else { l.setAttribute('number', '1'); l.setAttribute('name', '1'); } });
+      }
       return doc;
     }
     const hi = [...by.S, ...by.A], lo = [...by.T, ...by.B];
