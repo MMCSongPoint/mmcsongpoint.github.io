@@ -242,7 +242,9 @@
   .sub2 .xtra { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
   .song.open .sub2 { flex-wrap: wrap; }
   .song:not(.open) .tunerow { display: none; }
-  #vScChords { display: none; flex: none; } #viewer.scoremode #vScChords.has { display: inline-flex; }
+  /* chords over the music: a round button with the zoom and key ones (not in the top bar, beside the Chords tab) */
+  #vScChords { display: none; width: 44px; height: 44px; border-radius: 50%; border: 1px solid var(--line); background: var(--panel); color: var(--text); box-shadow: 0 2px 10px rgba(0,0,0,.2); place-items: center; padding: 0; order: -2; }
+  #viewer.scoremode #vScChords.has { display: grid; }
   #vScChords.now { background: var(--accent); color: var(--accent-ink); border-color: var(--accent); }
   .tunerow { margin-top: 8px; }
   .sub2 .keyb, .sub2 .startn { flex: none; height: 24px; min-width: 0; padding: 0 8px; border-radius: 12px; font-size: 13px; line-height: 22px; margin: 0; display: inline-flex; align-items: center; gap: 3px; flex-direction: row; }
@@ -404,7 +406,7 @@
   .vfloat .zoom { display: none !important; }   /* pinch to zoom */
   /* the drawn music: − and + on the key buttons' row, to their left (a row below them was hidden by the player) */
   .viewer.scoremode .vfloat .zoom { display: contents !important; }
-  .viewer.scoremode .vfloat { grid-template-columns: repeat(4, 44px); }
+  .viewer.scoremode .vfloat { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: 44px; }   /* (one row, as many as there are) */
   .viewer.scoremode .vfloat .zoom button { order: -1; }
   .viewer.scoremode .vfloat #vKey:empty ~ .zoom button { order: 0; }
   #vDownload { display: none !important; }   /* saving is in the song's ⋮ menu */
@@ -1305,7 +1307,6 @@
   <div class="vhead">
     <button class="icon" id="vClose" aria-label="Close"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M15 5l-7 7 7 7"/></svg></button>
     <div class="vtabs scroller" id="vTabs"></div>
-    <button class="pp" id="vScChords" title="Show the chord sheet's chords over the music">Chords</button>
     <button class="icon" id="vPerform" aria-label="Perform" title="Perform: lead other devices, or follow one"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="2"/><path d="M8.5 15.5a5 5 0 0 1 0-7M15.5 8.5a5 5 0 0 1 0 7M5.6 18.4a9 9 0 0 1 0-12.8M18.4 5.6a9 9 0 0 1 0 12.8"/></svg></button>
     <button class="icon" id="vDownload" hidden aria-label="Download" title="Save to this device"><svg width="21" height="21" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 4v11m0 0-4-4m4 4 4-4M5 20h14"/></svg></button>
     <button class="icon" id="vPlay" aria-label="Play"></button>
@@ -1316,7 +1317,7 @@
   <div class="perfbar" id="perfBar"></div>
   <div class="slidepip" id="slidePip"><img alt="Current slide"><div class="spmsg"></div><button class="spfull" id="spFull" aria-label="Full screen" title="Full screen (tap the slide to show this again)"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button></div>
   <div class="vbody" id="vBody"><div class="pages" id="vPages"></div></div>
-  <div class="vfloat"><span id="vKey"></span><div class="zoom"><button id="zOut" aria-label="Zoom out">−</button><button id="zIn" aria-label="Zoom in">+</button></div></div>
+  <div class="vfloat"><button id="vScChords" aria-label="Chords over the music" title="Show the chord sheet's chords over the music"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M6 4h12M6 4v16M10 4v16M14 4v16M18 4v16M6 9h12M6 14h12"/><circle cx="10" cy="11.5" r="1.6" fill="currentColor"/><circle cx="14" cy="16.5" r="1.6" fill="currentColor"/></svg></button><span id="vKey"></span><div class="zoom"><button id="zOut" aria-label="Zoom out">−</button><button id="zIn" aria-label="Zoom in">+</button></div></div>
 </div>
 
 <div class="lock" id="lock">
