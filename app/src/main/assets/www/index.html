@@ -11895,14 +11895,7 @@ function engSvgs(tk, xml, verse, shift, from, to, mine = '', vnum = 0, cut = nul
   scRestsFor(doc, scTranspose(doc, shift));   // (rests stay on the staff in a new key)
   const data = new XMLSerializer().serializeToString(doc), all = true;
   // a busy line that doesn't fit gets split by the engraver (leaving a short line): then it's drawn again wider
-  // the lines' own width, unsqueezed, measured first: the slide at least that wide (guessed from the words and notes, a
-  // busy line came out squeezed, its words run together: "men'shearts" in SFP 712)
-  let natural = 0; try {
-    tk.setOptions({ footer: 'none', header: 'none', breaks: 'encoded', lyricWordSpace: 2, lyricSize: 5.6, spacingStaff: 5, lyricTopMinMargin: 5, spacingSystem: 3, pageMarginLeft: 30, pageMarginRight: 30, pageMarginTop: 30, pageMarginBottom: 30, pageWidth: 60000, pageHeight: 60000, scale: 40, adjustPageHeight: true, adjustPageWidth: true, noJustification: true, transpose: scTranspose(doc, shift) });
-    if (tk.loadData(data)) { const m = /width="([\d.]+)px"/.exec(tk.renderToSVG(1)); if (m) natural = Math.round(+m[1] * 100 / 40); }
-    tk.setOptions({ adjustPageWidth: false, noJustification: false });
-  } catch {}
-  for (let pw = Math.max(1700, Math.round(1700 * widest / 4), natural), tries = 0; ; pw = Math.round(pw * 1.2), tries++) {
+  for (let pw = Math.max(1700, Math.round(1700 * widest / 4)), tries = 0; ; pw = Math.round(pw * 1.2), tries++) {
     // close-set lines and heavier strokes (staff lines, stems, bar lines), like a printed hymnal's slides
     tk.setOptions({ minLastJustification: 0.8, footer: 'none', header: 'none', breaks: 'encoded', lyricWordSpace: 2, lyricSize: 5.6, spacingStaff: 5, lyricTopMinMargin: 5, spacingSystem: 3,   /* (room around the words, clear of the bass part's beams) */  staffLineWidth: 0.25, stemWidth: 0.3, barLineWidth: 0.45, ledgerLineThickness: 0.3, pageMarginLeft: 30, pageMarginRight: 30, pageMarginTop: 30, pageMarginBottom: 30,
       minLastJustification: 0, pageWidth: pw, pageHeight: 60000, scale: 40, adjustPageHeight: true, transpose: scTranspose(doc, shift) });
