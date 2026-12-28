@@ -10884,26 +10884,22 @@ $('#vcSide').addEventListener('click', e => {
     // a song whose parts sing their own words in their own time (echoes all through, as ZP 346): every part's words shown,
     // none left off for being sung on the same beat by another part (that only broke up each part's line). Told by how
     // often another part has words on a beat where the soprano has none: in a third of the measures or more
-    // a part whose words, all through, are the soprano's (each part written with the whole text, sung to a slightly
-    // different rhythm: SFP 712): it sings no words of its own, so they're shown once, under the soprano's
-    const sameWords = new Set(); {
-      // (every syllable it sings is the soprano's, in the same order: the soprano may sing more, a pickup the others rest through)
-      const syl = p => kids(p, 'measure').flatMap(m => kids(m, 'note').flatMap(n => kids(n, 'lyric').map(l => (l.getAttribute('number') || '1') + ':' + txt(l, 'text').toLowerCase().replace(/[^a-z]/g, '')))).filter(x => !/:$/.test(x));
-      const ss = by.S[0] ? syl(by.S[0]) : [];
-      if (ss.length > 12) for (const p of [...by.A, ...by.T, ...by.B]) {
-        const ps = syl(p); if (ps.length < 12) continue;
-        const byV = l => { const m = new Map(); for (const x of l) { const [v, t] = x.split(':'); (m.get(v) || m.set(v, []).get(v)).push(t); } return m; };
-        const S = byV(ss), Pv = byV(ps); let ok = true;
-        for (const [v, list] of Pv) { const sl = S.get(v) || []; let j = 0; for (const t of list) { while (j < sl.length && sl[j] !== t) j++; if (j >= sl.length) { ok = false; break; } j++; } if (!ok) break; }
-        if (ok) sameWords.add(p);
-      }
-    }
+    // a part singing the soprano's words in a measure, only to a slightly different rhythm (each part written with the
+    // whole text: SFP 712): every syllable it sings there is the soprano's, in order, from this measure or the ones either
+    // side. Those aren't shown again on a line of their own (an echo, "now is at stake" sung twice, still is)
+    const vSyl = (p, i) => { const m = kids(p, 'measure')[i]; if (!m) return [];
+      return kids(m, 'note').flatMap(n => { const ls = kids(n, 'lyric'), num = l => +(l.getAttribute('number') || 1), v = opt.verse || 1;
+        const pick = ls.filter(l => num(l) === v), use = pick.length ? pick : ls.length && Math.max(...ls.map(num)) < v ? ls.filter(l => num(l) === Math.min(...ls.map(num))) : [];
+        return use.map(l => txt(l, 'text').toLowerCase().replace(/[^a-z]/g, '')).filter(Boolean); }); };
+    const sameHere = (p, i) => { if (!by.S[0] || p === by.S[0]) return false; const ps = vSyl(p, i); if (!ps.length) return false;
+      const ss = [...vSyl(by.S[0], i - 1), ...vSyl(by.S[0], i), ...vSyl(by.S[0], i + 1)]; let j = 0;
+      for (const t of ps) { while (j < ss.length && ss[j] !== t) j++; if (j >= ss.length) return false; j++; } return true; };
     const indep = (() => {
       const at = m => { const out = new Set(); let q = 0; for (const e of kids(m)) {
         if (e.nodeName === 'backup') q -= +txt(e, 'duration') || 0; else if (e.nodeName === 'forward') q += +txt(e, 'duration') || 0;
         else if (e.nodeName === 'note' && !kid(e, 'chord') && !kid(e, 'grace')) { if (kids(e, 'lyric').length) out.add(q); q += +txt(e, 'duration') || 0; } } return out; };
-      const sm = kids(by.S[0], 'measure'), others = [...by.A, ...by.T, ...by.B].filter(p => !occ.has(p) && !sameWords.has(p)).map(p => kids(p, 'measure')); let n = 0;
-      sm.forEach((m, i) => { const s = at(m); if (others.some(l => l[i] && [...at(l[i])].some(q => !s.has(q)))) n++; });
+      const oth = [...by.A, ...by.T, ...by.B].filter(p => !occ.has(p)), sm = kids(by.S[0], 'measure'); let n = 0;
+      sm.forEach((m, i) => { const s = at(m); if (oth.some(p => { const l = kids(p, 'measure')[i]; return l && !sameHere(p, i) && [...at(l)].some(q => !s.has(q)); })) n++; });
       return sm.length > 2 && n >= sm.length / 3;
     })();
     const mark = opt.mine;   // 'S' 'A' 'T' 'B': that part's notes in a colour
@@ -10937,8 +10933,8 @@ $('#vcSide').addEventListener('click', e => {
           const r = role(group[gi].parentNode ? group[gi].getAttribute('id') : '');
           const voice = String(gi + 1), len = dur(m);
           // the soprano's words; any other part's only where it sings words of its own (alto, tenor or bass), on a line of its own
-          const own = g => !!lw[g] && !sameWords.has(group[g]) && lw[g] !== sw && !(g > 0 && lw[g] === lw[0]) && (isHi || lw[g] !== aw);   // a line shown once (the lower staff's not again if the alto's is the same)
-          const keepWords = isHi && gi === 0 || indep || occ.has(group[gi]) && lw[gi] ? true : own(gi)   /* (a lead-in part: its words, even the others' words sung on other beats) */   /* (parts singing their own words: every part's line, every measure) */, second = gi > 0 && (isHi || own(0) || indep);
+          const own = g => !!lw[g] && !sameHere(group[g], i) && lw[g] !== sw && !(g > 0 && lw[g] === lw[0]) && (isHi || lw[g] !== aw);   // a line shown once (the lower staff's not again if the alto's is the same)
+          const keepWords = isHi && gi === 0 || indep && !sameHere(group[gi], i) || occ.has(group[gi]) && lw[gi] ? true : own(gi)   /* (a lead-in part: its words, even the others' words sung on other beats) */   /* (parts singing their own words: every part's line, every measure) */, second = gi > 0 && (isHi || own(0) || indep);
           // this part's words that the soprano sings on the same beat, at the start or end of its line in this measure: left
           // off (the soprano's show them); the ones between stay, so its own phrase reads whole ("have gone")
           const drop = new Set(), seen = shown[i] || (shown[i] = new Map());
