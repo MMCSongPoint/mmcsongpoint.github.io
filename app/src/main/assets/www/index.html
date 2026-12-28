@@ -13534,7 +13534,10 @@ function renderClosing() {
 async function songParts(s) {
   try {
     if (hasScoreFor(s) && prNoPpt(s)) {   // drawn from its score (no approved slides): the score's verses and chorus
-      const { nV, chorus } = engParts(await scoreXmlFor(s)), out = [];
+      const xml = await scoreXmlFor(s), plan = engPlan(xml);
+      // the score's own sections (written out in order: Refrain, Verse 1, Refrain, Verse 2): each once, in the order first sung
+      if (plan.sectioned) { const out = []; for (const it of plan) if (it.label && !out.some(x => x.label === it.label)) out.push({ i: out.length, label: it.label }); if (out.length) return out; }
+      const { nV, chorus } = engParts(xml), out = [];
       for (let v = 1; v <= nV; v++) out.push({ i: out.length, label: nV > 1 || chorus > 0 ? 'Verse ' + v : 'Song' });
       if (chorus > 0) out.push({ i: out.length, label: 'Chorus' });
       return out;
