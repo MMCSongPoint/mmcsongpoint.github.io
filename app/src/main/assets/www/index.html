@@ -13576,10 +13576,17 @@ $('#rmAddList').addEventListener('click', async e => {
   $('#rmAddBox').classList.remove('show');
   rmSend({ t: 'add', song: s2.key, where }); toast(`Added: ${s2.title}`, 2000);
 });
-// a closing song's sheet music: a song in the library with the same title (or the part in brackets, or one that starts with it)
-function closingMatch(title) {
+// a closing song's sheet music: a song in the library with the same title (or the part in brackets, or one that starts with it).
+// A list entry with a book ({ title, book: "Misc" }) takes that book's song when it has one (several books have a
+// "Take My Life and Let It Be", each a different tune)
+function closingMatch(title, book) {
   const names = [title, title.replace(/\s*\([^)]*\)\s*/g, ' '), ...(title.match(/\(([^)]*)\)/g) || []).map(x => x.slice(1, -1))].map(normalize).filter(x => x.length > 2);
-  const withMusic = songs.filter(x => hasMusic(x) || x.slides.length), best = list => list.sort((a, b) => (b.sheets.length ? 1 : 0) - (a.sheets.length ? 1 : 0) || b.slides.length - a.slides.length)[0];
+  const all = songs.filter(x => hasMusic(x) || x.slides.length), inBook = book ? all.filter(x => String(x.collection || '').toLowerCase() === String(book).toLowerCase()) : [];
+  if (inBook.length) { const m = closingMatchIn(inBook, names, title); if (m) return m; }
+  return closingMatchIn(all, names, title);
+}
+function closingMatchIn(withMusic, names, title) {
+  const best = list => list.sort((a, b) => (b.sheets.length ? 1 : 0) - (a.sheets.length ? 1 : 0) || b.slides.length - a.slides.length)[0];
   for (const n of names) { const m = best(withMusic.filter(x => x.nTitle === n)); if (m) return m; }
   const n = normalize(title.replace(/\s*\([^)]*\)\s*/g, ' '));
   return n.split(' ').length >= 3 ? best(withMusic.filter(x => x.nTitle.startsWith(n + ' '))) : null;
@@ -13591,7 +13598,7 @@ let closingArrs = store.get('closingArrs', {});
 async function loadClosingArrs() { try { const r = await api('closingArrs'); if (r.ok) { closingArrs = r.arrs || {}; store.set('closingArrs', closingArrs); if ($('#closingPanel').classList.contains('show')) renderClosing(); } } catch {} }
 function renderClosing() {
   $('#closingList').innerHTML = (window.CLOSING_SONGS || []).map(c => {
-    const m = closingMatch(c.title), f = m && prFile(m), ok = !!(f && slidesOk(f)), canShow = ok || !!(m && hasScoreFor(m)), arr = m && closingArrs[m.key];
+    const m = closingMatch(c.title, c.book), f = m && prFile(m), ok = !!(f && slidesOk(f)), canShow = ok || !!(m && hasScoreFor(m)), arr = m && closingArrs[m.key];
     const tag = (f ? `<span class="slidechip first${ok ? '' : ' warn'}">Slides${ok ? '' : INFO_DOT('Slides not approved yet')}</span>` : '')
       + (m && m.chords && m.chords.length ? `<span class="slidechip">Chords</span>` : '');
     const order = arr ? `<small class="clorder">${esc(arr.order.map(o => o.label.replace(/^Verse\s*/i, 'V').replace(/^Chorus\s*/i, 'C').replace(/^Bridge\s*/i, 'B')).join(' · '))}</small>` : '';
