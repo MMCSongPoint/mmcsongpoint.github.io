@@ -11829,7 +11829,7 @@ function engBreaks(n) {
   if (L % 2) L = n / (L + 1) >= 3 ? L + 1 : L - 1;
   return [...Array(L)].map((_, i) => Math.round(i * n / L));
 }
-let engFifths = 0;
+let engFifths = 0, engLabelsOff = false;
 function engSvgs(tk, xml, verse, shift, from, to, mine = '', vnum = 0, cut = null, chart = null) {
   const raw = new DOMParser().parseFromString(xml, 'text/xml'); if (cut) engPickCut(raw, cut.k, cut.at, cut.keep);
   // a slide that starts partway through the song (the chorus): its first measure's notes before the first sung word
@@ -11847,7 +11847,7 @@ function engSvgs(tk, xml, verse, shift, from, to, mine = '', vnum = 0, cut = nul
     const p1 = doc.getElementsByTagName('part')[0], ms = p1 ? [...p1.children].filter(e => e.nodeName === 'measure').slice(from, to + 1) : [];
     find: for (const m of ms) for (const l of m.getElementsByTagName('lyric')) { const t = l.getElementsByTagName('text')[0]; if (t && t.textContent.trim()) { t.textContent = vnum + '. ' + t.textContent; break find; } }
   }
-  for (const d of [...doc.getElementsByTagName('direction')]) if (/^\s*(refrain|chorus)\s*\.?:?\s*$/i.test(d.textContent) || d.getElementsByTagName('rehearsal').length) d.parentNode.removeChild(d);   // section marks ("Refrain", "Glory"): the slide says it itself   // the slide says "Chorus" itself
+  for (const d of [...doc.getElementsByTagName('direction')]) if ((engLabelsOff ? ENG_SECTION : /^\s*(refrain|chorus)\s*\.?:?\s*$/i).test(d.textContent) || d.getElementsByTagName('rehearsal').length) d.parentNode.removeChild(d);   // section marks ("Refrain", "Glory"): the slide says it itself   // the slide says "Chorus" itself
   const parts = [...doc.getElementsByTagName('part')], measuresOf = pt => [...pt.children].filter(e => e.nodeName === 'measure');
   // a pickup measure (before the first full one) rides along on the first line, not counted as one of its measures
   const all0 = measuresOf(parts[0]), m0 = all0[from], pick = !!(m0 && (m0.getAttribute('implicit') === 'yes' || m0.getAttribute('number') === '0')) && to > from;
@@ -11958,14 +11958,77 @@ function engPages(pieces, font, head = null) {
     return 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(page.replace(/&nbsp;/g, '&#160;'));
   });
 }
-async function engSlides(tk, xml, shift, font, head = null, mine = '', chart = null) {
-  const { nV, nums, chorus, pickAt } = engParts(xml), last = nums.length - 1, list = [];
-  const pk = chorus > 0 && pickAt > 0;   // the chorus starts with a pickup inside the verse's last measure
-  const chorusPieces = chorus > 0 ? engCut(engSvgs(tk, xml, 1, shift, pk ? chorus - 1 : chorus, last, mine, 0, pk ? { k: chorus - 1, at: pickAt, keep: 'chorus' } : null, chart)) : [];
+// the order of a score's slides: [{ label, v (the verse whose words), from, to (measures), vnum (the number before the
+// words), cut (a pickup shared with the section before), tag }]. Three ways a score can be written:
+//  · written out in order, each section labelled in the score ("Refrain", "Verse 1", "Refrain", "Verse 2"… with every
+//    verse's words as verse 1, as The Family of God): its own sections, in its own order, with its own labels
+//  · verses stacked under the music, starting with a labelled refrain ("Refrain" at the top, then the verses): the
+//    refrain, then each verse with the refrain after it
+//  · verses stacked, the chorus (if any) after them: each verse, then the chorus (as before); no chorus: verses only
+const ENG_SECTION = /^\s*(refrain|chorus|verse(\s*\d+)?|bridge|pre-?chorus|tag|ending|intro|interlude|vamp)\s*\.?:?\s*$/i;   // (not "Coda": that's a sign to jump to, not a section)
+function engSectionMarks(doc) {   // the measures a section label starts, with its label: [{ i, label }]
+  const pt = doc.getElementsByTagName('part')[0]; if (!pt) return [];
+  const out = [];
+  [...pt.children].filter(e => e.nodeName === 'measure').forEach((m, i) => {
+    for (const d of m.getElementsByTagName('direction')) {
+      const t = [...d.getElementsByTagName('words'), ...d.getElementsByTagName('rehearsal')].map(w => w.textContent).join(' ').trim();
+      if (ENG_SECTION.test(t)) { const label = t.replace(/[.:]\s*$/, '').replace(/\s+/g, ' ').replace(/^./, c => c.toUpperCase()).replace(/^(verse)(\d)/i, '$1 $2'); out.push({ i, label }); break; }
+    }
+  });
+  return out;
+}
+function engPlan(xml) {
+  const P = engParts(xml), { nV, nums, chorus, pickAt } = P, last = nums.length - 1;
+  const doc = new DOMParser().parseFromString(xml, 'text/xml'), parts = [...doc.getElementsByTagName('part')];
+  const msOf = pt => [...pt.children].filter(e => e.nodeName === 'measure');
+  const pms = parts.map(msOf);
+  const empty = i => pms.every(l => !l[i] || [...l[i].getElementsByTagName('note')].every(n => n.getElementsByTagName('rest').length || n.getAttribute('print-object') === 'no'));
+  const marks = engSectionMarks(doc);
+  // written out in order, its sections labelled: as the score has them
+  // (only when the verses are labelled too, and no two refrains are labelled back to back: a score that marks only its
+  // "Refrain", each time, leaves its verses unlabelled in between, and those mustn't be shown as "Refrain")
+  const isRef = m => /^(refrain|chorus)$/i.test(m.label);
+  const labelled = marks.some(m => /^verse/i.test(m.label)) && !marks.some((m, k) => k && isRef(m) && isRef(marks[k - 1]));
+  if (nV === 1 && marks.length >= 2 && labelled) {
+    // what comes before the first label: its pickup (one measure) goes with it; more is a section of its own, unlabelled
+    const starts = marks[0].i > 1 ? [{ i: 0, label: '' }, ...marks] : [{ i: 0, label: marks[0].label }, ...marks.slice(1)], out = [];
+    starts.forEach((m, k) => {
+      let from = m.i, to = k + 1 < starts.length ? starts[k + 1].i - 1 : last;
+      while (to >= from && empty(to)) to--; while (from <= to && empty(from)) from++;   // (a spacer measure between sections: left out)
+      if (to >= from) out.push({ label: m.label, v: 1, from, to, vnum: 0, cut: null, tag: m.label });
+    });
+    if (out.length >= 2) { out.sectioned = true; return out; }
+  }
+  // stacked verses, starting with a labelled refrain
+  const multi = i => pms.some(l => l[i] && [...l[i].getElementsByTagName('lyric')].some(x => +(x.getAttribute('number') || 1) > 1));
+  const lead = nums.findIndex((_, i) => multi(i));
+  const top = marks.find(m => m.i === 0 && /^(refrain|chorus)$/i.test(m.label));
+  if (nV > 1 && chorus < 0 && top && lead > 0) {
+    // the measure the refrain ends and the verse starts in (the verse's pickup after the refrain's last word): shared
+    let at = -1; {
+      const ns = engOnsets(parts[0], lead), firstMulti = ns.findIndex(x => [...x.n.getElementsByTagName('lyric')].some(l => +(l.getAttribute('number') || 1) > 1));
+      if (firstMulti > 0 && ns.slice(0, firstMulti).some(x => x.n.getElementsByTagName('lyric').length)) at = ns[firstMulti].at;
+    }
+    const refrain = { label: top.label, v: 1, from: 0, to: at > 0 ? lead : lead - 1, vnum: 0, cut: at > 0 ? { k: lead, at, keep: 'verse' } : null, tag: top.label };
+    const out = [refrain];
+    for (let v = 1; v <= nV; v++) { out.push({ label: 'Verse ' + v, v, from: lead, to: last, vnum: v, cut: at > 0 ? { k: lead, at, keep: 'chorus' } : null }); out.push(refrain); }
+    out.sectioned = true; return out;
+  }
+  // verses, each followed by the chorus (if the score has one)
+  const pk = chorus > 0 && pickAt > 0, out = [];
+  const ch = chorus > 0 ? { label: 'Chorus', v: 1, from: pk ? chorus - 1 : chorus, to: last, vnum: 0, cut: pk ? { k: chorus - 1, at: pickAt, keep: 'chorus' } : null, tag: 'Chorus' } : null;
   for (let v = 1; v <= nV; v++) {
-    const label = nV > 1 || chorus > 0 ? 'Verse ' + v : '';
-    for (const p of engCut(engSvgs(tk, xml, v, shift, 0, chorus > 0 ? chorus - 1 : last, mine, nV > 1 ? v : 0, pk ? { k: chorus - 1, at: pickAt, keep: 'verse' } : null, chart))) list.push({ p, label });
-    chorusPieces.forEach((p, i) => list.push({ p: i ? p : Object.assign({}, p, { tag: 'Chorus' }), label: 'Chorus' }));
+    out.push({ label: nV > 1 || chorus > 0 ? 'Verse ' + v : '', v, from: 0, to: chorus > 0 ? chorus - 1 : last, vnum: nV > 1 ? v : 0, cut: pk ? { k: chorus - 1, at: pickAt, keep: 'verse' } : null });
+    if (ch) out.push(ch);
+  }
+  return out;
+}
+async function engSlides(tk, xml, shift, font, head = null, mine = '', chart = null) {
+  const plan = engPlan(xml), list = [], made = new Map(); engLabelsOff = !!plan.sectioned;   // (the score's own section labels: the slides say them, so they're not drawn in the music too)
+  for (const it of plan) {
+    const k = [it.v, it.from, it.to, it.vnum, JSON.stringify(it.cut)].join('|');   // (a section shown again, the refrain: drawn once)
+    if (!made.has(k)) made.set(k, engCut(engSvgs(tk, xml, it.v, shift, it.from, it.to, mine, it.vnum, it.cut, chart)));
+    made.get(k).forEach((p, i) => list.push({ p: i || !it.tag ? p : Object.assign({}, p, { tag: it.tag }), label: it.label }));
   }
   const imgs = engPages(list.map(x => x.p), font, head);
   return { imgs, texts: imgs.map(() => ''), sections: list.map(x => x.label), eng: true };
