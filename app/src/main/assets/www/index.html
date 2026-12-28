@@ -10898,16 +10898,9 @@ $('#vcSide').addEventListener('click', e => {
     // a part whose words, all through, are the soprano's (each part written with the whole text, sung to a slightly
     // different rhythm: SFP 712): it sings no words of its own, so they're shown once, under the soprano's
     const sameWords = new Set(); {
-      // (every syllable it sings is the soprano's, in the same order: the soprano may sing more, a pickup the others rest through)
-      const syl = p => kids(p, 'measure').flatMap(m => kids(m, 'note').flatMap(n => kids(n, 'lyric').map(l => (l.getAttribute('number') || '1') + ':' + txt(l, 'text').toLowerCase().replace(/[^a-z]/g, '')))).filter(x => !/:$/.test(x));
-      const ss = by.S[0] ? syl(by.S[0]) : [];
-      if (ss.length > 12) for (const p of [...by.A, ...by.T, ...by.B]) {
-        const ps = syl(p); if (ps.length < 12) continue;
-        const byV = l => { const m = new Map(); for (const x of l) { const [v, t] = x.split(':'); (m.get(v) || m.set(v, []).get(v)).push(t); } return m; };
-        const S = byV(ss), Pv = byV(ps); let ok = true;
-        for (const [v, list] of Pv) { const sl = S.get(v) || []; let j = 0; for (const t of list) { while (j < sl.length && sl[j] !== t) j++; if (j >= sl.length) { ok = false; break; } j++; } if (!ok) break; }
-        if (ok) sameWords.add(p);
-      }
+      const all = p => kids(p, 'measure').flatMap(m => kids(m, 'note').flatMap(n => kids(n, 'lyric').filter(l => +(l.getAttribute('number') || 1) === 1).map(l => txt(l, 'text')))).join('').toLowerCase().replace(/[^a-z]/g, '');
+      const sw0 = by.S[0] ? all(by.S[0]) : '';
+      if (sw0.length > 20) for (const p of [...by.A, ...by.T, ...by.B]) if (all(p) === sw0) sameWords.add(p);
     }
     const indep = (() => {
       const at = m => { const out = new Set(); let q = 0; for (const e of kids(m)) {
