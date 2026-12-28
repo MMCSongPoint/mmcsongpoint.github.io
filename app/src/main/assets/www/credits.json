@@ -1,19 +1,22 @@
 {
 "SFP|#2": {
-"m": "Husband (1815)",
-"c": "© 1993 by Howard Publishing Co., Inc./BMI."
+"w": "William P. MacKay (1863)",
+"m": "John J. Husband (1815)",
+"c": "© 1993 Howard Publishing Co., Inc./BMI"
 },
 "SFP|#3": {
-"w": "Wm. J. Kirkpatrick (1893)"
+"w": "William J. Kirkpatrick (1893)"
 },
 "SFP|#4": {
 "w": "Fanny J. Crosby (1875)",
-"m": "William H. Doane (1875)"
+"m": "William H. Doane (1875), arr. Alton Howard",
+"c": "© 1993 Alton H. Howard"
 },
 "SFP|#6": {
-"m": "Kirchengesangbuch, Kolin (1623), arr. Ralph Vaughan Williams (1906)"
+"m": "Kirchengesangbuch, Köln (1623), arr. Ralph Vaughan Williams (1906)"
 },
 "SFP|#7": {
+"w": "Walter Chalmers Smith (1867)",
 "m": "Welsh Melody (1839)"
 },
 "SFP|#8": {
@@ -26,34 +29,34 @@
 },
 "SFP|#11": {
 "w": "Charles Christmas (1974)",
-"c": "© 1974 by The Word of God."
+"c": "© 1974 The Word of God"
 },
 "SFP|#12": {
 "w": "Anna L. Barbauld (1772)",
-"m": "Ignaz J. Picyel (1791)"
+"m": "Ignaz J. Pleyel (1791)"
 },
 "SFP|#13": {
-"w": "Mary A. Lathbury (w. 1877",
-"m": "William F. Sherwin (1877) arr. Aon Howard (1993)",
-"c": "© 1993 Howard Publishing Co. inc"
+"w": "Mary A. Lathbury (1877)",
+"m": "William F. Sherwin (1877), arr. Alton Howard (1993)",
+"c": "© 1993 Howard Publishing Co., Inc."
 },
 "SFP|#15": {
 "w": "Beaker (1991)",
-"m": "Beaker (1991). arr. Ken Young (1995)"
+"m": "Beaker (1991), arr. Ken Young (1995)"
 },
 "SFP|#16": {
-"w": "Ignaz Franz (1774), 1. Clarence A. Walworth (1853)",
-"m": "Katholishches Gesangbuch, Vienna (1774), descant by Pam Stephenson (1993)",
-"c": "© 1993 by Howard Publishing. Co., inc. Ail Rights Reserved."
+"w": "Ignaz Franz (1774), tr. Clarence A. Walworth (1853)",
+"m": "Katholisches Gesangbuch, Vienna (1774), descant by Pam Stephenson (1993)",
+"c": "© 1993 Howard Publishing Co., Inc."
 },
 "SFP|#17": {
-"w": "Tradinonal",
-"m": "Traditional, arr. Davnd Sexton irreyular",
-"c": "© 1993 by Howurd Publishing. Co, Ine"
+"w": "Traditional",
+"m": "Traditional, arr. David Sexton",
+"c": "© 1993 Howard Publishing Co., Inc."
 },
 "SFP|#18": {
 "m": "Ken Young (1993)",
-"c": "© 1993 by Hallal Music. Preston Christian Music. Toddler Tunes. Exclusive admin b regular Reserved. international Copyright Secured."
+"c": "© 1993 Hallal Music, Preston Christian Music, Toddler Tunes"
 },
 "SFP|#19": {
 "m": "Felice de Giardini (1769)"
@@ -66,18 +69,18 @@
 "m": "Karen Eagan (1980)"
 },
 "SFP|#23": {
-"m": "Dicus (1966)",
-"c": "© 1966 by A. W, Dicus, assigned to Sacred Selections, Inc. 1973. Ellis t. Crum, owner, Kendallville, IN 46755. All Righis Reserved."
+"m": "A. W. Dicus (1966)",
+"c": "© 1966 A. W. Dicus, assigned to Sacred Selections, Inc. 1973, Ellis J. Crum, owner"
 },
 "SFP|#24": {
 "w": "Don Moen (1986)",
-"m": "Don Moen (1980). arr. Reid Lancaster (# 1993)",
-"c": "© 1985, Arr. © Copyright 1993 by Integrity’s Hosanna! Music, c/o Integrity Music. Inc. P.O. Box 16813, Mobile, AL"
+"m": "Don Moen (1986), arr. Reid Lancaster (1993)",
+"c": "© 1986, arr. © 1993 Integrity's Hosanna! Music"
 },
 "SFP|#25": {
 "w": "Frances R. Havergal (1874)",
-"m": "James Mountain (1876), Descant arr. Pam Stephenson (1993)",
-"c": "© 1993 Howard Publishing Co.. Inc."
+"m": "James Mountain (1876), descant arr. Pam Stephenson (1993)",
+"c": "© 1993 Howard Publishing Co., Inc."
 },
 "SFP|#26": {
 "w": "William Cowper (1774)",
@@ -85,8 +88,7 @@
 },
 "SFP|#27": {
 "w": "Ken Young (1993)",
-"m": "Ken Young (1993)",
-"c": "© Secured."
+"m": "Ken Young (1993)"
 },
 "SFP|#28": {
 "w": "Isaac Watts (1719)",
@@ -96,104 +98,104 @@
 "m": "George F. Handel (1742)"
 },
 "SFP|#31": {
-"w": "Anonymous, Based on Psalm 46:10; Exodus 15:26",
-"m": "Anonymous R88"
+"w": "Anonymous, based on Psalm 46:10; Exodus 15:26",
+"m": "Anonymous"
 },
 "SFP|#32": {
-"w": "Traditional, based on Isiah 6:3",
+"w": "Traditional, based on Isaiah 6:3",
 "m": "Franz Schubert (1826)"
 },
 "SFP|#33": {
 "w": "Jimmy Owens (1972)",
-"m": "Jammy Owens (1972)",
-"c": "© 1972 Budjohn Songs/ASCAP. Admin. by CML"
+"m": "Jimmy Owens (1972)",
+"c": "© 1972 Bud John Songs/ASCAP, admin. by CMG"
 },
 "SFP|#34": {
-"m": "Franz Joseph Haydn (w. 179°)"
+"m": "Franz Joseph Haydn (1797)"
 },
 "SFP|#35": {
 "w": "Psalm 92, Psalter (1912)",
-"m": "William P, Rowlands (1905)"
+"m": "William P. Rowlands (1905)"
 },
 "SFP|#36": {
-"m": "Andraé Croech iw 1971)",
-"c": "© 1971 by Comumumiqué Music (admin. by Copyright Management, fac.) All Rigtes Reserved. Ie:. manenai Copwneti Secured"
+"m": "Andraé Crouch (1971)",
+"c": "© 1971 Communiqué Music (admin. by Copyright Management, Inc.)"
 },
 "SFP|#38": {
 "w": "Rich Mullins (1988)",
 "m": "Rich Mullins (1988)"
 },
 "SFP|#39": {
-"w": "John G. Elhott (1990)",
-"m": "Joha G. Elliot (1990)",
-"c": "© 1990 by Chartie Mont/Pamelc Kav Music/Terenz Creative Services."
+"w": "John G. Elliott (1990)",
+"m": "John G. Elliott (1990)",
+"c": "© 1990 Charlie Monk / Pamela Kay Music / Tirenz Creative Services"
 },
 "SFP|#40": {
 "w": "Nolene Prince (1976)",
 "m": "Nolene Prince (1976)",
-"c": "© 1976 by Scripture In Song (admin. by Maranatha! Music)."
+"c": "© 1976 Scripture In Song (admin. by Maranatha! Music)"
 },
 "SFP|#41": {
-"m": "Eugene Greco, Gerrit Gustafson and Don Moen (1988), arr Pam Stephenson (+ 1993)",
-"c": "© 1988 by integrity’s Hosanna’ Masi Al Richts Reserved. internanonal Copyright Secured."
+"m": "Eugene Greco, Gerrit Gustafson and Don Moen (1988), arr. Pam Stephenson (1993)",
+"c": "© 1988 Integrity's Hosanna! Music"
 },
 "SFP|#42": {
 "w": "Michael W. Smith (1981)",
-"m": "Mochael W. Smith (1981)",
-"c": "© 198? Meadowgreen Music Co. This Arr. © 1989 Meadowgreen Music Co. All rights admin. by Tree Publishing Co., Inc."
+"m": "Michael W. Smith (1981)",
+"c": "© 1981 Meadowgreen Music Co., this arr. © 1989 Meadowgreen Music Co."
 },
 "SFP|#43": {
-"w": "Conder (1853)",
-"m": "Conrad Kocher (1838). arr, William H. Monk (1861)"
+"w": "Josiah Conder (1853)",
+"m": "Conrad Kocher (1838), arr. William H. Monk (1861)"
 },
 "SFP|#44": {
-"w": "Horatrus Bonar (1866)"
+"w": "Horatius Bonar (1866)"
 },
 "SFP|#45": {
 "w": "John Sellers (1984)",
 "m": "John Sellers (1984)",
-"c": "© 1984, Arr. © 1992 Integrity’s Hosanna! Music. c/o Integrity Music Inc. P.O. Box 16813. Mobile. AL 36616."
+"c": "© 1984, arr. © 1992 Integrity's Hosanna! Music"
 },
 "SFP|#47": {
 "w": "Reginald Heber (1826)",
-"m": "Joha B. Dykes (1861), descant by Alton Howard and Pam Stephenson (1993)",
-"c": "© 1993 by Howard Publishing Co., inc."
+"m": "John B. Dykes (1861), descant by Alton Howard and Pam Stephenson (1993)",
+"c": "© 1993 Howard Publishing Co., Inc."
 },
 "SFP|#48": {
-"w": "George Matheson (w. 152) ST.",
+"w": "George Matheson (1882)",
 "m": "Albert L. Peace (1884)"
 },
 "SFP|#49": {
 "w": "Todd Pettygrove",
-"m": "Todd Pettygrove. arr. Pam Stephenson (1993)",
-"c": "© 1987 by Inmegrity’s Hosanna! Music. c/o Integrity Music. In P.O. Box 16833. Mobile, AL 36616."
+"m": "Todd Pettygrove, arr. Pam Stephenson (1993)",
+"c": "© 1987 Integrity's Hosanna! Music"
 },
 "SFP|#51": {
-"w": "Frederick W. Faber. (1849) St. 2 and 3. Alice Flowerdew (1903)",
-"m": "Traditional English Melody RSKSS"
+"w": "Frederick W. Faber (1849), st. 2 and 3 Alice Flowerdew (1903)",
+"m": "Traditional English Melody"
 },
 "SFP|#52": {
-"w": "John Bownng (1824)",
+"w": "John Bowring (1824)",
 "m": "Henry Baker (1866)"
 },
 "SFP|#53": {
 "m": "Terrye Coelho (1972)",
-"c": "© 1972 by Maranatha! Music."
+"c": "© 1972 Maranatha! Music"
 },
 "SFP|#54": {
-"w": "Kirk Dearman (1934)",
+"w": "Kirk Dearman (1984)",
 "m": "Kirk Dearman (1984), arr. Reid Lancaster (1993)",
-"c": "© 1984 by John T. Benson Publishing Co."
+"c": "© 1984 John T. Benson Publishing Co."
 },
 "SFP|#55": {
-"w": "Esther Watanabe iw. 1970) I",
+"w": "Esther Watanabe (1970)",
 "m": "Esther Watanabe (1970), refrain arr. Alton Howard and Pam Stephenson (1993)",
-"c": "© 1970 by Esther Watanabe, admin. by New Song Music Co., Refrain arr. © Copyright 1993 by Howard Publishing, Co., Inc."
+"c": "© 1970 Esther Watanabe, admin. by New Song Music Co.; refrain arr. © 1993 Howard Publishing Co., Inc."
 },
 "SFP|#56": {
 "w": "Otis Skillings (1972)",
 "m": "Otis Skillings (1972)",
-"c": "© 1972 by Lillenas Publishing Company."
+"c": "© 1972 Lillenas Publishing Company"
 },
 "SFP|#57": {
 "w": "Thomas O. Chisholm (1923)",
@@ -203,24 +205,21 @@
 "w": "Charles Wesley (1762)"
 },
 "SFP|#60": {
-"w": "Twila Paris en",
-"m": "Twila Paris, arr. Ken Young irregulae"
+"w": "Twila Paris",
+"m": "Twila Paris, arr. Ken Young"
 },
 "SFP|#61": {
-"m": "Brem Chambers (1977), arr. Rend Lancaster (1993)"
+"m": "Brent Chambers (1977), arr. Reid Lancaster (1993)"
 },
 "SFP|#62": {
-"w": "Pete Sanchez. Jr. (1977)",
+"w": "Pete Sanchez, Jr. (1977)",
 "m": "Pete Sanchez, Jr. (1977)",
-"c": "© 1977 by Pete Sanchez Jr. 4723 Hickory Downs, Houston, TX 77084, USA All Rights Resevved. international Copyright Secured."
-},
-"SFP|#63": {
-"c": "© ood bw Peewercsaw"
+"c": "© 1977 Pete Sanchez, Jr"
 },
 "SFP|#64": {
-"w": "Sondra Corbett (w. 1985",
+"w": "Sondra Corbett (1983)",
 "m": "Sondra Corbett (1983)",
-"c": "© 1983 by Integrity’s Hosanna’ Music, Jo Integrity Must. lac. P.O Box 16873. Modale. AL *5016. Adi Rizhes Reserved."
+"c": "© 1983 Integrity's Hosanna! Music"
 },
 "SFP|#66": {
 "w": "Thomas Ken (1709)",
@@ -232,7 +231,7 @@
 "SFP|#68": {
 "w": "Henry Smith (1978)",
 "m": "Henry Smith (1978), arr. Reid Lancaster (1993)",
-"c": "© 1978 by Integrity’s Hosanna! Music, c/o Integrity Music. Inc.. P.O. Box 16813, Mobile, AL 36616."
+"c": "© 1978 Integrity's Hosanna! Music"
 },
 "SFP|#69": {
 "w": "James Rowe (1922)",
@@ -241,17 +240,17 @@
 "SFP|#70": {
 "w": "Kay Chance (1976)",
 "m": "Kay Chance (1976), arr. Reid Lancaster (1993)",
-"c": "© 1976 by Kay Chance. Christ for the Nations, D-3353. Bad Gandersherm. West Germany."
+"c": "© 1976 Kay Chance, Christ for the Nations"
 },
 "SFP|#71": {
 "w": "Martin Nystrom (1984)",
 "m": "Martin Nystrom (1984)",
-"c": "© 1984 by Maranatha!’ Masic (admun. by the The Copyright Compan) Nashville. TN)."
+"c": "© 1984 Maranatha! Music (admin. by The Copyright Company)"
 },
 "SFP|#72": {
-"w": "Bob Fats (1984)",
+"w": "Bob Fitts (1984)",
 "m": "Bob Fitts (1984), arr. Reid Lancaster (1993)",
-"c": "© 1984 Scripture In Song (admin. by Maranatha! Music)."
+"c": "© 1984 Scripture In Song (admin. by Maranatha! Music)"
 },
 "SFP|#74": {
 "w": "J. Kempthorne (1796)",
@@ -261,47 +260,47 @@
 "w": "Isaac Watts (alt. 1715)"
 },
 "SFP|#76": {
-"w": "Swart K. Hine (alt. 1949)",
+"w": "Stuart K. Hine (alt. 1949)",
 "m": "Swedish Folk Melody, arr. Stuart K. Hine (1949)",
-"c": "© 1953, Renewed 1981 by Manna Music, Inc."
+"c": "© 1953, renewed 1981 Manna Music, Inc."
 },
 "SFP|#77": {
 "w": "Donna Adkins (1976)",
-"m": "Doana Adkins (1976)",
-"c": "©: 1976 by Maranatha! Music (admin. by The Copynent Company). All Righis Reserved"
+"m": "Donna Adkins (1976)",
+"c": "© 1976 Maranatha! Music (admin. by The Copyright Company)"
 },
 "SFP|#78": {
 "m": "Alton H. Howard (1971)",
-"c": "© Copyngh: 1971 by Howard Publishing Co.. Inc."
+"c": "© 1971 Howard Publishing Co., Inc."
 },
 "SFP|#81": {
 "w": "Andraé Crouch (1973)",
 "m": "Andraé Crouch (1973)",
-"c": "© 1973, 1990 Communiqué Music (admin, by CMI)"
+"c": "© 1973, 1990 Communiqué Music (admin. by CMI)"
 },
 "SFP|#83": {
 "w": "Traditional",
-"m": "Traditional icregular"
+"m": "Traditional"
 },
 "SFP|#84": {
 "m": "Robert Williams (1817), arr. John Roberts (1837)"
 },
 "SFP|#85": {
 "w": "Alexander (1848)",
-"m": "Sanderson (1935)",
-"c": "© 1935 by Gospe! Advocate Company. Renewed 1963."
+"m": "Leon B. Sanderson (1935)",
+"c": "© 1935 Gospel Advocate Company, renewed 1963"
 },
 "SFP|#87": {
-"w": "Trad:monal",
-"c": "© 1993 by Howard Publishing, Co.. Inc."
+"w": "Traditional",
+"c": "© 1993 Howard Publishing Co., Inc."
 },
 "SFP|#89": {
 "m": "Ken Young (1989)",
-"c": "© Copvright 1989 by Halla’ Music Preston Christian Music. Toddler Tunes. Exclusive admin. Dy LCS Music Group."
+"c": "© 1989 Hallal Music, Preston Christian Music, Toddler Tunes, admin. by LCS Music Group"
 },
 "SFP|#91": {
-"w": "Joachim Neander (1680), tr. Catheniae Winkworth (1863)",
-"m": "Emeuerten Gesangbuch, Stralsund (. 1665)"
+"w": "Joachim Neander (1680), tr. Catherine Winkworth (1863)",
+"m": "Erneuerten Gesangbuch, Stralsund (1665)"
 },
 "SFP|#92": {
 "m": "Franz Joseph Haydn (1797)"
@@ -309,40 +308,40 @@
 "SFP|#93": {
 "w": "Catherine Cameron (1965)",
 "m": "Columbian Harmony (1825)",
-"c": "© 1967 by Hope Publishing, Co"
+"c": "© 1967 Hope Publishing Co."
 },
 "SFP|#95": {
 "w": "Alton H. Howard (1973)",
 "m": "Alton H. Howard (1973)",
-"c": "© 1973 by Howard Publishing Co., Inc."
+"c": "© 1973 Howard Publishing Co., Inc."
 },
 "SFP|#96": {
-"w": "Mark Alwogge (1987)",
+"w": "Mark Altrogge (1987)",
 "m": "Mark Altrogge (1987), arr. Reid Lancaster (1993)",
-"c": "© 1987 by People of Destiny International/Pleasant Hills Music."
+"c": "© 1987 People of Destiny International / Pleasant Hill Music"
 },
 "SFP|#97": {
-"c": "© 1989, Arr. © 1992 Integrity's Hosanna! Mustc. c/o Integnay Music. Inc. P.O. Box 168/13, Mobile. AL 36616"
+"c": "© 1989, arr. © 1992 Integrity's Hosanna! Music"
 },
 "SFP|#99": {
-"w": "Dick and Melodie Tuanev (1988)",
-"m": "Dick and Melodie Tunney (1983)"
+"w": "Dick and Melodie Tunney (1988)",
+"m": "Dick and Melodie Tunney (1988)"
 },
 "SFP|#100": {
 "m": "Christopher Beatty (1982)"
 },
 "SFP|#101": {
-"w": "Geroa Davis (1982)",
-"m": "Geron Davis (1982). arr. Ken Young (1992)",
-"c": "© 1982 by Meadowgreen Music. ASCAP. Ail Rights Reserved."
+"w": "Geron Davis (1982)",
+"m": "Geron Davis (1982), arr. Ken Young (1992)",
+"c": "© 1982 Meadowgreen Music / ASCAP"
 },
 "SFP|#102": {
-"w": "Dennis L. Jermgan tw. 1991)"
+"w": "Dennis L. Jernigan (1991)"
 },
 "SFP|#103": {
 "w": "Leona Von Brethorst (1976)",
 "m": "Leona Von Brethorst (1976), arr. Reid Lancaster (1993)",
-"c": "© 1976 by Maranatha! Music"
+"c": "© 1976 Maranatha! Music"
 },
 "SFP|#104": {
 "w": "Hugh Stowell (1828)",
@@ -351,43 +350,43 @@
 "SFP|#105": {
 "w": "Wayne Watson (1990)",
 "m": "Wayne Watson (1990), arr. Ken Young (1993)",
-"c": "© 1990 by Word Music (a div. of WORD, INC.) and Material Music/ASCAP."
+"c": "© 1990 Word Music and Material Music / ASCAP"
 },
 "SFP|#107": {
 "w": "Peter Scholtes (1966)",
-"m": "Peter Schohes (1966), arr. Read Lancaster (1993)",
-"c": "© Copynght 1906 by FLELL. Pubi.. assigned to Lorenz Corp. 1991., P.O. Box 802, Dayton. OH 454501-0802."
+"m": "Peter Scholtes (1966), arr. Reid Lancaster (1993)",
+"c": "© 1966 F.E.L. Publications, assigned to Lorenz Corp. 1991"
 },
 "SFP|#108": {
-"w": "Habakkuk 2: 20",
-"m": "Wilhtam J. Kirkpatnck (1900)"
+"w": "Habakkuk 2:20",
+"m": "William J. Kirkpatrick (1900)"
 },
 "SFP|#109": {
-"w": "St. 1-3. Charles Wesicy (1743)",
+"w": "St. 1-3 Charles Wesley (1743)",
 "m": "Foundery Collection (1742)"
 },
 "SFP|#111": {
 "w": "Julia H. Johnston (1910)",
-"m": "Damel , iy fe"
+"m": "Daniel B. Towner (1910)"
 },
 "SFP|#113": {
-"w": "Whitey Gicason (1964)",
-"m": "Whitey Gicason (1964)",
-"c": "© 1964 by Stamps Quartet Music, Co.. Inc/SESAC in “Glad News”."
+"w": "Whitey Gleason (1964)",
+"m": "Whitey Gleason (1964)",
+"c": "© 1964 Stamps Quartet Music Co., Inc./SESAC"
 },
 "SFP|#116": {
-"w": "Don Mocn (*. 1990)",
+"w": "Don Moen (1990)",
 "m": "Don Moen (1990)",
-"c": "© Copright 1990, Arr. © 1992 Inteeritys Hossana’ Music. fo Integrity Mus Ine PO Bor 16813. Mobile. AL 36616"
+"c": "© 1990, arr. © 1992 Integrity's Hosanna! Music"
 },
 "SFP|#117": {
 "w": "Benjamin Beddome (1817)",
-"m": "Lowell Masoa (1839)"
+"m": "Lowell Mason (1839)"
 },
 "SFP|#118": {
 "w": "Reverend Isaiah Jones, Jr., st. 2 Alton Howard (1993)",
-"m": "Reverend Isaiah Jones, Jr., arr, Pam Stephenson and Sarah Bandy (1993)",
-"c": "© 1973 by Fricon Music Company, BMI."
+"m": "Reverend Isaiah Jones, Jr., arr. Pam Stephenson and Sarah Bandy (1993)",
+"c": "© 1973 Fricon Music Company, BMI"
 },
 "SFP|#119": {
 "w": "Adapted from John 13:1",
@@ -395,25 +394,25 @@
 "c": "© 1978 Maranatha! Music"
 },
 "SFP|#121": {
-"w": "Millard’s & Badger's Hymns (1849)",
-"m": "Edmund S. Lorenz (1836) arr Edumund S. Lorenz (1886)"
+"w": "Millard's & Badger's Hymns (1849)",
+"m": "Edmund S. Lorenz (1886), arr. Edmund S. Lorenz (1886)"
 },
 "SFP|#122": {
-"w": "Luurene Highficld (1916)",
+"w": "Laurene Highfield (1916)",
 "m": "Samuel W. Beazley (1916)"
 },
 "SFP|#123": {
-"w": "Lamentations 3.22-24 STFADFAST I OVE",
+"w": "Lamentations 3:22-24",
 "m": "Amy Bessire (1978)",
-"c": "© 1978 by Amy Bessire"
+"c": "© 1978 Amy Bessire"
 },
 "SFP|#124": {
-"w": "Philip Doddndge (w. 1/50) ee"
+"w": "Philip Doddridge (1750)"
 },
 "SFP|#125": {
-"w": "Ausgust Rische (1906)",
-"m": "Thunnger Medody (1840). arr. Richard Hill (1993)",
-"c": "© 1993 by Howard Publishing Co., Inc"
+"w": "August Rische (1906)",
+"m": "Thuringian Melody (1840), arr. Richard Hill (1993)",
+"c": "© 1993 Howard Publishing Co., Inc."
 },
 "SFP|#126": {
 "w": "Isaac Watts (1719)",
@@ -421,7 +420,7 @@
 },
 "SFP|#127": {
 "w": "Joseph Addison (1712)",
-"m": "John Colc (1805). arr. Funks HARMONIA SACKA (1832)"
+"m": "John Cole (1805), arr. Funk's Harmonia Sacra (1832)"
 },
 "SFP|#130": {
 "m": "Song Book for Sunday School (1871)"
@@ -430,59 +429,59 @@
 "m": "George J. Elvey (1868)"
 },
 "SFP|#132": {
-"w": "Hugh Mitchell. based on Psalm 63.3-4 (1956)",
+"w": "Hugh Mitchell, based on Psalm 63:3-4 (1956)",
 "m": "Hugh Mitchell (1956)",
-"c": "© 1956. Renewal 1984 by Hagh Mucheil As ugned to Singsyiration/ASCAP. A division of the Zondervan Corp."
+"c": "© 1956, renewal 1984 Hugh Mitchell, assigned to Singspiration/ASCAP, a division of the Zondervan Corp."
 },
 "SFP|#133": {
-"w": "Lehman (1917)"
+"w": "Frederick M. Lehman (1917)"
 },
 "SFP|#134": {
-"w": "Scotush Psalter (1650)",
-"m": "John Campbell (ww. 1855)"
+"w": "Scottish Psalter (1650)",
+"m": "John Campbell (1855)"
 },
 "SFP|#135": {
 "w": "Thomas Grinfield (1836)",
 "m": "English Air"
 },
 "SFP|#136": {
-"w": "Samvel Longfellow (1864)",
-"m": "Xavier Schayder von Wartensee (1826)"
+"w": "Samuel Longfellow (1864)",
+"m": "Xavier Schnyder von Wartensee (1826)"
 },
 "SFP|#137": {
-"w": "Ninth Duke of Argyll —"
+"w": "Ninth Duke of Argyll"
 },
 "SFP|#138": {
 "w": "Broadus E. Smith (1972)",
-"c": "© 1972 by Broadus E. Smith."
+"c": "© 1972 Broadus E. Smith"
 },
 "SFP|#139": {
-"w": "Anna L. Wanng (#. 1550"
+"w": "Anna L. Waring (1850)"
 },
 "SFP|#140": {
 "m": "John Zundel (1855)"
 },
 "SFP|#141": {
 "w": "Traditional",
-"m": "Traditional. arr. Resd Lancaster irregular",
-"c": "© 7993 by Howard Publishing Co.. Inc."
+"m": "Traditional, arr. Reid Lancaster",
+"c": "© 1993 Howard Publishing Co., Inc."
 },
 "SFP|#143": {
 "w": "Christian Henry Bateman (1843)",
-"m": "Traditional, Harmonization by David Evans (1927)"
+"m": "Traditional, harmonization by David Evans (1927)"
 },
 "SFP|#144": {
-"w": "Robern Grant (#. 1833)"
+"w": "Robert Grant (1833)"
 },
 "SFP|#146": {
-"w": "Christopher Wordsworth (1852)",
-"m": "Lodwig van Becthoven (1524)"
+"w": "Christopher Wordsworth (1862)",
+"m": "Ludwig van Beethoven (1824)"
 },
 "SFP|#147": {
-"c": "© 1993 by Howard Publishing Co.. Inc. All Riehts Reserved."
+"c": "© 1993 Howard Publishing Co., Inc."
 },
 "SFP|#148": {
-"m": "Lanny Wolfe (w. 1975 ‘813.813. 0REFRAIN"
+"m": "Lanny Wolfe (1975)"
 },
 "SFP|#149": {
 "w": "Thomas Kelly (1820)",
@@ -490,179 +489,178 @@
 },
 "SFP|#150": {
 "w": "Don Moen (1986)",
-"m": "Doa Moen tw. L986) Irregular",
-"c": "© 1986 by Integrity’s Hosanna! Music. cfo Integrity Music, Inc., P.O. Box 16813. Mobile. AL 36616."
+"m": "Don Moen (1986)",
+"c": "© 1986 Integrity's Hosanna! Music"
 },
 "SFP|#151": {
-"w": "John Newton (w. 1779",
+"w": "John Newton (1779)",
 "m": "Thomas Hastings (1837)"
 },
 "SFP|#153": {
 "w": "Dave Doherty (1980)",
 "m": "Dave Doherty (1980)",
-"c": "© 1980 by Maranatha! Music."
+"c": "© 1980 Maranatha! Music"
 },
 "SFP|#154": {
-"m": "Tom Fettke ¢w. 1985)",
-"c": "© 198S by Lillenas Pupiishing Co. Ali Rights Reserved. Internanonal Copyrizht Secured. Used bh Permission"
+"m": "Tom Fettke (1985)",
+"c": "© 1985 Lillenas Publishing Co."
 },
 "SFP|#155": {
 "w": "Ramon Pink (1983)",
 "m": "Ramon Pink (1983), arr. Pam Stephenson (1993)",
-"c": "© 1983 by Scripture in Song (admin. by Maranatha! Music)."
+"c": "© 1983 Scripture In Song (admin. by Maranatha! Music)"
 },
 "SFP|#156": {
 "w": "Dennis Cleveland (1982)",
 "m": "Dennis Cleveland (1982)",
-"c": "© 1982 by Maranatha! Music. Ail Rights Reserved international Copyright Secared. Used br P nmission."
+"c": "© 1982 Maranatha! Music"
 },
 "SFP|#157": {
-"w": "Glona Gaither. William J. Gaither and Charles Millhuff (1970)",
+"w": "Gloria Gaither, William J. Gaither and Charles Millhuff (1970)",
 "m": "William J. Gaither (1970)",
-"c": "© 1970 by William J. Gaither."
+"c": "© 1970 William J. Gaither"
 },
 "SFP|#159": {
 "m": "Macon Delavan (1984)"
 },
 "SFP|#160": {
-"w": "Eddie Carswell iw. 1987)",
-"m": "Eddie Carswell (1987), arr. Kea Young (1993)",
-"c": "© Covright 1987 by Mike Clark and Lowery Music Co., Inc."
+"w": "Eddie Carswell (1987)",
+"m": "Eddie Carswell (1987), arr. Ken Young (1993)",
+"c": "© 1987 Mike Clark and Lowery Music Co., Inc."
 },
 "SFP|#162": {
-"w": "Edward Perronet (1780), adapt. Joha Rippon (1787)"
+"w": "Edward Perronet (1780), adapt. John Rippon (1787)"
 },
 "SFP|#163": {
-"w": "Audrey Miew (1959)",
-"m": "Audrey Mice (1959)",
-"c": "© 1959, Renewed 1987 by MANNA MUSIC. INC."
+"w": "Audrey Mieir (1959)",
+"m": "Audrey Mieir (1959)",
+"c": "© 1959, renewed 1987 Manna Music, Inc."
 },
 "SFP|#164": {
-"c": "© 1976 by C. A. Music (a div. of Christian Artists Corp.)."
+"c": "© 1976 C. A. Music (a div. of Christian Artists Corp.)"
 },
 "SFP|#165": {
 "w": "William C. Dix (1866)",
-"m": "Rowland H. Pnchard (1830)"
+"m": "Rowland H. Prichard (1830)"
 },
 "SFP|#166": {
 "w": "James Rowe (1911)",
 "m": "James D. Vaughan (1911)"
 },
 "SFP|#167": {
-"m": "Cari Tuttic (1985), arr Reid Lancaster (1995)",
-"c": "© 1985 by Merc) Publishing. Ali Rients Reserved. International Coperieht Secured. Used by Permesstan."
+"m": "Carl Tuttle (1985), arr. Reid Lancaster (1995)",
+"c": "© 1985 Mercy Publishing"
 },
 "SFP|#168": {
-"w": "Geolf Bullock (1992)",
-"m": "Geotf Bullock (1992), arr. Ken Young (1993)"
+"w": "Geoff Bullock (1992)",
+"m": "Geoff Bullock (1992), arr. Ken Young (1993)"
 },
 "SFP|#169": {
 "w": "Gary Oliver (1988)",
-"m": "Gary Oliver (1988). Arr. Pam Stephenson (1993)",
-"c": "© i988 by Integrity's Hosanna! Music, c/o Integrity Music. Inc., P.O. Box 16813. Mobile, AL 36616"
+"m": "Gary Oliver (1988), arr. Pam Stephenson (1993)",
+"c": "© 1988 Integrity's Hosanna! Music"
 },
 "SFP|#171": {
 "w": "Kirk Dearman (1988)",
 "m": "Kirk Dearman (1988), arr. Ken Young (1993)",
-"c": "© 1988 by Scripnare in Song (admin. by Maranantha! Music WASCAP."
+"c": "© 1988 Scripture In Song (admin. by Maranatha! Music)/ASCAP"
 },
 "SFP|#172": {
 "w": "Wayne Romero (1975)",
 "m": "Wayne Romero (1975)",
-"c": "© 19758 by Paragon Music Corp."
+"c": "© 1975 Paragon Music Corp."
 },
 "SFP|#173": {
 "w": "Mack Taunton (1977)",
 "m": "Mack Taunton (1977), arr. Pam Stephenson (1993)",
-"c": "© 1977 by Mack Taunton Music."
+"c": "© 1977 Mack Taunton Music"
 },
 "SFP|#175": {
 "w": "Macon Delavan (1982)",
 "m": "Macon Delavan (1982)",
-"c": "© Copynght 1982, Arr. © 1992 Integrity's Hosanna! Music. c/o Integrity Music, Inc. P.O. Box 16813, Mobile, AL 36616. All Righis Reserved."
+"c": "© 1982, arr. © 1992 Integrity's Hosanna! Music"
 },
 "SFP|#176": {
-"w": "Twila Pans (1985)",
+"w": "Twila Paris (1985)",
 "m": "Twila Paris (1985), arr. Ken Young (1993)"
 },
 "SFP|#179": {
-"w": "Based oa Philippians 2:11, st. 2 by Alton Howard (1992)",
-"m": "Traditional De"
+"w": "Based on Philippians 2:11, st. 2 by Alton Howard (1992)",
+"m": "Traditional"
 },
 "SFP|#180": {
 "w": "Traditional",
-"m": "Traditional, arr. Pam Stephenson Irregular",
-"c": "© 1993 by Howard Publishing. Co.. Inc."
+"m": "Traditional, arr. Pam Stephenson",
+"c": "© 1993 Howard Publishing Co., Inc."
 },
 "SFP|#181": {
 "w": "Carman Licciardello (1983)",
 "m": "Carman Licciardello (1983)",
-"c": "© 1983, Arr. © 1992 Some-O-Dat Music (admin. by Dayspring Music, a div. of WORD, INC.) Ait Rights Reserved."
+"c": "© 1983, arr. © 1992 Some-O-Dat Music (admin. by Dayspring Music, a div. of Word, Inc.)"
 },
 "SFP|#182": {
-"w": "Psalter (1912), St. 4 by Alton Howard (1993)",
-"m": "William P. Sherwin (1877)",
-"c": "© 1993 by Howard Publishing, Co.. Inc."
+"w": "Psalter (1912), st. 4 by Alton Howard (1993)",
+"m": "William F. Sherwin (1877)",
+"c": "© 1993 Howard Publishing Co., Inc."
 },
 "SFP|#183": {
-"w": "Holmes (1548)",
+"w": "Holmes (1848)",
 "m": "Robert H. Earnshaw (1905)"
 },
 "SFP|#185": {
-"w": "J. G, Deck (1883)",
+"w": "J. G. Deck (1883)",
 "m": "Joseph P. Holbrook (1865)"
 },
 "SFP|#186": {
 "w": "Theodore Baker (1927)",
-"m": "Theodore Duboss (1866)"
+"m": "Théodore Dubois (1866)"
 },
 "SFP|#187": {
 "w": "Michael W. Smith and Deborah D. Smith (1982)",
 "m": "Michael W. Smith and Deborah D. Smith (1982)",
-"c": "© 1982 by Meadowegreen Music Co."
+"c": "© 1982 Meadowgreen Music Co."
 },
 "SFP|#188": {
-"w": "Traditional Afmcan American",
-"m": "Traditional Afncan Amencan 9996"
+"w": "Traditional African American",
+"m": "Traditional African American"
 },
 "SFP|#189": {
-"m": "Horano R. Palmer (1874)"
+"m": "Horatio R. Palmer (1874)"
 },
 "SFP|#190": {
 "w": "Anonymous",
-"m": "Jeremiah Ingall’s Chistian Harmony (1805)"
+"m": "Jeremiah Ingalls' Christian Harmony (1805)"
 },
 "SFP|#192": {
 "w": "James Montgomery (1824)"
 },
 "SFP|#193": {
-"w": "Matthew Bndges (1851). St. 2 Godfrey Trtung (1874)",
+"w": "Matthew Bridges (1851), st. 2 Godfrey Thring (1874)",
 "m": "George J. Elvey (1868)"
 },
 "SFP|#194": {
 "w": "Thomas O. Chisholm (1923)",
 "m": "William M. Runyan (1923)",
-"c": "© 1923. © Copyright renewal 1951. Hope Publishing Co.. Owner."
+"c": "© 1923, renewal 1951 Hope Publishing Co."
 },
 "SFP|#195": {
-"w": "Dome Rambo (1980)",
-"m": "Dome Rambo (1980)",
-"c": "© 1980 by John T. Benson Publishing Co /ASCAP."
+"w": "Dottie Rambo (1980)",
+"m": "Dottie Rambo (1980)",
+"c": "© 1980 John T. Benson Publishing Co./ASCAP"
 },
 "SFP|#196": {
-"w": "Chns Christensen (1989)",
-"m": "Chris Christensen (1989)",
-"c": "© Secured."
+"w": "Chris Christensen (1989)",
+"m": "Chris Christensen (1989)"
 },
 "SFP|#197": {
-"w": "Jessic B. Pounds (1893)",
+"w": "Jessie B. Pounds (1893)",
 "m": "James H. Rosecrans, arr. Alton Howard and Pam Stephenson (1993)",
-"c": "© Copynght 1994 by Howard Publishing Co., inc."
+"c": "© 1994 Howard Publishing Co., Inc."
 },
 "SFP|#198": {
 "w": "Dallas Holm (1978)",
 "m": "Dallas Holm (1978), arr. Pam Stephenson (1993)",
-"c": "© 1978 by Dimension Music/Going Home Music/Benson Co."
+"c": "© 1978 Dimension Music / Going Home Music / Benson Co."
 },
 "SFP|#199": {
 "w": "Max Wheeler (1991)",
@@ -676,77 +674,76 @@
 "m": "Ludwig van Beethoven (1824)"
 },
 "SFP|#203": {
-"w": "Melodhe and Dick Tunney (*. 1936)",
-"m": "Meciodic and Dick Tunney (1956)",
-"c": "© 1986 BMG Songs, inc/Pamela Kay Music/Charive Monk Music. Ail Rigris Reserved. Insermationa! Copyright Secured"
+"w": "Melodie and Dick Tunney (1986)",
+"m": "Melodie and Dick Tunney (1986)",
+"c": "© 1986 BMG Songs, Inc. / Pamela Kay Music / Charlie Monk Music"
 },
 "SFP|#204": {
-"c": "© 1942. Renewal 1970 Broadman Press (SESAC)."
+"c": "© 1942, renewal 1970 Broadman Press (SESAC)"
 },
 "SFP|#205": {
-"w": "Revelation $:12, ad. Don Wyrtzen («. 1973)",
-"m": "Doo Wyrtzen tw. 1973) ist",
-"c": "© 1973 by Singspuration."
+"w": "Revelation 5:12, ad. Don Wyrtzen (1973)",
+"m": "Don Wyrtzen (1973)",
+"c": "© 1973 Singspiration"
 },
 "SFP|#206": {
 "w": "Samuel Medley (1789)",
-"m": "Mozan, Arr, Lowell Mason (1836)"
+"m": "Mozart, arr. Lowell Mason (1836)"
 },
 "SFP|#207": {
 "w": "James B. Franklin (1911)",
 "m": "James B. Franklin (1911)"
 },
 "SFP|#208": {
-"w": "Jennctte Threlfali (1873), st. 2 Jeff Redd (1873)",
-"m": "Gesangbuch der Herzogl. Wartemberg (1784)"
+"w": "Jeannette Threlfall (1873)",
+"m": "Gesangbuch der Herzogl. Württemberg (1784)"
 },
 "SFP|#209": {
-"m": "Unknown Irregular"
+"m": "Unknown"
 },
 "SFP|#211": {
 "m": "Greg Nelson and Bob Farrell (1986)"
 },
 "SFP|#212": {
-"w": "Wayne and Cathy Perna (1930)",
-"m": "Wavne and Cathy Perrin (1980), arr Reid Lancaster (1993)",
-"c": "© Secured. Used by Permussion"
+"w": "Wayne and Cathy Perrin (1980)",
+"m": "Wayne and Cathy Perrin (1980), arr. Reid Lancaster (1993)"
 },
 "SFP|#213": {
 "w": "Rory Noland and Greg Ferguson (1989)",
 "m": "Rory Noland and Greg Ferguson (1989), arr. Pam Stephenson (1993)",
-"c": "© 1989 by Maranatha! Music."
+"c": "© 1989 Maranatha! Music"
 },
 "SFP|#214": {
 "w": "John Fischer (1970)",
-"m": "John Fischer (1970). arr. Reid Lancaster (1993)",
-"c": "© 1970 by Songs & Creasions, In Ali Rights Reserved."
+"m": "John Fischer (1970), arr. Reid Lancaster (1993)",
+"c": "© 1970 Songs & Creations, Inc."
 },
 "SFP|#215": {
-"w": "Horano R. Palmer (1874)",
+"w": "Horatio R. Palmer (1874)",
 "m": "Horatio R. Palmer (1874)"
 },
 "SFP|#216": {
-"w": "Charles B. Wycoff (1967)",
-"m": "Charles B. Wycoff (1967)",
-"c": "© 1967 by Tennessee Music and Printing Company/ASCAP in “Voice of Love.”"
+"w": "Charles B. Wycuff (1967)",
+"m": "Charles B. Wycuff (1967)",
+"c": "© 1967 Tennessee Music and Printing Company/ASCAP"
 },
 "SFP|#218": {
 "w": "Joey Holder (1987)",
 "m": "Joey Holder (1987), arr. Pam Stephenson and Ken Young (1993)"
 },
 "SFP|#221": {
-"w": "Naxla Hearn",
-"m": "Nada Hearn",
-"c": "© 1974 by Scripture in Song (admin. by Maranatha! Masic) c/o The Copyright Company, Nashville, TN. Ail Rights Reserved."
+"w": "Naida Hearn",
+"m": "Naida Hearn",
+"c": "© 1974 Scripture In Song (admin. by Maranatha! Music)"
 },
 "SFP|#222": {
-"w": "William J. & Gloria Gaither (1970)",
+"w": "William J. and Gloria Gaither (1970)",
 "m": "William J. Gaither (1970)",
-"c": "© 1970 by William J. Gaither, (ASCAP)."
+"c": "© 1970 William J. Gaither (ASCAP)"
 },
 "SFP|#223": {
-"w": "Carman Licciandelio and William J. Gaither (1983)",
-"m": "Carman Licciardelio and William J. Gaither (1983)"
+"w": "Carman Licciardello and William J. Gaither (1983)",
+"m": "Carman Licciardello and William J. Gaither (1983)"
 },
 "SFP|#224": {
 "w": "Charles Wesley (1739)",
@@ -767,43 +764,43 @@
 "SFP|#228": {
 "w": "Kurt Kaiser (1975)",
 "m": "Kurt Kaiser (1975)",
-"c": "©) Copyright 1975 by Word Music (a div. of WORD, INC.)."
+"c": "© 1975 Word Music (a div. of Word, Inc.)"
 },
 "SFP|#230": {
-"w": "Tillit S. Teddlic fw. 1932)",
+"w": "Tillit S. Teddlie (1932)",
 "m": "Tillit S. Teddlie (1932)"
 },
 "SFP|#231": {
 "w": "Pauline M. Mills, st. 2 Tom Smail (1963)",
 "m": "Pauline M. Mills (1963)",
-"c": "© 1963. 1975 by Fred Bock Music € ompany."
+"c": "© 1963, 1975 Fred Bock Music Company"
 },
 "SFP|#232": {
 "w": "Don Moen (1986)",
 "m": "Don Moen (1986)",
-"c": "© 1986 by Integrity's Hosanna! Music."
+"c": "© 1986 Integrity's Hosanna! Music"
 },
 "SFP|#233": {
 "w": "Charles Wesley (1739)",
-"m": "Carl G. Glaser (1828) Arr. Lowell Mason (1839)"
+"m": "Carl G. Gläser (1828), arr. Lowell Mason (1839)"
 },
 "SFP|#234": {
-"m": "Tradwonal, arr. David Sexton",
-"c": "© 1993 by Howard Publishing. Co., Inc."
+"m": "Traditional, arr. David Sexton",
+"c": "© 1993 Howard Publishing Co., Inc."
 },
 "SFP|#235": {
 "w": "Traditional",
 "m": "Traditional",
-"c": "© 1993 by Howard Publishing, Co. Inc."
+"c": "© 1993 Howard Publishing Co., Inc."
 },
 "SFP|#237": {
 "w": "Jeanie Clattenburg (1977)",
-"m": "Jeanie Clatenburg (1977)"
+"m": "Jeanie Clattenburg (1977)"
 },
 "SFP|#238": {
-"w": "Doug Moody (1954)",
+"w": "Doug Moody (1984)",
 "m": "Doug Moody (1984)",
-"c": "© 1984 C. A. Music (a div. of Christian Artists admin. by Masic Services)."
+"c": "© 1984 C. A. Music (a div. of Christian Artists, admin. by Music Services)"
 },
 "SFP|#239": {
 "w": "David Graham (1980)",
@@ -812,7 +809,7 @@
 "SFP|#240": {
 "w": "Sophie Conty and Naomi Batya (1980)",
 "m": "Ancient Hebrew Folksong, arr. Reid Lancaster (1993)",
-"c": "© 1980 by Maranatha! Music. Ali Rights Reserved."
+"c": "© 1980 Maranatha! Music"
 },
 "SFP|#241": {
 "w": "Homer F. Morris (1911)",
@@ -821,39 +818,39 @@
 "SFP|#242": {
 "w": "Linda Stassen (1974)",
 "m": "Linda Stassen (1974)",
-"c": "© 1974 by Linda Stassen, New Song Ministries."
+"c": "© 1974 Linda Stassen, New Song Ministries"
 },
 "SFP|#243": {
 "w": "Leonard E. Smith, Jr. (1974)",
 "m": "Leonard E. Smith, Jr. (1974)",
-"c": "© 1974, 1978 Leonard E. Smith, Jr/New Jerusalem Music, P.O. Box 225, Ciartsboro, NJ 08020 U.S.A."
+"c": "© 1974, 1978 Leonard E. Smith, Jr. / New Jerusalem Music"
 },
 "SFP|#245": {
 "w": "David Meece (1980)",
-"m": "David Meece iw. 1980) Irregular",
-"c": "© 1980 by Meece Music, admin, by Word Music (a div. of WORD, INC.)"
+"m": "David Meece (1980)",
+"c": "© 1980 Meece Music, admin. by Word Music (a div. of Word, Inc.)"
 },
 "SFP|#246": {
-"w": "Dame! Gardner (1981)",
-"m": "Daniel Gardner (1981). arr. Pam Stephenson (1993)"
+"w": "Daniel Gardner (1981)",
+"m": "Daniel Gardner (1981), arr. Pam Stephenson (1993)"
 },
 "SFP|#247": {
-"c": "© 1986 by River Oaks Music Co/Gaither Music Co/Sandi's Sones Music. River Oaks River admin. by Meadowgrcen Group"
+"c": "© 1986 River Oaks Music Co. / Gaither Music Co. / Sandi's Songs Music, River Oaks admin. by Meadowgreen Group"
 },
 "SFP|#249": {
 "m": "Robert Williams (1817)"
 },
 "SFP|#251": {
-"c": "© 1986 by Integrity's Hosanna! Music, c/o Integrity Music, Inc., PO. Box 16813, Mobile, AL 36616."
+"c": "© 1986 Integrity's Hosanna! Music"
 },
 "SFP|#253": {
 "w": "Lynn Sutter, Brown Bannister, Dawn Rodgers (1980)",
-"m": "Lynn Sutter, Brown Bannister, Dawn Rodgers tw. 1980), arr. Jeff Nelson and Pam Stephenson ¢w. 1993) Irregular",
-"c": "© 1980 by Bug and Bear Music."
+"m": "Lynn Sutter, Brown Bannister, Dawn Rodgers (1980), arr. Jeff Nelson and Pam Stephenson (1993)",
+"c": "© 1980 Bug and Bear Music"
 },
 "SFP|#254": {
 "m": "Jeff Nelson (1993)",
-"c": "© Copyrizhs 1993 by Jeff Nelson"
+"c": "© 1993 Jeff Nelson"
 },
 "SFP|#255": {
 "w": "Lela B. Long"
@@ -862,27 +859,27 @@
 "m": "Rowland H. Prichard (1830)"
 },
 "SFP|#258": {
-"w": "Baxter, Jr. (1926)",
+"w": "J. R. Baxter, Jr. (1926)",
 "m": "Stafford (1926)"
 },
 "SFP|#259": {
-"m": "Benjamine Carr (1826)"
+"m": "Benjamin Carr (1826)"
 },
 "SFP|#261": {
-"m": "Koenig's Harmonischer Liederschatz (1738). Har. Willham H. Havergal (1847)"
+"m": "König's Harmonischer Liederschatz (1738), harm. William H. Havergal (1847)"
 },
 "SFP|#262": {
-"w": "Edmond L. Budry (1884), ur. Richard B. Hoyle (1923)",
-"m": "George Fredenck Hande! ¢w. 1746), descant by Pam Stephenson (1993)",
-"c": "© Copyrieht 1993 by Howard Publishing, Co., Inc. Ali Rights Reserved."
+"w": "Edmond L. Budry (1884), tr. Richard B. Hoyle (1923)",
+"m": "George Frederick Handel (1746), descant by Pam Stephenson (1993)",
+"c": "© 1993 Howard Publishing Co., Inc."
 },
 "SFP|#264": {
-"w": "Traditional ADESTE FIDELES (Retrain only)"
+"w": "Traditional (refrain only)"
 },
 "SFP|#265": {
 "w": "James Greenelsh (1978)",
-"m": "Elizabeth Greenclsh (1978)",
-"c": "© 1978, Arr. © 1992 Integrity’s Hosannc! Music. c/o Integrity Music, Inc., PO. Box 16813. Mobile, AL 36616"
+"m": "Elizabeth Greenelsh (1978)",
+"c": "© 1978, arr. © 1992 Integrity's Hosanna! Music"
 },
 "SFP|#266": {
 "w": "Jack Hayford (1981)",
@@ -891,48 +888,45 @@
 "SFP|#269": {
 "w": "Ken Young (1993)",
 "m": "Ken Young (1993)",
-"c": "© 1993 by Hallal Music. Preston Christian Music, Toddler Tunes (adm. by Word Music Group, c/o Opryland Music Group)."
+"c": "© 1993 Hallal Music, Preston Christian Music, Toddler Tunes"
 },
 "SFP|#270": {
-"m": "Debbye Graafama (1984). arr. Rend Lancaster (1993)",
-"c": "© Copynekt i984 by Iniegnty’s Hosanna! Munc, c/o Integrity Mussc. P.O. Rox 16833, Mobile. AL. 36616"
+"m": "Debbye Graafsma (1984), arr. Reid Lancaster (1993)",
+"c": "© 1984 Integrity's Hosanna! Music"
 },
 "SFP|#271": {
 "w": "Ken Young (1991)",
-"m": "Ken Youngs (1991)"
+"m": "Ken Young (1991)"
 },
 "SFP|#273": {
-"c": "© 1982, Arr. © 1992 Integrity's Hosanna! Music, c/o Integrity Music, Inc. P.O. Box 16813, Mobile, AL 36616."
+"c": "© 1982, arr. © 1992 Integrity's Hosanna! Music"
 },
 "SFP|#274": {
-"w": "Trad:tons!",
-"m": "Tradimonal, arr. David Sexson",
-"c": "© 1993 by Howard Publishing. Co. Inc."
+"w": "Traditional",
+"m": "Traditional, arr. David Sexton",
+"c": "© 1993 Howard Publishing Co., Inc."
 },
 "SFP|#275": {
 "w": "Keith Green (1980)",
-"m": "Kerth Green (1980)"
-},
-"SFP|#276": {
-"c": "© 192) bv Songsperetene Mam /ASCAP All righty ceserved Used dn Porwusmon of The Benson Compare bac."
+"m": "Keith Green (1980)"
 },
 "SFP|#279": {
-"w": "Dottic Rambo (1980)",
-"m": "Joseph Vogels ¢w. 1985), arr. Ken Young (1993)",
-"c": "© 1980 by John T. Benson Publishing, Co/ASCAP."
+"w": "Dottie Rambo (1980)",
+"m": "Joseph Vogels (1985), arr. Ken Young (1993)",
+"c": "© 1980 John T. Benson Publishing Co./ASCAP"
 },
 "SFP|#280": {
 "w": "George W. Doane (1824)",
 "m": "James Walch (1860)"
 },
 "SFP|#282": {
-"w": "Tradinonal OH",
+"w": "Traditional",
 "m": "Will Hill (1921)"
 },
 "SFP|#283": {
 "w": "Tommy Wheeler (1984)",
 "m": "Tommy Wheeler (1984)",
-"c": "© 1984 by Tommy Wheeler in “Gospel Gems”."
+"c": "© 1984 Tommy Wheeler"
 },
 "SFP|#284": {
 "w": "Charles Wesley (1744)",
@@ -940,7 +934,7 @@
 },
 "SFP|#285": {
 "w": "Alton H. Howard (1972)",
-"m": "Alton H. Howard (1972), arr. Ahon H. Howard (1993)"
+"m": "Alton H. Howard (1972), arr. Alton H. Howard (1993)"
 },
 "SFP|#286": {
 "w": "Melody Green (1982)",
@@ -951,26 +945,26 @@
 "m": "Melody Green (1982)"
 },
 "SFP|#288": {
-"w": "17th Cent. German Hyma (1677), Tr. Richard S. Willis (1850)",
-"m": "Old German Aur, arr. Richard S. Willis (1850), descant Akon Howard and Pam Stephenson (1993)",
-"c": "© 1993 by Howard Publishing Co., inc./BML."
+"w": "17th Cent. German Hymn (1677), tr. Richard S. Willis (1850)",
+"m": "Old German Air, arr. Richard S. Willis (1850), descant Alton Howard and Pam Stephenson (1993)",
+"c": "© 1993 Howard Publishing Co., Inc./BMI"
 },
 "SFP|#290": {
 "w": "Graham Kendrick (1988)",
-"c": "© 1988 by Make Way Mastic"
+"c": "© 1988 Make Way Music"
 },
 "SFP|#291": {
 "w": "William Hunter (1859)",
-"m": "Arr. J. H. Stockton (1869)"
+"m": "arr. J. H. Stockton (1869)"
 },
 "SFP|#292": {
 "w": "Babbie Mason (1985)",
-"m": "Babbie Mason (1985), arr. by Ken Young (1993)"
+"m": "Babbie Mason (1985), arr. Ken Young (1993)"
 },
 "SFP|#296": {
 "w": "Bruce Ballinger (1976)",
 "m": "Bruce Ballinger (1976)",
-"c": "© 1976 Sound 1, Inc., 3773 W. 9Sth Street, Leawood. KS 66206."
+"c": "© 1976 Sound III, Inc."
 },
 "SFP|#297": {
 "w": "John of Damascus (8th c.), tr. John M. Neale (1862)",
@@ -978,8 +972,8 @@
 },
 "SFP|#298": {
 "w": "Anne Herring (1974)",
-"m": "Anne Hernng tw. 1974) Irregular",
-"c": "© Copynight 1974 by Latter Rain Music (admin. by The Sparrow Corp.)."
+"m": "Anne Herring (1974)",
+"c": "© 1974 Latter Rain Music (admin. by The Sparrow Corp.)"
 },
 "SFP|#300": {
 "w": "Fanny J. Crosby (1869)",
@@ -987,11 +981,11 @@
 },
 "SFP|#302": {
 "w": "Charles Wesley",
-"m": "John Darwall Inreguiar"
+"m": "John Darwall"
 },
 "SFP|#303": {
-"w": "Robert Grant iw. 1833)",
-"m": "Aur. Joseph Michael Haydn, in William Gardiner’s Sacred Melodies (1815)"
+"w": "Robert Grant (1833)",
+"m": "Attr. Johann Michael Haydn, in William Gardiner's Sacred Melodies (1815)"
 },
 "SFP|#305": {
 "w": "Matthew Bridges (1851). St. 2 Godfrey Thring (1874)",
@@ -999,48 +993,47 @@
 },
 "SFP|#306": {
 "w": "Charles Wesley",
-"m": "Joba Darwall Inegular"
+"m": "John Darwall"
 },
 "SFP|#307": {
-"m": "Joba B. Dykes (1866)"
+"m": "John B. Dykes (1866)"
 },
 "SFP|#308": {
-"w": "Mund (1883)",
-"m": "Edmund S, Lorenz (1883), Descant arr, Alton Howard (1993)",
-"c": "© 1993 by Howard Publishing Co., Inc./BMI"
+"w": "Edmund S. Lorenz (1883)",
+"m": "Edmund S. Lorenz (1883), descant arr. Alton Howard (1993)",
+"c": "© 1993 Howard Publishing Co., Inc./BMI"
 },
 "SFP|#309": {
 "w": "Bob Kilpatrick (1978)",
-"m": "Bod Kilparnck (1978)",
-"c": "© Copvright 1978 br Bob Kilpatrick Music."
+"m": "Bob Kilpatrick (1978)",
+"c": "© 1978 Bob Kilpatrick Music"
 },
 "SFP|#310": {
 "w": "Dennis Jernigan (1989)",
-"m": "Dennis Jermgan (1989), arr. Ken Young (1993)",
-"c": "© Secured."
+"m": "Dennis Jernigan (1989), arr. Ken Young (1993)"
 },
 "SFP|#313": {
 "w": "George Bennard (1913)",
 "m": "George Bennard (1913)"
 },
 "SFP|#314": {
-"w": "Elizabeth Clephane (1872)",
+"w": "Elizabeth C. Clephane (1872)",
 "m": "Frederick C. Maker (1881)"
 },
 "SFP|#315": {
 "w": "Isaac Watts (1707)",
-"m": "Gregorian Chant. arr. Lowell Mason (1824), Descant by Pam Siepnenson (1779)",
-"c": "© Copyrigh: 1993 by Howard Publishing Co.. Inc. Ali Rights Reserved. International Copynent Secured. END OF CROSS MEDLEY"
+"m": "Gregorian Chant, arr. Lowell Mason (1824), descant by Pam Stephenson (1993)",
+"c": "© 1993 Howard Publishing Co., Inc."
 },
 "SFP|#316": {
 "m": "Samuel W. Beazley (1917)"
 },
 "SFP|#317": {
-"w": "Horatius Bonar iw. 1855)",
-"m": "Arr. from Felix Mendelssohn (1833)"
+"w": "Horatius Bonar (1855)",
+"m": "arr. from Felix Mendelssohn (1833)"
 },
 "SFP|#318": {
-"w": "Attr. Bernard of Clairvaux (12th Century), tr. (German) Paul Gerhardt (1656)",
+"w": "Attr. Bernard of Clairvaux (12th century), tr. (German) Paul Gerhardt (1656)",
 "m": "Hans L. Hassler (1601), arr. J. S. Bach (1729)"
 },
 "SFP|#319": {
@@ -1053,26 +1046,26 @@
 },
 "SFP|#321": {
 "w": "James Rowe (1922)",
-"m": "William B. Walbert and Adger M Pace (w. 19225"
+"m": "William B. Walbert and Adger M. Pace (1922)"
 },
 "SFP|#323": {
-"w": "W. Elmo Mercer iw. 1958)",
+"w": "W. Elmo Mercer (1958)",
 "m": "W. Elmo Mercer (1958)",
-"c": "© Copynght 1958 by John T. Benson. Jr."
+"c": "© 1958 John T. Benson, Jr"
 },
 "SFP|#324": {
-"w": "Isaac Watts (1707). refrain - Ralph E. Hudson (1885)",
-"m": "Ralph E. Hudson (# 1885)"
+"w": "Isaac Watts (1707), refrain Ralph E. Hudson (1885)",
+"m": "Ralph E. Hudson (1885)"
 },
 "SFP|#325": {
-"w": "Dennis Loewen (1980), st 3 Pam Stephenson (1993)",
+"w": "Dennis Loewen (1980), st. 3 Pam Stephenson (1993)",
 "m": "Dennis Loewen (1980), arr. Pam Stephenson (1993)",
-"c": "© 1980 by John T. Benson Publishing Co."
+"c": "© 1980 John T. Benson Publishing Co."
 },
 "SFP|#327": {
 "w": "Stephen R. Adams (1971)",
 "m": "Stephen R. Adams (1971), arr. Lyndell Leatherman (1992)",
-"c": "© 1971 by Pilot Powt Music (ASCAP). Box 419527. Kansas Cuy, MO 64/41."
+"c": "© 1971 Pilot Point Music (ASCAP)"
 },
 "SFP|#328": {
 "m": "William G. Ovens (1931)"
@@ -1080,22 +1073,22 @@
 "SFP|#329": {
 "w": "Marvin P. Dalton (1948)",
 "m": "Marvin P. Dalton (1948)",
-"c": "© 1948, renewed 1975 by Stamps Quartet Music Company/SESAC."
+"c": "© 1948, renewed 1975 Stamps Quartet Music Company/SESAC"
 },
 "SFP|#331": {
 "w": "Avis Burgeson Christiansen (1921)",
 "m": "Harry Dixon Loes (1921)",
-"c": "© 1949 by John T. Benson Publishing Company/ASCAP. All Righis Reserved."
+"c": "© 1949 John T. Benson Publishing Company/ASCAP"
 },
 "SFP|#332": {
 "w": "Jennie Evelyn Hussey (alt. 1921)",
 "m": "William J. Kirkpatrick (1921)",
-"c": "© 1921, renewal 1949 by Hope Publishing Co., Carol Stream, IL 60188"
+"c": "© 1921, renewal 1949 Hope Publishing Co."
 },
 "SFP|#333": {
-"w": "Margaret J. Harris I",
-"m": "Margaret J. Harris, opvonal ending Alton Howard (1993)",
-"c": "© 1993 by Howard Publishing Co.. Inc"
+"w": "Margaret J. Harris",
+"m": "Margaret J. Harris, optional ending Alton Howard (1993)",
+"c": "© 1993 Howard Publishing Co., Inc."
 },
 "SFP|#334": {
 "w": "William B. Tappan (1822)",
@@ -1106,28 +1099,28 @@
 "m": "Este’s Psalter (1592)"
 },
 "SFP|#336": {
-"w": "Lydia Baxter, Alt. (1872)",
+"w": "Lydia Baxter, alt. (1872)",
 "m": "Silas J. Vail (1872)"
 },
 "SFP|#337": {
-"w": "Phillip P Bliss (1875)",
-"m": "Phillip P. Bliss (1875)"
+"w": "Philip P. Bliss (1875)",
+"m": "Philip P. Bliss (1875)"
 },
 "SFP|#338": {
-"w": "C.F.G., Arr. Lizze Dearmond (1886)"
+"w": "C. F. G., arr. Lizzie DeArmond (1886)"
 },
 "SFP|#340": {
 "w": "Alton Howard (1971)",
 "m": "Alton Howard (1971)",
-"c": "© 1977 by Howard Publishing, Co., Inc. BMI."
+"c": "© 1977 Howard Publishing Co., Inc./BMI"
 },
 "SFP|#341": {
 "w": "Ken Young (1993)",
 "m": "Ken Young (1993)",
-"c": "© 1993 by Hallal Music, P - Irregular"
+"c": "© 1993 Hallal Music, Preston Christian Music, Toddler Tunes"
 },
 "SFP|#342": {
-"w": "Anne Richter (1834) alt John H. Gumey (1851)",
+"w": "Anne Richter (1834), alt. John H. Gurney (1851)",
 "m": "Knowles Shaw (1877)"
 },
 "SFP|#344": {
@@ -1135,32 +1128,32 @@
 "m": "Robert Lowry (1874)"
 },
 "SFP|#345": {
-"w": "Charles Weskey (1739)",
-"m": "l4th Century Air, Revised in Waish's Lyra Davidica 7474.D"
+"w": "Charles Wesley (1739)",
+"m": "14th Century Air, revised in Walsh's Lyra Davidica"
 },
 "SFP|#346": {
-"w": "Ackley (1933)",
-"m": "Ackley (1933)",
-"c": "© 1933 by Homer A. Rodcheaver. Renewed 1961 by the Rodeheaver Co. (A Div. of Word. Inc.)."
+"w": "Alfred H. Ackley (1933)",
+"m": "Alfred H. Ackley (1933)",
+"c": "© 1933 Homer A. Rodeheaver, renewed 1961 The Rodeheaver Co. (a div. of Word, Inc.)"
 },
 "SFP|#348": {
 "w": "Owen Perry (1993)",
 "m": "Owen Perry (1993), arr. John Hollis (1993)",
-"c": "© 1993 by Owen Perry"
+"c": "© 1993 Owen Perry"
 },
 "SFP|#349": {
-"w": "Ray Overholi (1959)",
+"w": "Ray Overholt (1959)",
 "m": "Ray Overholt (1959)",
-"c": "© 1959 by Lillenas Publishing Company."
+"c": "© 1959 Lillenas Publishing Company"
 },
 "SFP|#350": {
 "w": "John R. Wreford (1837)",
 "m": "Phoebe Palmer Knapp (1908)"
 },
 "SFP|#351": {
-"w": "Baxter. Jr. (1926)",
+"w": "J. R. Baxter, Jr. (1926)",
 "m": "Virgil O. Stamps (1926)",
-"c": "© 1926 by Samp Baxter Music/BMI."
+"c": "© 1926 Stamps-Baxter Music/BMI"
 },
 "SFP|#352": {
 "w": "John S. B. Monsell (1863)",
@@ -1177,107 +1170,106 @@
 "SFP|#356": {
 "w": "Alton H. Howard (1977)",
 "m": "Alton H. Howard (1977)",
-"c": "© 1977 by Howard Publishing, Co.. Inc."
+"c": "© 1977 Howard Publishing Co., Inc."
 },
 "SFP|#357": {
 "w": "William J. and Gloria Gaither (1970)",
 "m": "William J. Gaither (1970)",
-"c": "© 1970 by William J. Garther (ASCAP)."
+"c": "© 1970 William J. Gaither (ASCAP)"
 },
 "SFP|#358": {
-"w": "Gloria Gaither, William J, Gaither (1973)",
+"w": "Gloria Gaither, William J. Gaither (1973)",
 "m": "William J. Gaither (1973)",
-"c": "© 1973 by William J. Gaither."
+"c": "© 1973 William J. Gaither"
 },
 "SFP|#359": {
 "w": "Tommy Wheeler (1970)",
 "m": "Tommy Wheeler (1970)",
-"c": "© 1970 by Tommy Wheeler."
+"c": "© 1970 Tommy Wheeler"
 },
 "SFP|#360": {
-"w": "James Montgomery (w. 1825",
+"w": "James Montgomery (1825)",
 "m": "Richard Redhead (1853)"
 },
 "SFP|#361": {
 "w": "Carrie E. Breck (1899)",
-"m": "Grant Colfax Tullar (w, 1899"
+"m": "Grant Colfax Tullar (1899)"
 },
 "SFP|#363": {
 "w": "Chris Eaton and Amy Grant (1992)",
-"m": "Chns Eaton and Amy Grant (1992). arr Ken Young (1993)",
-"c": "© 1992 by Clouseau Musee Lid. (PRS¥Age to Age Music. Inc. (ASCAP) Admin. bv Reunion Music Group, Inc."
+"m": "Chris Eaton and Amy Grant (1992), arr. Ken Young (1993)",
+"c": "© 1992 Clouseau Music Ltd. (PRS) / Age to Age Music, Inc. (ASCAP), admin. by Reunion Music Group, Inc."
 },
 "SFP|#364": {
-"m": "Bryan Jeffery Leech (1984), arr. Ken Young (« 1993)",
-"c": "© 1984, 1987 by Fred Bock Music Company."
+"m": "Bryan Jeffery Leech (1984), arr. Ken Young (1993)",
+"c": "© 1984, 1987 Fred Bock Music Company"
 },
 "SFP|#365": {
 "w": "Twila Paris (1991)",
-"m": "Twila Paris (1991). arr. Ken Young (1993)"
+"m": "Twila Paris (1991), arr. Ken Young (1993)"
 },
 "SFP|#366": {
-"w": "George Rawson (*. 1857)",
-"m": "From Arther H. Troyte’s Cham (1860)"
+"w": "George Rawson (1857)",
+"m": "From Arthur H. Troyte's Chant (1860)"
 },
 "SFP|#367": {
 "w": "Marijohn Wilkin (1975)",
-"m": "Marijohn Wilkin (1975)",
-"c": "© Secured. Used bn"
+"m": "Marijohn Wilkin (1975)"
 },
 "SFP|#369": {
-"w": "William J. & Glona Gaither (1976)",
-"c": "© 1976 by William J. Gaither."
+"w": "William J. and Gloria Gaither (1976)",
+"c": "© 1976 William J. Gaither"
 },
 "SFP|#371": {
 "w": "Charles Wesley (1738)",
 "m": "Thomas Campbell (1825)"
 },
 "SFP|#372": {
-"c": "© 1964 Broadman Press (SESAC)."
+"c": "© 1964 Broadman Press (SESAC)"
 },
 "SFP|#373": {
-"w": "Dale Oldham. Gloria and William J. Gaither (1968)",
+"w": "Dale Oldham, Gloria and William J. Gaither (1968)",
 "m": "William J. Gaither (1968)",
-"c": "© 1968 by William J. Gaither (ASCAP). Ail Rights Reserved. International C. opyright Secured."
+"c": "© 1968 William J. Gaither (ASCAP)"
 },
 "SFP|#374": {
 "w": "William Cowper (1771)",
 "m": "Traditional American Melody, arr. Lowell Mason (1830)",
-"c": "© 1994 by Howard Publishing Co.. Inc."
+"c": "© 1994 Howard Publishing Co., Inc."
 },
 "SFP|#375": {
 "w": "Tillit S. Teddlie (1938)",
-"m": "Tilht S. Teddlie (1938)"
+"m": "Tillit S. Teddlie (1938)"
 },
 "SFP|#376": {
-"w": "American Folk Hymn HE PAID A",
+"w": "American Folk Hymn",
 "m": "American Folk Melody, arr. Pam Stephenson (1992)",
-"c": "© 1993 by Howard Publishing Co., Inc."
+"c": "© 1993 Howard Publishing Co., Inc."
 },
 "SFP|#377": {
-"w": "Donna Douylas and Pam Thumb (1990)",
-"m": "Donna Douglas and Pam Thumb (1990), arr Ken Young (1993)"
+"w": "Donna Douglas and Pam Thum (1990)",
+"m": "Donna Douglas and Pam Thum (1990), arr. Ken Young (1993)"
 },
 "SFP|#379": {
-"w": "Dottic Rambo (1969)",
-"m": "Dottic Rambo (1969)"
+"w": "Dottie Rambo (1969)",
+"m": "Dottie Rambo (1969)"
 },
 "SFP|#381": {
 "w": "William R. Newell (1895)",
-"m": "Towner iw. 1895) Irregular"
+"m": "Daniel B. Towner (1895)"
 },
 "SFP|#382": {
-"w": "5.G. Dailey (1892)",
-"m": "J.G. Dailey (1892)"
+"w": "J. G. Dailey (1892)",
+"m": "J. G. Dailey (1892)"
 },
 "SFP|#383": {
 "w": "Fanny J. Crosby (1869)",
 "m": "William H. Doane (1869)"
 },
 "SFP|#385": {
-"w": "Kathleen Twomey, Fred White. Robert St. Clair and Elaine Rivers (1953)",
+"w": "Kathleen Twomey, Fred White, Robert St. Clair and Elaine Rivers (1953)",
 "m": "Kathleen Twomey, Fred White, Robert St. Clair and Elaine Rivers (1953)",
-"c": "© 1953 by Unichappell Music. Inc. C opyright renewed."
+"c": "© 1953 Unichappell Music, Inc., copyright renewed"
 },
 "SFP|#386": {
 "w": "Showalter’s Song Land Messenger No. 2 (1898)"
@@ -1295,32 +1287,32 @@
 "m": "Thomas Hastings (1830)"
 },
 "SFP|#391": {
-"w": "HYMNS POR THE YOUNG Dorothy A. Thrupp (1836)",
+"w": "Dorothy A. Thrupp (1836)",
 "m": "William B. Bradbury (1859)"
 },
 "SFP|#392": {
 "m": "Ira D. Sankey (1891)"
 },
 "SFP|#393": {
-"w": "Psaim 23",
-"m": "Jessie S. Irvine (1871). arr. Francis Rous (1646), Alt Scottish Psatter (1650)"
+"w": "Psalm 23",
+"m": "Jessie S. Irvine (1871), Francis Rous (1646), alt. Scottish Psalter (1650)"
 },
 "SFP|#394": {
-"w": "Al Langdon (1963), st. 2 ~ P. J. Zondervan (1963)",
+"w": "Al Langdon (1963), st. 2 P. J. Zondervan (1963)",
 "m": "Al Langdon (1963)",
-"c": "© 1963 by Sinespiration, Inc."
+"c": "© 1963 Singspiration, Inc."
 },
 "SFP|#395": {
 "w": "Ira F. Stanphill (1953)",
-"m": "Iea F. Stanphill (1953)",
-"c": "© 1953 by Singspiration Music/ASCAP."
+"m": "Ira F. Stanphill (1953)",
+"c": "© 1953 Singspiration Music/ASCAP"
 },
 "SFP|#396": {
 "w": "Johnson Oatman, Jr. (1895)",
-"m": "Geo. C. Hugg (1895)"
+"m": "George C. Hugg (1895)"
 },
 "SFP|#397": {
-"w": "John Filerton (1870)",
+"w": "John Ellerton (1870)",
 "m": "Clement C. Scholefield (1874)"
 },
 "SFP|#399": {
@@ -1329,35 +1321,35 @@
 },
 "SFP|#400": {
 "m": "Alton H. Howard (1973)",
-"c": "© 1973 by Alton H. Howard/BMI. All! Rights Reserved."
+"c": "© 1973 Alton H. Howard/BMI"
 },
 "SFP|#403": {
-"w": "Baxter, Jr. (1929)",
-"m": "W, Allen Sims (1929)"
+"w": "J. R. Baxter, Jr. (1929)",
+"m": "W. Allen Sims (1929)"
 },
 "SFP|#405": {
 "w": "C. Austin Miles (1908)",
-"m": "C, Austin Miles (1908)"
+"m": "C. Austin Miles (1908)"
 },
 "SFP|#406": {
-"w": "Amercian Folk Song LVL nan",
-"m": "Amercian Folk Song, arr. Mosie Lister"
+"w": "American Folk Song",
+"m": "American Folk Song, arr. Mosie Lister"
 },
 "SFP|#408": {
-"w": "R. Maines Rawls (1963)",
+"w": "R. Maines Rawls (1968)",
 "m": "R. Maines Rawls (1968)",
-"c": "© 1968 by Broadman Press."
+"c": "© 1968 Broadman Press"
 },
 "SFP|#409": {
 "w": "Frank M. Davis (1882)",
 "m": "Frank M. Davis (1882)"
 },
 "SFP|#410": {
-"w": "Gilmore (1862)",
-"m": "Wm. B. Bradbury (1864)"
+"w": "Joseph H. Gilmore (1862)",
+"m": "William B. Bradbury (1864)"
 },
 "SFP|#411": {
-"w": "Emest W. Shurtleff, alt. (1887)",
+"w": "Ernest W. Shurtleff, alt. (1887)",
 "m": "Henry Smart (1835)"
 },
 "SFP|#412": {
@@ -1367,65 +1359,65 @@
 "SFP|#413": {
 "w": "Ken Shackelford (1992)",
 "m": "Ken Shackelford (1992)",
-"c": "© 1992 by Aspirations Publishing, 111 Pecan Valley, Sherwood. AR 72120."
+"c": "© 1992 Aspirations Publishing"
 },
 "SFP|#414": {
-"w": "Jessic Brown Pounds (1887)",
-"m": "Towner PLIL1121.«/REFRAIN"
+"w": "Jessie Brown Pounds (1887)",
+"m": "Daniel B. Towner"
 },
 "SFP|#415": {
 "w": "W. Elmo Mercer (1953)",
 "m": "W. Elmo Mercer (1953)"
 },
 "SFP|#416": {
-"m": "Asa B. Everett (w. 187)) 9494. w/REFRAIN"
+"m": "Asa B. Everett (1871)"
 },
 "SFP|#417": {
-"w": "William A. Ogden iw. 1885",
-"m": "Witham A. Ogden iw 1885 10."
+"w": "William A. Ogden (1885)",
+"m": "William A. Ogden (1885)"
 },
 "SFP|#418": {
-"m": "Robert Jackson (1894). descant - Pam Stephenson (1993)",
-"c": "© 1993 by Howard Publishing Co., inc."
+"m": "Robert Jackson (1894), descant Pam Stephenson (1993)",
+"c": "© 1993 Howard Publishing Co., Inc."
 },
 "SFP|#420": {
 "w": "J. Edwin Orr (1936)"
 },
 "SFP|#421": {
-"w": "Dons Akers (1962)",
+"w": "Doris Akers (1962)",
 "m": "Doris Akers (1962)",
-"c": "© 1962 by Manna Music. Inc. All Rizhts Reserved."
+"c": "© 1962 Manna Music, Inc."
 },
 "SFP|#422": {
 "w": "Daniel Iverson (1935)",
 "m": "Daniel Iverson (1935)",
-"c": "© 1963. Moody Bible Institute of Chicago."
+"c": "© 1963 Moody Bible Institute of Chicago"
 },
 "SFP|#423": {
-"w": "Samuc! Longfellow (1864)"
+"w": "Samuel Longfellow (1864)"
 },
 "SFP|#424": {
 "w": "Stephen R. Adams (1973)",
 "m": "Stephen R. Adams (1973)",
-"c": "© 1973 by Steve Adams Music."
+"c": "© 1973 Steve Adams Music"
 },
 "SFP|#425": {
 "w": "Stephen R. Adams (1973)",
-"m": "Stephen R. Adarns (1973)",
-"c": "© 1973 by Steve Adams Music. Ail Rights Reserved"
+"m": "Stephen R. Adams (1973)",
+"c": "© 1973 Steve Adams Music"
 },
 "SFP|#426": {
 "w": "Dottie Rambo and David Huntsinger (1977)",
-"m": "Dome Rambo and David Huntunger (1977)",
-"c": "© 1977 by John T. Benson Publishing Co. and Heartwarming Music Co."
+"m": "Dottie Rambo and David Huntsinger (1977)",
+"c": "© 1977 John T. Benson Publishing Co. and Heartwarming Music Co."
 },
 "SFP|#428": {
 "w": "Andrew Reed (1817)",
 "m": "Louis M. Gottschalk (1854), arr. Edwin P. Parker (1858)"
 },
 "SFP|#429": {
-"w": "Chisholm (1897)",
-"m": "William J. Kerkpatrick (w. 1897"
+"w": "Thomas O. Chisholm (1897)",
+"m": "William J. Kirkpatrick (1897)"
 },
 "SFP|#431": {
 "w": "Mary Artemisia Lathbury (1877)",
@@ -1433,76 +1425,76 @@
 },
 "SFP|#432": {
 "w": "Isaac Watts (1719)",
-"m": "attr. Ludwig van Beethoven CM"
+"m": "attr. Ludwig van Beethoven"
 },
 "SFP|#433": {
 "w": "John Burton (1803)",
-"m": "Witham B. Bradbury (1858)"
+"m": "William B. Bradbury (1858)"
 },
 "SFP|#434": {
 "w": "Psalm 11:1",
-"m": "Kea Young (1989)",
-"c": "© i989 by Hallal Music, Preston Christian Masic, Toddler Tunes. Exclusive admin. bw LCS Music Group."
+"m": "Ken Young (1989)",
+"c": "© 1989 Hallal Music, Preston Christian Music, Toddler Tunes, admin. by LCS Music Group"
 },
 "SFP|#435": {
-"m": "Lynn Baird Irregular",
-"c": "© 1983, 1988 by Integrity's Hosanna! Music, All Rights Re served."
+"m": "Lynn Baird",
+"c": "© 1983, 1988 Integrity's Hosanna! Music"
 },
 "SFP|#436": {
-"w": "Stephen Bray, Dom Moen, Martin Nystrom (1989)",
+"w": "Stephen Bray, Don Moen, Martin Nystrom (1989)",
 "m": "Stephen Bray, Don Moen, Martin Nystrom (1989)"
 },
 "SFP|#437": {
 "m": "Traditional, arr. Reid Lancaster (1993)",
-"c": "© 1993 by Howard Publishing Co., Inc."
+"c": "© 1993 Howard Publishing Co., Inc."
 },
 "SFP|#438": {
 "w": "Ken Young (1991)",
 "m": "Ken Young (1991)",
-"c": "© 1997 by Hallal Music, Preston Christian Music Toddler Tur J epee:"
+"c": "© 1991 Hallal Music, Preston Christian Music, Toddler Tunes"
 },
 "SFP|#439": {
 "w": "Kirk Dearman (1984)",
-"m": "Kirk Dearman iw. 1984) irregular",
-"c": "© 1984 by Celebrant Music, P.O. Box 271, Visalia, CA 93279."
+"m": "Kirk Dearman (1984)",
+"c": "© 1984 Celebrant Music"
 },
 "SFP|#440": {
 "w": "Psalm 34:1-3",
-"c": "© 1988 by Hallal Music, Preston Christian Music, Toddler Tunes. Exclusive admin by LCS Music Group, 6301 N O'Connor Rd, Irving, TX."
+"c": "© 1988 Hallal Music, Preston Christian Music, Toddler Tunes, admin. by LCS Music Group"
 },
 "SFP|#441": {
 "w": "Michael Ledner (1981)",
-"m": "Michacl Ledner (1981). arr. Tom Fetike (1981)"
+"m": "Michael Ledner (1981), arr. Tom Fettke (1981)"
 },
 "SFP|#442": {
-"w": "James H. Filmore"
+"w": "James H. Fillmore"
 },
 "SFP|#443": {
 "w": "John Fawcett (1782), arr. L. O. Sanderson (1935)",
-"m": "Sanderson (1935)"
+"m": "L. O. Sanderson (1935)"
 },
 "SFP|#444": {
-"w": "Traditional. adapted from Psalm 137 BY THE RIV",
-"m": "Traditional. arr. David Sexton (1993)",
-"c": "© Copyrieht 1993 by Howard Publishing, Co.. Inc. All Righty Reserved"
+"w": "Traditional, adapted from Psalm 137",
+"m": "Traditional, arr. David Sexton (1993)",
+"c": "© 1993 Howard Publishing Co., Inc."
 },
 "SFP|#445": {
 "w": "Psalm 130; Psalter (1912)",
 "m": "Charles H. Purday (1860)"
 },
 "SFP|#446": {
-"w": "Traditional. adapted from Deuteronomy 6:4-5",
-"m": "Tradinonal. arr. David Sexton (1993)",
-"c": "© 1993 by Howard Publishing, Co., Inc."
+"w": "Traditional, adapted from Deuteronomy 6:4-5",
+"m": "Traditional, arr. David Sexton (1993)",
+"c": "© 1993 Howard Publishing Co., Inc."
 },
 "SFP|#447": {
 "m": "Lorraine Sonnenberg (1972)",
-"c": "© 1972 Dawn Treader Music/SESAC (a div. of Star Song Communications) admin. by Gaither Copyright Management."
+"c": "© 1972 Dawn Treader Music/SESAC (a div. of Star Song Communications), admin. by Gaither Copyright Management"
 },
 "SFP|#448": {
-"w": "Janice Detweiler TUE CDC A TOOT ersenas carne",
-"m": "Janice Detweiler, Tenor Line Arr. by Peggy West (1993)",
-"c": "© 1973 by Maranatha! Music. Ail Rights Reserved."
+"w": "Janice Detweiler",
+"m": "Janice Detweiler, tenor line arr. by Peggy West (1993)",
+"c": "© 1973 Maranatha! Music"
 },
 "SFP|#449": {
 "w": "Amy Grant (1984)",
@@ -1512,52 +1504,52 @@
 "m": "Edmund S. Lorenz (1883)"
 },
 "SFP|#452": {
-"w": "R. Kelso Carte .",
+"w": "R. Kelso Carter (1886)",
 "m": "R. Kelso Carter (1886)"
 },
 "SFP|#453": {
 "w": "James Rowe (1912)",
-"c": "© 1993 by Howard Publishing Co. Inc"
+"c": "© 1993 Howard Publishing Co., Inc."
 },
 "SFP|#454": {
-"w": "Toplady (1776)",
+"w": "Augustus M. Toplady (1776)",
 "m": "Thomas Hastings (1830), descant by Pam Stephenson (1993)",
-"c": "© 1993 by Howard Publishing. Co., Inc."
+"c": "© 1993 Howard Publishing Co., Inc."
 },
 "SFP|#455": {
 "w": "Alton H. Howard (1977)",
 "m": "Alton H. Howard (1977)",
-"c": "© 1977 by Howard Publishing, Co.. Inc."
+"c": "© 1977 Howard Publishing Co., Inc."
 },
 "SFP|#456": {
-"m": "Akon Howard (1973), arr. P. West (1973)",
-"c": "© 1973 by Alton Howard/BM1."
+"m": "Alton Howard (1973), arr. P. West (1973)",
+"c": "© 1973 Alton Howard/BMI"
 },
 "SFP|#457": {
-"w": "Rippon Sclection of Hymns (1787)",
-"m": "Funks Geauine Church Music (1832)"
+"w": "Rippon's Selection of Hymns (1787)",
+"m": "Funk's Genuine Church Music (1832)"
 },
 "SFP|#458": {
-"m": "S. A Ganus (1916)"
+"m": "S. A. Ganus (1916)"
 },
 "SFP|#460": {
 "w": "Alton H. Howard (1971)",
 "m": "Alton H. Howard (1971)",
-"c": "© 1971 by Howard Publishing, Co., Inc./BML"
+"c": "© 1971 Howard Publishing Co., Inc./BMI"
 },
 "SFP|#461": {
-"w": "Civilla D. Mann (1904)",
-"m": "W. Suliman Martin (1904)"
+"w": "Civilla D. Martin (1904)",
+"m": "W. Stillman Martin (1904)"
 },
 "SFP|#463": {
-"w": "Ira Stanpill (1950)",
-"m": "Ira Stanpill (1950)",
-"c": "© 1950 by Singspiration Music/ASCAP."
+"w": "Ira Stanphill (1950)",
+"m": "Ira Stanphill (1950)",
+"c": "© 1950 Singspiration Music/ASCAP"
 },
 "SFP|#464": {
 "w": "William J. Gaither and Gloria Gaither (1971)",
 "m": "William J. Gaither (1971)",
-"c": "© Copynght 1971 by William J. Gaither ASCAP."
+"c": "© 1971 William J. Gaither (ASCAP)"
 },
 "SFP|#465": {
 "w": "Fred A. Fillmore (1917)",
@@ -1568,24 +1560,24 @@
 "m": "John A. Hultman (1910)"
 },
 "SFP|#467": {
-"w": "Priscilla J. Qwens tw. 1875)",
-"m": "William J. Kuirkpawrck (1582)"
+"w": "Priscilla J. Owens (1882)",
+"m": "William J. Kirkpatrick (1882)"
 },
 "SFP|#469": {
 "w": "John H. Yates (1891)",
 "m": "Ira D. Sankey (1891)"
 },
 "SFP|#470": {
-"w": "Bartlet: (1939)",
-"m": "Bartlett (1939)",
-"c": "© 1939 by EM. Barileu. © 1967 by Mrs. E. M. Bartlett, renewal. Assigned to Albert E. Brumley & Sons."
+"w": "E. M. Bartlett (1939)",
+"m": "E. M. Bartlett (1939)",
+"c": "© 1939 E. M. Bartlett, © 1967 Mrs. E. M. Bartlett, renewal, assigned to Albert E. Brumley & Sons"
 },
 "SFP|#471": {
 "w": "Elizabeth Bacon",
-"m": "Elizabeth Bacon. arr. Reed Lancaster (1993)"
+"m": "Elizabeth Bacon, arr. Reid Lancaster (1993)"
 },
 "SFP|#472": {
-"w": "Vernon J. Charlesworth iw. 1880). arr Ira D. Sankey (w 1885S)",
+"w": "Vernon J. Charlesworth (1880), arr. Ira D. Sankey (1885)",
 "m": "Ira D. Sankey (1885)"
 },
 "SFP|#473": {
@@ -1596,11 +1588,11 @@
 "c": "© 1974 Sweet Publishing Co."
 },
 "SFP|#475": {
-"w": "Flisha A. Hoffman (1875)",
+"w": "Elisha A. Hoffman (1878)",
 "m": "John H. Stockton (1878)"
 },
 "SFP|#478": {
-"w": "Lelia N. Morris (1893)",
+"w": "Lelia N. Morris (1898)",
 "m": "Lelia N. Morris (1898)"
 },
 "SFP|#479": {
@@ -1608,31 +1600,31 @@
 "m": "George T. Caldbeck (1877)"
 },
 "SFP|#481": {
-"w": "S.J. Henderson (1903)",
+"w": "S. J. Henderson (1903)",
 "m": "Daniel B. Towner (1903), arr. Alton H. Howard (1993)",
-"c": "© 1994 by Howard Publishing Co.. Inc"
+"c": "© 1994 Howard Publishing Co., Inc."
 },
 "SFP|#482": {
-"w": "Henderson (1903)",
-"m": "Daniel B. Towner (1903), arr, Alton H. Howard (1993)",
-"c": "© 1994 by Howard Publishing Co.. Inc"
+"w": "S. J. Henderson (1903)",
+"m": "Daniel B. Towner (1903), arr. Alton H. Howard (1993)",
+"c": "© 1994 Howard Publishing Co., Inc."
 },
 "SFP|#483": {
 "w": "Frances R. Havergal (1871)",
-"m": "Tullius C. O\" Kane (1871)"
+"m": "Tullius C. O'Kane (1871)"
 },
 "SFP|#484": {
 "w": "Dennis L. Jernigan (1990)",
-"c": "© 1990 Shepherd's Heart Music."
+"c": "© 1990 Shepherd's Heart Music"
 },
 "SFP|#485": {
-"w": "Fanay J. Crosby (1878)",
-"m": "Joha R. Sweney (1878)"
+"w": "Fanny J. Crosby (1878)",
+"m": "John R. Sweney (1878)"
 },
 "SFP|#486": {
-"w": "Akon H. Howard (1971)",
+"w": "Alton H. Howard (1971)",
 "m": "Alton H. Howard (1971)",
-"c": "© 1971 by Alton H. Howard in “Songs Of The Church”."
+"c": "© 1971 Alton H. Howard"
 },
 "SFP|#488": {
 "w": "Oswald J. Smith (1914)",
@@ -1646,41 +1638,41 @@
 "w": "Edwin O. Excell (1885)"
 },
 "SFP|#492": {
-"w": "T.O. Chisholm (1905)"
+"w": "T. O. Chisholm (1905)"
 },
 "SFP|#493": {
-"w": "Stuar Hamblen (1950)",
-"m": "Swart Hamblen (1950)",
-"c": "© 1950 by Music Corporation of America, Inc."
+"w": "Stuart Hamblen (1950)",
+"m": "Stuart Hamblen (1950)",
+"c": "© 1950 Music Corporation of America, Inc."
 },
 "SFP|#494": {
-"w": "Phillip Doddridge (1755)",
-"m": "Edward F. Rinsbault (1854)"
+"w": "Philip Doddridge (1755)",
+"m": "Edward F. Rimbault (1854)"
 },
 "SFP|#495": {
-"w": "Phillip P. Bliss (1873)",
-"m": "Phollip P. Bliss ow. 1873) irregular!"
+"w": "Philip P. Bliss (1873)",
+"m": "Philip P. Bliss (1873)"
 },
 "SFP|#496": {
 "w": "James M. Gray (1903)",
-"m": "William Owen iw. 1852)"
+"m": "William Owen (1852)"
 },
 "SFP|#497": {
 "w": "Alice Hawthorne (1868)",
-"m": "Septimus Winner (1868), arr. Alton H. Howard/BMI (1971)",
-"c": "© Arr. Copyright 1971 by Howard Publishing Co. in “Songs of The Church”."
+"m": "Septimus Winner (1868), arr. Alton H. Howard (1971)",
+"c": "Arr. © 1971 Howard Publishing Co."
 },
 "SFP|#498": {
-"w": "Eliza Sherman (w IS80) CHKIS!I",
+"w": "Eliza Sherman (1880)",
 "m": "James H. Fillmore (1880)"
 },
 "SFP|#499": {
 "w": "Will M. Ramsey (1932)",
-"c": "© 1932, Renewel © 1960 by Sinespiration Music/ASCAP. All Righis Reserved."
+"c": "© 1932, renewal © 1960 Singspiration Music/ASCAP"
 },
 "SFP|#500": {
 "w": "Phoebe Cary (1852)",
-"m": "Issac B. Woodbury (w- 1850)"
+"m": "Isaac B. Woodbury (1850)"
 },
 "SFP|#501": {
 "w": "Fanny J. Crosby (1876)"
@@ -1691,37 +1683,37 @@
 },
 "SFP|#503": {
 "w": "James Rowe (1913)",
-"m": "Bently D. Ackley (1913)"
+"m": "Bentley D. Ackley (1913)"
 },
 "SFP|#504": {
 "w": "Charles H. Gabriel (1905)",
 "m": "Charles H. Gabriel (1905)"
 },
 "SFP|#506": {
-"w": "CF. Weigle (1932)",
-"m": "CF. Weigle (1932)",
-"c": "© 1932 by Singspiranion Music/ASCAP. Renewed ! O60. Ail rights reserved. The Benson Co., Inc"
+"w": "C. F. Weigle (1932)",
+"m": "C. F. Weigle (1932)",
+"c": "© 1932 Singspiration Music/ASCAP, renewed 1960, The Benson Co., Inc."
 },
 "SFP|#507": {
 "w": "Frank E. Graeff (1901)",
-"m": "J. Leacoln Hall fw. 1901) Irregular"
+"m": "J. Lincoln Hall (1901)"
 },
 "SFP|#508": {
-"w": "Fanny J. Crosby (# 1890)",
+"w": "Fanny J. Crosby (1890)",
 "m": "William J. Kirkpatrick (1890)"
 },
 "SFP|#509": {
 "w": "Francis H. Rowley (1886)",
 "m": "Peter P. Bilhorn (1886), arr. Alton Howard and Pam Stephenson (1993)",
-"c": "© 1993 by Howard Publishing, Co., Inc"
+"c": "© 1993 Howard Publishing Co., Inc."
 },
 "SFP|#510": {
 "w": "Horatius Bonar (1843)",
 "m": "Anonymous (1874)"
 },
 "SFP|#513": {
-"w": "Phillip P. Bliss (1877)",
-"c": "© 1994 by Howard Publishing. Co.. Inc/BMI"
+"w": "Philip P. Bliss (1877)",
+"c": "© 1994 Howard Publishing Co., Inc./BMI"
 },
 "SFP|#514": {
 "w": "Fanny J. Crosby (1882)",
@@ -1730,15 +1722,15 @@
 "SFP|#515": {
 "w": "Ward Ellis (1978)",
 "m": "Ward Ellis (1978)",
-"c": "© 1978 by Ward Ellis."
+"c": "© 1978 Ward Ellis"
 },
 "SFP|#517": {
 "w": "John W. Peterson (1961)",
 "m": "John W. Peterson (1961)",
-"c": "© 196! by John W. Peterson Co"
+"c": "© 1961 John W. Peterson Co."
 },
 "SFP|#519": {
-"c": "© 1987 by Integrity's Hosanna! Music. c/o Integrity Music, Inc., P. O. Box 16813. Mobile. AL 36616."
+"c": "© 1987 Integrity's Hosanna! Music"
 },
 "SFP|#520": {
 "w": "John Bowring (1825)",
@@ -1753,17 +1745,17 @@
 "m": "William B. Bradbury (1853)"
 },
 "SFP|#523": {
-"w": "Traditional I",
+"w": "Traditional",
 "m": "Traditional, arr. Reid Lancaster (1993)",
-"c": "© 1993 by Howard Publishing, Co., Inc."
+"c": "© 1993 Howard Publishing Co., Inc."
 },
 "SFP|#524": {
-"w": "Dame! W. Whittle (1883)"
+"w": "Daniel W. Whittle (1883)"
 },
 "SFP|#525": {
 "w": "Mosie Lister (1955)",
 "m": "Mosie Lister (1955)",
-"c": "© 1955. Renewed 1983 by Lillenas Publishing Co."
+"c": "© 1955, renewed 1983 Lillenas Publishing Co."
 },
 "SFP|#526": {
 "w": "Joseph Grigg (1765)",
@@ -1772,10 +1764,10 @@
 "SFP|#527": {
 "w": "William J. Gaither (1963)",
 "m": "William J. Gaither (1963)",
-"c": "© Copynght 1963 by William J. Gaither."
+"c": "© 1963 William J. Gaither"
 },
 "SFP|#528": {
-"w": "Fred A. Fillmore tw. 1917) PLM",
+"w": "Fred A. Fillmore (1917)",
 "m": "Fred A. Fillmore (1917)"
 },
 "SFP|#529": {
@@ -1783,28 +1775,28 @@
 "m": "James H. Fillmore (1893)"
 },
 "SFP|#530": {
-"w": "Samucl Stennett (1787)",
+"w": "Samuel Stennett (1787)",
 "m": "Greatorex's Collection (1851)"
 },
 "SFP|#531": {
-"c": "© 1992 by Shepherd's Heart Music, Inc."
+"c": "© 1992 Shepherd's Heart Music, Inc."
 },
 "SFP|#532": {
 "w": "William Kethe (1561)",
-"m": "Louts Boergeors (Genevan Psalter) (1551)"
+"m": "Louis Bourgeois (Genevan Psalter) (1551)"
 },
 "SFP|#533": {
-"w": "Dennis L. Jermgan (w. 198%)",
-"m": "Dennis L. Jernigan (1988). arr. Pam Stephenson (1993)",
-"c": "© 1988 by Shepherd's Heart Music, Inc. P.O. Box 890358, Oklahoma City, OK 73189."
+"w": "Dennis L. Jernigan (1988)",
+"m": "Dennis L. Jernigan (1988), arr. Pam Stephenson (1993)",
+"c": "© 1988 Shepherd's Heart Music, Inc."
 },
 "SFP|#534": {
 "m": "Samuel Stanley (1800)"
 },
 "SFP|#535": {
-"w": "James S. Torben (w. 1924",
-"m": "James S. Torbett (1924), arr. Alton Howard (a 1992)",
-"c": "© 1993 Howard Publishing Co.. Inc. :"
+"w": "James S. Torbett (1924)",
+"m": "James S. Torbett (1924), arr. Alton Howard (1992)",
+"c": "© 1993 Howard Publishing Co., Inc."
 },
 "SFP|#537": {
 "w": "Carmen",
@@ -1815,43 +1807,43 @@
 "m": "William B. Bradbury (1863)"
 },
 "SFP|#539": {
-"w": "Johnson Oatman iw. 1982)",
-"m": "Charlies H. Gabne! (1898), arr, Alton Howard (1993)",
-"c": "© Arr. Copyright 1994 by Howard Publishing Co.. Inc a"
+"w": "Johnson Oatman (1898)",
+"m": "Charles H. Gabriel (1898), arr. Alton Howard (1993)",
+"c": "Arr. © 1994 Howard Publishing Co., Inc."
 },
 "SFP|#540": {
-"w": "Bathurst (1831)",
-"m": "Carl Glaser (1828)"
+"w": "William H. Bathurst (1831)",
+"m": "Carl Gläser (1828)"
 },
 "SFP|#541": {
-"m": "Manon W. Easterling (1942)"
+"m": "Marion W. Easterling (1942)"
 },
 "SFP|#542": {
-"w": "Jeremiah E. Rankin (1576)",
-"m": "Lorenz (1876)"
+"w": "Jeremiah E. Rankin (1876)",
+"m": "Edmund S. Lorenz (1876)"
 },
 "SFP|#543": {
-"w": "Phillip P. Bliss (1874)",
-"m": "Phillip P. Bliss (1874), arr. Pam Stephenson (1993)",
-"c": "© Arr. Copyright 1993 by Howard Publishing Co., Inc."
+"w": "Philip P. Bliss (1874)",
+"m": "Philip P. Bliss (1874), arr. Pam Stephenson (1993)",
+"c": "Arr. © 1993 Howard Publishing Co., Inc."
 },
 "SFP|#545": {
-"w": "3.B.F. Wright (1938)",
-"m": "1B F. Wright (1938). descam Alton Howard and Pam Stephenson (1993)",
-"c": "© 1993 by Howard Publishing Co. Inc/BMI."
+"w": "J. B. F. Wright (1938)",
+"m": "J. B. F. Wright (1938), descant Alton Howard and Pam Stephenson (1993)",
+"c": "© 1993 Howard Publishing Co., Inc./BMI"
 },
 "SFP|#546": {
 "w": "Mosie Lister (1958)",
 "m": "Mosie Lister (1958)",
-"c": "© 1958. Renewed 1986 by Lillenas Publishing Co."
+"c": "© 1958, renewed 1986 Lillenas Publishing Co."
 },
 "SFP|#547": {
 "w": "Horatius Bonar (1843)",
 "m": "Lowell Mason (1850)"
 },
 "SFP|#548": {
-"w": "Charles W. Fry (1831)",
-"m": "William S. Hays (1881). adapt. Charles W. Fry (1881)"
+"w": "Charles W. Fry (1881)",
+"m": "William S. Hays (1871), adapt. Charles W. Fry (1881)"
 },
 "SFP|#549": {
 "w": "Eliza E. Hewitt (1887)",
@@ -1859,72 +1851,72 @@
 },
 "SFP|#550": {
 "w": "Alton H. Howard (1971)",
-"m": "Alton H. Howard (1971). arr. N. K. Rhodes (1971)",
-"c": "© 1971 by Howard Publishing, Co., Inc./BMI."
+"m": "Alton H. Howard (1971), arr. N. K. Rhodes (1971)",
+"c": "© 1971 Howard Publishing Co., Inc./BMI"
 },
 "SFP|#552": {
 "m": "George C. Stebbins (1907)"
 },
 "SFP|#553": {
 "w": "Ralph E. Hudson (1882)",
-"m": "Dunbar (1882), arr. Aon Howard and Pam Stephenson (1993)",
-"c": "© 1993 by Howard Publishing Company Inc."
+"m": "Dunbar (1882), arr. Alton Howard and Pam Stephenson (1993)",
+"c": "© 1993 Howard Publishing Co., Inc."
 },
 "SFP|#554": {
 "w": "John E. Bode (1866)",
-"m": "Arthor H. Mann (1881)"
+"m": "Arthur H. Mann (1881)"
 },
 "SFP|#555": {
 "w": "adapt. Karen Lafferty (1972)",
 "m": "Karen Lafferty (1972), arr. Pam Stephenson (1993)",
-"c": "© 1972 by Maranatha’ Music."
+"c": "© 1972 Maranatha! Music"
 },
 "SFP|#556": {
 "m": "Lula Klingman Zahn (1921)",
-"c": "© 1921. Renewal 1948 by E. L. Jorgenson."
+"c": "© 1921, renewal 1948 E. L. Jorgenson"
 },
 "SFP|#557": {
-"w": "William P. Mermll (1911)",
+"w": "William P. Merrill (1911)",
 "m": "Aaron Williams (1763)"
 },
 "SFP|#558": {
-"m": "Tulhus C O'Kane tw. 1872) S&88 w/REPRAIN"
+"m": "Tullius C. O'Kane (1872)"
 },
 "SFP|#559": {
 "w": "Twila Paris (1991)",
 "m": "Twila Paris (1991), arr. Ken Young (1993)",
-"c": "© i997 By Anose Music (adm. by Gaither Copyvr2nt Management ¥ASCAP. All Rizkts Reserved. Internationai Copyright Secured. Used by Permisston."
+"c": "© 1991 Ariose Music (admin. by Gaither Copyright Management)/ASCAP"
 },
 "SFP|#560": {
-"w": "James Wells ¢w. 1918)",
+"w": "James Wells (1918)",
 "m": "Heath (1918)"
 },
 "SFP|#562": {
 "w": "George O. Webster (1924)"
 },
 "SFP|#564": {
-"w": "Hoffman (1894)",
-"m": "Hoffman (1894), arr. Alton Howard (1993)",
-"c": "© 1993 by Howard Publishing Co., Inc."
+"w": "Elisha A. Hoffman (1894)",
+"m": "Elisha A. Hoffman (1894), arr. Alton Howard (1993)",
+"c": "© 1993 Howard Publishing Co., Inc."
 },
 "SFP|#565": {
-"w": "Mrs. C. H. Morms (1912)",
+"w": "Mrs. C. H. Morris (1912)",
 "m": "Mrs. C. H. Morris (1912)",
-"c": "© 1993 by Heward Publishing Co., Inc."
+"c": "© 1993 Howard Publishing Co., Inc."
 },
 "SFP|#566": {
-"w": "Came Breck (1896)",
+"w": "Carrie E. Breck (1896)",
 "m": "Grant Colfax Tullar (1896)"
 },
 "SFP|#567": {
 "w": "Sylvia Rose (1985)",
-"m": "Syivia Rose (1985)",
-"c": "© 1985 Syivia Rese."
+"m": "Sylvia Rose (1985)",
+"c": "© 1985 Sylvia Rose"
 },
 "SFP|#568": {
 "w": "Ida A. Guirey (1921)",
 "m": "Charles H. Gabriel (1921)",
-"c": "© 1922. Copyright renewed 1950 by The Rodeheaver Co. (A Div. of WORD. INC. )."
+"c": "© 1922, renewed 1950 The Rodeheaver Co. (a div. of Word, Inc.)"
 },
 "SFP|#569": {
 "w": "Johnson Oatman, Jr. (1900)",
@@ -1937,62 +1929,62 @@
 "SFP|#571": {
 "w": "Gloria Gaither (1971)",
 "m": "William J. Gaither (1971)",
-"c": "© 1971 by William J. Gaither."
+"c": "© 1971 William J. Gaither"
 },
 "SFP|#572": {
 "w": "Thelma M. Jordan (1962)",
 "m": "Thelma M. Jordan (1962)",
-"c": "© 1962 by Stamps-Baxter Music/BMI."
+"c": "© 1962 Stamps-Baxter Music/BMI"
 },
 "SFP|#573": {
-"w": "Charles W. Navlor (1911), refrain - Andrew L. Byers (1911)",
+"w": "Charles W. Naylor (1911), refrain Andrew L. Byers (1911)",
 "m": "Andrew L. Byers (1911)"
 },
 "SFP|#574": {
-"w": "F. Whitfield THERE IS A",
+"w": "F. Whitfield",
 "m": "Traditional American Melody, descant by Pam Stephenson (1993)",
-"c": "© 1993 by Howard Publishing Co.. Inc."
+"c": "© 1993 Howard Publishing Co., Inc."
 },
 "SFP|#575": {
-"w": "Bill Harmon tw. 1958)",
-"m": "Bill Harmon (1958), arr. Davad Sexton (1993)",
-"c": "© Renewed 1986 by Gospel Publishing House."
+"w": "Bill Harmon (1958)",
+"m": "Bill Harmon (1958), arr. David Sexton (1993)",
+"c": "© renewed 1986 Gospel Publishing House"
 },
 "SFP|#577": {
 "w": "Twila Paris (1984)",
 "m": "Twila Paris (1984)",
-"c": "© 1984 by Sing spiration Music/ASCAP. Admin. by The Benson Company, Inc., Nashville. TN Treguiar"
+"c": "© 1984 Singspiration Music/ASCAP, admin. by The Benson Company, Inc."
 },
 "SFP|#578": {
 "w": "Twila Paris (1982)",
 "m": "Twila Paris (1982), arr. Ken Young (1994)",
-"c": "© 1982 by Sinespiranon Music/ASCAP."
+"c": "© 1982 Singspiration Music/ASCAP"
 },
 "SFP|#579": {
 "w": "Roy Hicks, Jr. (1976)",
 "m": "Roy Hicks, Jr. (1976)",
-"c": "© 1976 Latter Rain Masic (admin. by The Sparrow Corp.)"
+"c": "© 1976 Latter Rain Music (admin. by The Sparrow Corp.)"
 },
 "SFP|#580": {
 "w": "Alhene G. Vale (1971)",
 "m": "Alhene G. Vale (1971)",
-"c": "© 1971 by His Eye Music/The Joy of the Lord Publishine/Cherry Blossom Music Co. All Right Reserved."
+"c": "© 1971 His Eye Music / The Joy of the Lord Publishing / Cherry Blossom Music Co."
 },
 "SFP|#581": {
 "w": "Rhea F. Miller (1922)",
 "m": "George Beverly Shea (1933)",
-"c": "© 1922, 1950. Renewed 1939, 1966 by Chancel Music. Inc. Assigned to the Rodeheaver Co.ia div. of WORD. Inc.) AL Rights Reserved."
+"c": "© 1922, 1950, renewed 1939, 1966 Chancel Music, Inc., assigned to The Rodeheaver Co. (a div. of Word, Inc.)"
 },
 "SFP|#582": {
 "w": "Lidie H. Edmunds (1891)",
-"m": "Norwegian Melody. Arr. William J. Kirkpatne (1891)"
+"m": "Norwegian Melody, arr. William J. Kirkpatrick (1891)"
 },
 "SFP|#583": {
-"m": "Dennis L. Jernigan (w. 19389), arr. Pam Stephenson (1993)"
+"m": "Dennis L. Jernigan (1989), arr. Pam Stephenson (1993)"
 },
 "SFP|#584": {
 "w": "Fanny J. Crosby (1874)",
-"m": "Vail (1874)"
+"m": "Silas J. Vail (1874)"
 },
 "SFP|#585": {
 "m": "Ramsey (1904)"
@@ -2002,30 +1994,30 @@
 "m": "Lowell Mason (1830)"
 },
 "SFP|#587": {
-"w": "Emory S. Peck (w. 1940",
+"w": "Emory S. Peck (1940)",
 "m": "Emory S. Peck (1940)",
-"c": "© 1940. renewal © 1968 by Stamps-Baxter Music/BMI."
+"c": "© 1940, renewal © 1968 Stamps-Baxter Music/BMI"
 },
 "SFP|#589": {
-"w": "Hoffman (1887)",
-"m": "Showalter (1887)"
+"w": "Elisha A. Hoffman (1887)",
+"m": "Anthony J. Showalter (1887)"
 },
 "SFP|#590": {
 "w": "Will L. Thompson (1904)",
 "m": "Will L. Thompson (1904)"
 },
 "SFP|#591": {
-"c": "© Copyrreht 19838 by Shepherd's Heart Music. Inc.. P.O. Box 890358, Oliachoma Cry. OK 73189."
+"c": "© 1988 Shepherd's Heart Music, Inc."
 },
 "SFP|#592": {
-"w": "Fanny J Crosby (1594)",
-"m": "George C. Stebbuns (1894)"
+"w": "Fanny J. Crosby (1894)",
+"m": "George C. Stebbins (1894)"
 },
 "SFP|#593": {
-"w": "Ken Young iw. 1990)"
+"w": "Ken Young (1990)"
 },
 "SFP|#594": {
-"w": "Latta (1892)",
+"w": "Eden R. Latta (1892)",
 "m": "Frank M. Davis (1892)"
 },
 "SFP|#595": {
@@ -2033,141 +2025,141 @@
 },
 "SFP|#596": {
 "w": "Henry R. Trickett (1887)",
-"m": "Fred A. Fillmoee (1887)"
+"m": "Fred A. Fillmore (1887)"
 },
 "SFP|#598": {
 "w": "Carolina Sandell Berg (1865)",
 "m": "Oscar Ahnfelt (1872)"
 },
 "SFP|#599": {
-"w": "J.B. Baxter (1938)",
-"m": "RJ. Weaver (1938)"
+"w": "J. R. Baxter (1938)",
+"m": "R. J. Weaver (1938)"
 },
 "SFP|#600": {
 "w": "Young"
 },
 "SFP|#601": {
-"c": "© 1935. renewal 1953 by Singspuraiion Music/ASCAP. All rizekts reserved"
+"c": "© 1935, renewal 1953 Singspiration Music/ASCAP"
 },
 "SFP|#602": {
-"w": "Deanis L Jermgan (1991)",
-"c": "© 1992 by Shepherd's Heart Music. Inc.. PO. Box 890358. Otichoma City. OK 72129."
+"w": "Dennis L. Jernigan (1991)",
+"c": "© 1992 Shepherd's Heart Music, Inc."
 },
 "SFP|#603": {
 "w": "Edward Hopper (1871)"
 },
 "SFP|#604": {
 "w": "Adger M. Pace (1938)",
-"m": "G.T. Speer (1938)"
+"m": "G. T. Speer (1938)"
 },
 "SFP|#605": {
 "w": "Gloria Gaither and William J. Gaither (1969)",
 "m": "William J. Gaither (1969)",
-"c": "© 1969 by William J. Gaither."
+"c": "© 1969 William J. Gaither"
 },
 "SFP|#606": {
-"w": "Dottie Rambo tw. 1966)",
-"m": "Dotne Rambo (1966)",
-"c": "© 1966 by Jokn T. Benson Publishing Co/ASCAP."
+"w": "Dottie Rambo (1966)",
+"m": "Dottie Rambo (1966)",
+"c": "© 1966 John T. Benson Publishing Co./ASCAP"
 },
 "SFP|#607": {
-"w": "Traditional pamneee anemia",
-"m": "Traditional, arr. Read Lancaster (1993)",
-"c": "© 1993 by Howard Publishing, Co., Inc"
+"w": "Traditional",
+"m": "Traditional, arr. Reid Lancaster (1993)",
+"c": "© 1993 Howard Publishing Co., Inc."
 },
 "SFP|#608": {
 "w": "Alton H. Howard (1977)",
 "m": "Alton H. Howard (1977)",
-"c": "© 1977 by Howard Publishing, Co., Inc. Ali Rights Reserved."
+"c": "© 1977 Howard Publishing Co., Inc."
 },
 "SFP|#609": {
-"w": "Isaac Watts (. 1707)",
-"m": "Carl Glaser (1839). arr. Lowell Mason (1839)"
+"w": "Isaac Watts (1707)",
+"m": "Carl Gläser (1839), arr. Lowell Mason (1839)"
 },
 "SFP|#610": {
-"w": "Baxter, Jr. (1933)",
+"w": "J. R. Baxter, Jr. (1933)",
 "m": "James B. Coats (1933)"
 },
 "SFP|#611": {
-"w": "Zelley (1899)",
-"m": "Cook (1899)"
+"w": "Henry J. Zelley (1899)",
+"m": "George H. Cook (1899)"
 },
 "SFP|#612": {
-"w": "Warmer (1893)",
+"w": "Warner (1893)",
 "m": "Warren (1893)"
 },
 "SFP|#613": {
 "w": "Jennie Wilson (1904)",
-"m": "Eiland (1904). ar. Aton Howard (1993)",
-"c": "© 1993 by Haward Publishing Co., Inc."
+"m": "F. L. Eiland (1904), arr. Alton Howard (1993)",
+"c": "© 1993 Howard Publishing Co., Inc."
 },
 "SFP|#614": {
 "w": "Daniel W. Whittle (1893)",
 "m": "May Whittle Moody (1893)"
 },
 "SFP|#615": {
-"w": "Bridges (1909)",
-"m": "Bridges (1909)"
+"w": "Charles Bridges (1909)",
+"m": "Charles Bridges (1909)"
 },
 "SFP|#616": {
-"w": "Jessic Brown Pounds iw. 1906)",
+"w": "Jessie Brown Pounds (1906)",
 "m": "Charles H. Gabriel (1906)"
 },
 "SFP|#617": {
-"w": "Harnett E. Buell (1877)",
+"w": "Harriett E. Buell (1877)",
 "m": "John B. Sumner (1877)"
 },
 "SFP|#618": {
-"w": "Afncan Folk Hymn",
+"w": "African Folk Hymn",
 "m": "Traditional, arr. Alton Howard (1993)",
-"c": "© 1993 by Howard Pubiishing, Co., Inc/BML"
+"c": "© 1993 Howard Publishing Co., Inc./BMI"
 },
 "SFP|#619": {
-"w": "Chisholm (1935)",
-"m": "Sanderson (1935)",
-"c": "© 1963, renewal by L. O. Sanderson."
+"w": "Thomas O. Chisholm (1935)",
+"m": "L. O. Sanderson (1935)",
+"c": "© 1963, renewal L. O. Sanderson"
 },
 "SFP|#620": {
-"w": "Van De Venter (1897)",
-"m": "Weeden (1897)"
+"w": "J. W. Van DeVenter (1897)",
+"m": "Winfield S. Weeden (1897)"
 },
 "SFP|#622": {
 "m": "Samuel W. Beazley (1911)"
 },
 "SFP|#623": {
 "m": "Gene Bartlett (1968)",
-"c": "© 1968 Broadman Press (SESAC). Ali rights reserved. Distributed by GENEVOX MUSIC GROUP."
+"c": "© 1968 Broadman Press (SESAC), distributed Genevox Music Group"
 },
 "SFP|#624": {
-"w": "Ogden (1886)",
-"m": "Ogden (1886)"
+"w": "William A. Ogden (1886)",
+"m": "William A. Ogden (1886)"
 },
 "SFP|#625": {
-"w": "Baxter. Jr. (1944)",
-"m": "Baxter, Jr. (1944), arr. Alton Howard and Pam Stephenson (1993)",
-"c": "© 1944, renewal. Stamps-Baxter Music, owners"
+"w": "J. R. Baxter, Jr. (1944)",
+"m": "J. R. Baxter, Jr. (1944), arr. Alton Howard and Pam Stephenson (1993)",
+"c": "© 1944, renewal, Stamps-Baxter Music, owners"
 },
 "SFP|#627": {
-"w": "Daniel Whittle (1887). st. 3 by LO. Sanderson (1948)"
+"w": "Daniel W. Whittle (1887), st. 3 by L. O. Sanderson (1948)"
 },
 "SFP|#629": {
 "w": "Frances R. Havergal (1874)",
-"m": "George C, Stebbins (1890)"
+"m": "George C. Stebbins (1890)"
 },
 "SFP|#630": {
 "w": "John Needham (1768)",
-"m": "John Hatton (». 1790)"
+"m": "John Hatton (1790)"
 },
 "SFP|#631": {
-"w": "Johnsoa Oatman. Jr. (w. 1906",
-"m": "Beall iw. 1906) irregular"
+"w": "Johnson Oatman, Jr. (1906)",
+"m": "B. B. Beall (1906)"
 },
 "SFP|#632": {
 "m": "William J. Kirkpatrick (1890)"
 },
 "SFP|#633": {
 "w": "Edward S. Ufford (1886)",
-"m": "Edward S. Ufford. ar. George C. Stebbins (1888)"
+"m": "Edward S. Ufford, arr. George C. Stebbins (1888)"
 },
 "SFP|#634": {
 "w": "Elizabeth Mills (1836)",
@@ -2175,29 +2167,29 @@
 },
 "SFP|#635": {
 "w": "Carol Owens (1972)",
-"m": "Carol Owens (1972). arr. Reid Lancaster (1993)",
-"c": "©: 1972 by Comununique Music. inc."
+"m": "Carol Owens (1972), arr. Reid Lancaster (1993)",
+"c": "© 1972 Communiqué Music, Inc."
 },
 "SFP|#636": {
-"w": "Maude Louise Ray. st. 1-2 (1903)"
+"w": "Maude Louise Ray, st. 1-2 (1903)"
 },
 "SFP|#638": {
 "w": "Mary Brown (1892)",
 "m": "Charles H. Gabriel (1892)"
 },
 "SFP|#639": {
-"m": "Doane (1869)"
+"m": "William H. Doane (1869)"
 },
 "SFP|#640": {
-"w": "David Allen Stathopulo (tw. 1993)",
-"m": "David Allen Stathopule (1993), arr. Alton Howard and Pam Stephenson (1993)"
+"w": "David Allen Stathopulo (1993)",
+"m": "David Allen Stathopulo (1993), arr. Alton Howard and Pam Stephenson (1993)"
 },
 "SFP|#641": {
 "m": "Ira D. Sankey (1874)"
 },
 "SFP|#642": {
-"w": "Phillip P. Bliss (1871)",
-"m": "Phillip P. Bliss (1871)"
+"w": "Philip P. Bliss (1871)",
+"m": "Philip P. Bliss (1871)"
 },
 "SFP|#643": {
 "w": "Fred A. Fillmore (1903)"
@@ -2205,22 +2197,22 @@
 "SFP|#644": {
 "w": "Alton H. Howard (1969)",
 "m": "Alton H. Howard (1969)",
-"c": "© 1969 by Alton H. Howard."
+"c": "© 1969 Alton H. Howard"
 },
 "SFP|#646": {
 "w": "Sabine Baring-Gould (1864)",
-"m": "Arhar Sullivan (1871), descant Pam Stephenson (1993)",
-"c": "© 1993 by Howard Publishing Co., Inc. /BMI. Ali Rights Reserved."
+"m": "Arthur Sullivan (1871), descant Pam Stephenson (1993)",
+"c": "© 1993 Howard Publishing Co., Inc./BMI"
 },
 "SFP|#647": {
 "w": "Charles Wesley (1749)"
 },
 "SFP|#648": {
-"w": "George Duffield ALT. (1858)",
+"w": "George Duffield, alt. (1858)",
 "m": "George J. Webb (1837)"
 },
 "SFP|#650": {
-"w": "Charles H. Gabnel (1890)",
+"w": "Charles H. Gabriel (1890)",
 "m": "Charles H. Gabriel (1890)"
 },
 "SFP|#651": {
@@ -2229,27 +2221,27 @@
 },
 "SFP|#652": {
 "w": "Priscilla J. Owens (1882)",
-"c": "© 1904 by Howard Publishing Co., Inc/BML."
+"c": "© 1994 Howard Publishing Co., Inc./BMI"
 },
 "SFP|#654": {
 "w": "Mary Barrett (1922)",
 "m": "Leonard Daugherty (1922)"
 },
 "SFP|#655": {
-"w": "Traditional PUUKLY UU!",
-"m": "Traditional. arr. Reid Lancaster Irregular",
-"c": "© 1993 by Howard Publishing, Co., Inc."
+"w": "Traditional",
+"m": "Traditional, arr. Reid Lancaster",
+"c": "© 1993 Howard Publishing Co., Inc."
 },
 "SFP|#656": {
-"w": "Mary Ana Thompson (1878)",
-"m": "James A. Walch (1875)"
+"w": "Mary Ann Thomson (1868)",
+"m": "James Walch (1875)"
 },
 "SFP|#657": {
-"w": "C.C. Luther (w. i877) MUST I GO",
+"w": "C. C. Luther (1877)",
 "m": "George C. Stebbins (1877)"
 },
 "SFP|#658": {
-"w": "Dr, E.T. Cassel (1902)",
+"w": "E. T. Cassel (1902)",
 "m": "Flora H. Cassel (1902)"
 },
 "SFP|#659": {
@@ -2257,42 +2249,42 @@
 "m": "William G. Fischer (1869)"
 },
 "SFP|#662": {
-"m": "Winficld S. Weeden (1896)"
+"m": "Winfield S. Weeden (1896)"
 },
 "SFP|#663": {
-"w": "Wilkam W. How (1858)",
-"m": "Robert «. Schumann (1850)"
+"w": "William W. How (1858)",
+"m": "Robert A. Schumann (1850)"
 },
 "SFP|#664": {
 "w": "Frances R. Havergal (1874)",
-"m": "attr. Wolfgang A. Mozan. Twelfth Mass (1821)"
+"m": "attr. Wolfgang A. Mozart, Twelfth Mass (1821)"
 },
 "SFP|#665": {
-"m": "James Mountain Irregular"
+"m": "James Mountain"
 },
 "SFP|#666": {
 "w": "Fanny J. Crosby (1875)",
-"m": "Doane (1875)"
+"m": "William H. Doane (1875)"
 },
 "SFP|#667": {
-"w": "Phelps (1862)",
+"w": "Sylvanus D. Phelps (1862)",
 "m": "Robert Lowry (1871)"
 },
 "SFP|#668": {
 "w": "Dwight Liles (1984)",
-"m": "Dwight Liles (1984). arr. Reid Lancaster (1993)",
-"c": "© 1984 by Bug and Bear Music/ASCAP. Exclusively admin. bv LCS Masic Growp. Inc. P.O. Bax 7409. Dallas, T™ 7$209. All Righis Reserved."
+"m": "Dwight Liles (1984), arr. Reid Lancaster (1993)",
+"c": "© 1984 Bug and Bear Music/ASCAP, admin. by LCS Music Group, Inc."
 },
 "SFP|#669": {
-"w": "Miss Frances R. Havergal (1874)",
-"m": "arr. R. M. Mcintosh (1879)"
+"w": "Frances R. Havergal (1874)",
+"m": "arr. R. M. McIntosh (1879)"
 },
 "SFP|#670": {
 "w": "William Cowper (1772)",
 "m": "John B. Dykes (1875)"
 },
 "SFP|#671": {
-"m": "J.H. Fillmore (1877)"
+"m": "J. H. Fillmore (1877)"
 },
 "SFP|#672": {
 "w": "Eliza E. Hewitt (1898)",
@@ -2300,85 +2292,85 @@
 },
 "SFP|#674": {
 "w": "Unknown",
-"m": "Folk Melody from India, arr Pam Stephenson (1992)",
-"c": "© 1993 by Howard Publishine Co.. Inc Irregular"
+"m": "Folk Melody from India, arr. Pam Stephenson (1992)",
+"c": "© 1993 Howard Publishing Co., Inc."
 },
 "SFP|#675": {
-"c": "© 1936. Renewal 1964 Broadman Press (SESAC+"
+"c": "© 1936, renewal 1964 Broadman Press (SESAC)"
 },
 "SFP|#676": {
-"w": "Chusholaw'w. 1917)"
+"w": "Thomas O. Chisholm (1917)"
 },
 "SFP|#677": {
 "w": "Unknown",
 "m": "Unknown, arr. Reid Lancaster (1993)",
-"c": "© 1993 by Howard Publishing Co. Inc"
+"c": "© 1993 Howard Publishing Co., Inc."
 },
 "SFP|#678": {
-"w": "Elrza E. Hewatt (w. TS87)",
-"m": "John R. Sweeney (1887)"
+"w": "Eliza E. Hewitt (1887)",
+"m": "John R. Sweney (1887)"
 },
 "SFP|#679": {
-"w": "Louisa M. R. Stead (1580)"
+"w": "Louisa M. R. Stead (1882)"
 },
 "SFP|#680": {
 "w": "Lynn Keesecker (1983)",
 "m": "Lynn Keesecker (1983)",
-"c": "© 1983 by Manna Music, Inc."
+"c": "© 1983 Manna Music, Inc."
 },
 "SFP|#681": {
-"w": "Phillip P. Bliss (1573)"
+"w": "Philip P. Bliss (1873)"
 },
 "SFP|#682": {
 "m": "Silas J. Vail (1883)"
 },
 "SFP|#683": {
 "w": "Unknown",
-"m": "Unknown Irrecular"
+"m": "Unknown"
 },
 "SFP|#684": {
 "w": "Sarah F. Adams (1840)",
 "m": "Lowell Mason (1856)"
 },
 "SFP|#686": {
-"c": "© 1992 by Shepherd's Heart Music. Inc. Al Rights Reserved."
+"c": "© 1992 Shepherd's Heart Music, Inc."
 },
 "SFP|#687": {
-"m": "Dennis L. Jemigan (1991), arr Pam Stephenson (1993)",
-"c": "© Copynght 1991 by Shepherd's Heart Music, Inc."
+"m": "Dennis L. Jernigan (1991), arr. Pam Stephenson (1993)",
+"c": "© 1991 Shepherd's Heart Music, Inc."
 },
 "SFP|#688": {
-"m": "Sanderson, arr. LO. Sandersoa ¢w. 1935) irregular"
+"m": "L. O. Sanderson (1935)"
 },
 "SFP|#689": {
 "w": "Katharina von Schlegel (1752), tr. Jane Borthwick (1855)",
-"m": "Jean Sibelius tw. 1899)"
+"m": "Jean Sibelius (1899)"
 },
 "SFP|#691": {
 "w": "Dan Burr (1985)",
 "m": "Dan Burr (1985)",
-"c": "© 1985 by Dan Burr, Eagle Ministries/Productions."
+"c": "© 1985 Dan Burr, Eagle Ministries/Productions"
 },
 "SFP|#692": {
 "w": "Eddie Espinosa (1982)",
-"m": "Eddie Espinosa (1982), des. Missy Robertson (1993)",
-"c": "© 1982 by Mercy Publishing."
+"m": "Eddie Espinosa (1982), descant Missy Robertson (1993)",
+"c": "© 1982 Mercy Publishing"
 },
 "SFP|#693": {
-"w": "Michael Puryear iw. 1992) HEART OF A",
-"c": "© 1992 by Careers - BMG. Publishing Co. Inc. Gospei Div."
+"w": "Michael Puryear (1992)",
+"c": "© 1992 Careers-BMG Publishing Co., Inc., Gospel Div"
 },
 "SFP|#695": {
 "w": "Theodore Monod (1874)"
 },
 "SFP|#696": {
-"w": "James Russel! Lowell. alt.",
-"m": "Jobn Zundel (1870)"
+"w": "James Russell Lowell, alt.",
+"m": "John Zundel (1870)"
 },
 "SFP|#697": {
 "w": "Marc Nelson (1987)",
 "m": "Marc Nelson (1987), arr. Pam Stephenson (1993)",
-"c": "© 1987 by Mercy Publishing Co., Inc."
+"c": "© 1987 Mercy Publishing Co., Inc."
 },
 "SFP|#698": {
 "w": "Benjamin Schmolke (1704)",
@@ -2386,43 +2378,43 @@
 },
 "SFP|#699": {
 "w": "Johnson Oatman (1922)",
-"m": "Denms (1922)"
+"m": "Dennis (1922)"
 },
 "SFP|#700": {
 "w": "Elizabeth Prentiss (1856)"
 },
 "SFP|#701": {
-"w": "W.R. Featherston (1876)",
-"m": "AJ. Gordon (1876)"
+"w": "W. R. Featherston (1876)",
+"m": "A. J. Gordon (1876)"
 },
 "SFP|#703": {
 "w": "Jim Gilbert (1977)",
-"m": "Jom Gilbert (1977), arr, Pam Stephenson (1994)",
-"c": "© 1977 by Lexicon Musk"
+"m": "Jim Gilbert (1977), arr. Pam Stephenson (1994)",
+"c": "© 1977 Lexicon Music"
 },
 "SFP|#704": {
 "w": "Bob Gillman (1977)",
 "m": "Bob Gillman (1977)",
-"c": "© 1977 by Thankyou Music/Maranatha’ Music."
+"c": "© 1977 Thankyou Music / Maranatha! Music"
 },
 "SFP|#705": {
 "w": "Charles F. Brown (1974)",
-"c": "© 1974 by Word Music (a div. of WORD. INC)"
+"c": "© 1974 Word Music (a div. of Word, Inc.)"
 },
 "SFP|#706": {
-"m": "Mel Ray, Jr. (1979), art. Reid Lancaster (1993)"
+"m": "Mel Ray, Jr. (1979), arr. Reid Lancaster (1993)"
 },
 "SFP|#707": {
-"w": "Lincoln's SONG LAND MELODIES, arr. J. P. Lane (w",
-"m": "Lane (1898)"
+"w": "Lincoln's Song Land Melodies, arr. J. P. Lane (1898)",
+"m": "J. P. Lane (1898)"
 },
 "SFP|#708": {
 "w": "Ralph Carmichael (1968)",
 "m": "Ralph Carmichael (1968)",
-"c": "© 1968 by Lexicon Music. Inc."
+"c": "© 1968 Lexicon Music, Inc."
 },
 "SFP|#709": {
-"w": "touch Sinn 1792) ah",
+"w": "Thomas Kelly (1792)",
 "m": "William B. Bradbury (1844)"
 },
 "SFP|#710": {
@@ -2430,16 +2422,16 @@
 },
 "SFP|#711": {
 "w": "John Fawcett (1782)",
-"m": "Johann George Nagel (1828)"
+"m": "Johann George Nägeli (1828)"
 },
 "SFP|#712": {
-"w": "Winsett (1942)",
-"m": "Winsett (1942)",
-"c": "© 1942. Arr. © Copyright 1968 by R. E. Winsett, assigned io Ellis J. Crum, Arr. © 1980 by Ellis J. Crum, Kendalville. IN 46755."
+"w": "R. E. Winsett (1942)",
+"m": "R. E. Winsett (1942)",
+"c": "© 1942, arr. © 1968 R. E. Winsett, assigned to Ellis J. Crum, arr. © 1980 Ellis J. Crum"
 },
 "SFP|#714": {
 "w": "William O. Cushing (1866)",
-"m": "George F. Root iw. 1866) Irregular"
+"m": "George F. Root (1866)"
 },
 "SFP|#715": {
 "w": "Samuel J. Stone (1886)",
@@ -2447,53 +2439,53 @@
 },
 "SFP|#716": {
 "w": "Ada Powell (1914)",
-"m": "Benjamine B. Beall (1914)"
+"m": "Benjamin B. Beall (1914)"
 },
 "SFP|#717": {
-"w": "Russ Taff and Ton Taff (1983)",
-"m": "James Hallifhan (1983), arr. Reid Lancaster (1993)",
-"c": "© 1983 by Word Music (a div. of WORD, INC). Ail Rights Reserved. Intemational Copyright Secured. Used by"
+"w": "Russ Taff and Tori Taff (1983)",
+"m": "James Hollihan (1983), arr. Reid Lancaster (1993)",
+"c": "© 1983 Word Music (a div. of Word, Inc.)"
 },
 "SFP|#718": {
-"w": "Twila Pans (1991)",
-"c": "© 1997 by Ariose Music/ASCAP (a div. of Star Sone Communications) and Mountain Spring Music/ASCAP (admin. by Gaither Copyright Me:"
+"w": "Twila Paris (1991)",
+"c": "© 1991 Ariose Music/ASCAP (a div. of Star Song Communications) and Mountain Spring Music/ASCAP"
 },
 "SFP|#719": {
-"w": "Sunday School Teacher (1867), st. 3 - Bemy Bender (1992)",
-"m": "H.R. Palmer (1867), arr. Will W. Slater (1944)"
+"w": "Sunday School Teacher (1867), st. 3 Betty Bender (1992)",
+"m": "H. R. Palmer (1867), arr. Will W. Slater (1944)"
 },
 "SFP|#720": {
-"w": "Onis Skillings (1971)",
-"m": "Ons Skillings (1971)",
-"c": "© 1971 by Lillenas Publishing Company."
+"w": "Otis Skillings (1971)",
+"m": "Otis Skillings (1971)",
+"c": "© 1971 Lillenas Publishing Company"
 },
 "SFP|#721": {
 "w": "Jefferson Hascall",
 "m": "William B. Bradbury"
 },
 "SFP|#722": {
-"w": "Albert W. T. Orsbom (1916), st. 3 - George L. Johnson (1934)",
+"w": "Albert W. T. Orsborn (1916), st. 3 George L. Johnson (1934)",
 "m": "Tom M. Jones (1927)",
-"c": "© Arr. Copyright 1971 by Howard Publishing Company, in “Songs of The Church”."
+"c": "Arr. © 1971 Howard Publishing Company"
 },
 "SFP|#724": {
 "w": "Gloria Gaither and William J. Gaither (1972)",
-"m": "William J. Gasther (1972)",
-"c": "© 1972 by William J. Gaither."
+"m": "William J. Gaither (1972)",
+"c": "© 1972 William J. Gaither"
 },
 "SFP|#725": {
-"w": "Afro-American Spintual",
-"m": "Afro-Amencan Spintual Irrcgular"
+"w": "Afro-American Spiritual",
+"m": "Afro-American Spiritual"
 },
 "SFP|#726": {
 "w": "Ken Medema (1973)",
 "m": "Ken Medema (1973)",
-"c": "© 1973 by Hope Publishing. Co., Inc."
+"c": "© 1973 Hope Publishing Co., Inc."
 },
 "SFP|#727": {
 "w": "John W. Peterson (1957)",
-"m": "John W. Peterson (1957), Refrain arr. by Pam Stephenson (1993)",
-"c": "© 1937, renewed i985 by John W. Peterson Music Co.. Inc."
+"m": "John W. Peterson (1957), refrain arr. by Pam Stephenson (1993)",
+"c": "© 1957, renewed 1985 John W. Peterson Music Co., Inc."
 },
 "SFP|#728": {
 "w": "Turner (1878)"
@@ -2503,81 +2495,80 @@
 "m": "George J. Elvey (1858)"
 },
 "SFP|#730": {
-"w": "Graham Kendnck (1986)",
-"m": "Graham Kendnck (1986)",
-"c": "© 1986 by Make Way Music and Thankyou Music. Admin. by Maranatha! Music."
+"w": "Graham Kendrick (1986)",
+"m": "Graham Kendrick (1986)",
+"c": "© 1986 Make Way Music and Thankyou Music, admin. by Maranatha! Music"
 },
 "SFP|#731": {
-"w": "Longstaff (1882)",
-"m": "Geo. C. Stebbins (1890)"
+"w": "William D. Longstaff (1882)",
+"m": "George C. Stebbins (1890)"
 },
 "SFP|#732": {
-"w": "William J. Gaither. (1970)",
-"m": "William J. Gaither & Glona Gaither. (1970)",
-"c": "© 1970 by William J. Gaither."
+"w": "William J. Gaither (1970)",
+"m": "William J. and Gloria Gaither (1970)",
+"c": "© 1970 William J. Gaither"
 },
 "SFP|#734": {
 "w": "Albert E. Brumley (1936)",
-"c": "© 1936 by Hartford Music Co., renewed 1964 by Brumley and Sons"
+"c": "© 1936 Hartford Music Co., renewed 1964 Albert E. Brumley and Sons"
 },
 "SFP|#735": {
-"m": "Graham Kendnck (1991)",
-"c": "© Secured."
+"m": "Graham Kendrick (1991)"
 },
 "SFP|#736": {
 "w": "Elisha A. Hoffman (1900)",
 "m": "Wilson (1900)"
 },
 "SFP|#737": {
-"m": "Together. William J. Gaither (1974)",
-"c": "© 1974 by William J. Ga:ther."
+"m": "William J. Gaither (1974)",
+"c": "© 1974 William J. Gaither"
 },
 "SFP|#738": {
-"m": "Doane (1871)"
+"m": "William H. Doane (1871)"
 },
 "SFP|#739": {
 "m": "Lanny Wolfe (1974)",
-"c": "© 1974, 1985 by Lanny Wolfe Music Company/ASCAP."
+"c": "© 1974, 1985 Lanny Wolfe Music Company/ASCAP"
 },
 "SFP|#740": {
-"w": "Chns Christensen (1986)",
+"w": "Chris Christensen (1986)",
 "m": "Chris Christensen (1986)",
-"c": "© 1986, Arr. © 1992 Inmeenty’s Hosanna’ Music. of Inteerity Music. In . P.O. Box 16813. Mobile. AL 36616."
+"c": "© 1986, arr. © 1992 Integrity's Hosanna! Music"
 },
 "SFP|#741": {
-"w": "John G. Whither (1856)",
-"m": "Jorgenson (1921)"
+"w": "John G. Whittier (1856)",
+"m": "Elmer L. Jorgenson (1921)"
 },
 "SFP|#742": {
 "w": "Johnson Oatman (1897)",
 "m": "Edwin O. Excell (1897)"
 },
 "SFP|#744": {
-"w": "Lanny Wolfe ¢w. 1974)",
+"w": "Lanny Wolfe (1974)",
 "m": "Lanny Wolfe (1974)",
-"c": "© 1974 by Lanny Wolfe Music Company/ASCAP."
+"c": "© 1974 Lanny Wolfe Music Company/ASCAP"
 },
 "SFP|#745": {
-"w": "Bob Hudsoe (1978)",
-"m": "Bob Hudson (1978). Descant arr. Mike Kellen (1993)",
-"c": "© 1978 by Maranatha’ Music."
+"w": "Bob Hudson (1978)",
+"m": "Bob Hudson (1978), descant arr. Mike Kellen (1993)",
+"c": "© 1978 Maranatha! Music"
 },
 "SFP|#746": {
-"w": "Edward H. Plumper (1865)",
-"m": "Arthur H. Messmer (1833)"
+"w": "Edward H. Plumptre (1865)",
+"m": "Arthur H. Messiter (1883)"
 },
 "SFP|#747": {
-"w": "Came M. Wilson (1886)",
+"w": "Carrie M. Wilson (1886)",
 "m": "John R. Sweney (1886)"
 },
 "SFP|#748": {
-"w": "John Mochae! Talbot",
-"m": "John Michael Talbor mocquuces"
+"w": "John Michael Talbot",
+"m": "John Michael Talbot"
 },
 "SFP|#749": {
-"w": "Jamic Oweans-Collins (1985)",
-"m": "Jasme Owens-Collins (1985), arr. Reid Lancaster (1993)",
-"c": "© i985 by Fairhill Music/ASCAP."
+"w": "Jamie Owens-Collins (1985)",
+"m": "Jamie Owens-Collins (1985), arr. Reid Lancaster (1993)",
+"c": "© 1985 Fairhill Music/ASCAP"
 },
 "SFP|#751": {
 "w": "John Bowring (1830)",
@@ -2586,56 +2577,56 @@
 "SFP|#752": {
 "w": "Warren Roberts (1959)",
 "m": "Warren Roberts (1959)",
-"c": "© 1959 by Lillenas Publishing Company."
+"c": "© 1959 Lillenas Publishing Company"
 },
 "SFP|#753": {
-"c": "© 1993 by Howard Publishing Co. Inc/BMI."
+"c": "© 1993 Howard Publishing Co., Inc./BMI"
 },
 "SFP|#754": {
-"m": "Henri £, Hemy (1864), arr. James G. Walton (1874). descamt Pam Stepheason (1993)",
-"c": "© 1993 by Howard Publishing Co. Inc."
+"m": "Henri F. Hemy (1864), arr. James G. Walton (1874), descant Pam Stephenson (1993)",
+"c": "© 1993 Howard Publishing Co., Inc."
 },
 "SFP|#755": {
 "w": "Jeremiah E. Rankin (1880)",
-"m": "William G. Tomer (w. 18380) Irregular"
+"m": "William G. Tomer (1880)"
 },
 "SFP|#756": {
-"w": "Ellion (1895)",
-"m": "Ellon ¢w. 1895) Se"
+"w": "Emily E. S. Elliott (1895)",
+"m": "Emily E. S. Elliott (1895)"
 },
 "SFP|#759": {
 "w": "Robert Lowry (1864)",
 "m": "Robert Lowry (1864)"
 },
 "SFP|#761": {
-"w": "Mary A.S. Barber (1838)",
-"m": "W.T. Poner (1874)"
+"w": "Mary A. S. Barber (1838)",
+"m": "W. T. Porter (1874)"
 },
 "SFP|#763": {
 "w": "Washington Gladden (1879)",
-"m": "Heary P. Smuth (1874)"
+"m": "Henry P. Smith (1874)"
 },
 "SFP|#764": {
 "w": "Stuart Hamblen (1953)",
 "m": "Stuart Hamblen (1953), arr. Gerald Moore (1992)"
 },
 "SFP|#766": {
-"w": "Robert Cull ¢w. 1976)",
+"w": "Robert Cull (1976)",
 "m": "Robert Cull (1976)",
-"c": "© 1976 by Maranatha’ Music"
+"c": "© 1976 Maranatha! Music"
 },
 "SFP|#767": {
 "w": "James Montgomery (1834)"
 },
 "SFP|#768": {
-"w": "Michae! Card (1952)",
+"w": "Michael Card (1982)",
 "m": "Michael Card (1982)",
-"c": "© 1982 by Whole Armor (Exclusively admin by Justin Peter/1ata Music, 3609 Donna Key Dr, Nasheiile IN 37212)"
+"c": "© 1982 Whole Armor (admin. by Justin Peters / Tata Music)"
 },
 "SFP|#769": {
 "w": "Reid Lancaster (1974)",
 "m": "Reid Lancaster (1974), descant by Missy Robertson (1993)",
-"c": "© 1974 by Sweet Publishing Co."
+"c": "© 1974 Sweet Publishing Co."
 },
 "SFP|#770": {
 "w": "John G. Whittier (1872)",
@@ -2647,52 +2638,52 @@
 },
 "SFP|#773": {
 "w": "Anna L. Barbauld (1772)",
-"m": "Thomas A. Are (1772), arr Ralph Hanson (1784)"
+"m": "Thomas A. Arne (1762), arr. Ralph Harrison (1784)"
 },
 "SFP|#774": {
 "w": "Brantley C. George (1946)",
-"m": "Brantley C, George (1946)",
-"c": "© 1946 by O. A. Parris in “Charming Refuge”. Assigned 1947, 10 Stamp Quartet Music Co.. Renewed 1973 by Stamp Quartet Music Ca/SESAC."
+"m": "Brantley C. George (1946)",
+"c": "© 1946 O. A. Parris, assigned 1947 to Stamps Quartet Music Co., renewed 1973 Stamps Quartet Music Co./SESAC"
 },
 "SFP|#775": {
 "w": "Traditional",
-"m": "Traditional Irregular",
-"c": "© 1993 by Howard Publishing, Co., Inc."
+"m": "Traditional",
+"c": "© 1993 Howard Publishing Co., Inc."
 },
 "SFP|#777": {
 "w": "Love M. Willis (1856)"
 },
 "SFP|#778": {
-"w": "Chisholm (1935)",
-"m": "Sanderson (1935)",
-"c": "© 1963, renewed by L. O. Sanderson, owner."
+"w": "Thomas O. Chisholm (1935)",
+"m": "L. O. Sanderson (1935)",
+"c": "© 1963, renewed L. O. Sanderson, owner"
 },
 "SFP|#779": {
-"w": "Laure Klein (1978)",
-"m": "Laure Klein (1978). arr. Ken Young (1993)",
-"c": "© 1978 by House of Mercy Music (admin. by Maranatha! Music c/o The Copynghi Company). Ali Rights Reserved."
+"w": "Laurie Klein (1978)",
+"m": "Laurie Klein (1978), arr. Ken Young (1993)",
+"c": "© 1978 House of Mercy Music (admin. by Maranatha! Music c/o The Copyright Company)"
 },
 "SFP|#780": {
 "w": "Dennis L. Jernigan (1987)",
-"m": "Denants L. Jernigan (1987)",
-"c": "© 1988 by Shepherd's Heart Music, Inc."
+"m": "Dennis L. Jernigan (1987)",
+"c": "© 1988 Shepherd's Heart Music, Inc."
 },
 "SFP|#781": {
 "w": "Dennis L. Jernigan (1990)",
 "m": "Dennis L. Jernigan (1990), arr. Ken Young (1993)",
-"c": "© 1990 by Shepherd's Heart Music"
+"c": "© 1990 Shepherd's Heart Music"
 },
 "SFP|#782": {
 "w": "Traditional",
-"m": "George Wheipton Irregular"
+"m": "George Whelpton"
 },
 "SFP|#783": {
-"w": "Mrs. CS. Smith (1852)",
+"w": "Mrs. C. S. Smith (1852)",
 "m": "Knowles Shaw (1858)"
 },
 "SFP|#784": {
 "w": "John O. Thompson (1885)",
-"m": "3. B. O. Clemm (1885)"
+"m": "J. B. O. Clemm (1885)"
 },
 "SFP|#785": {
 "w": "Isaac Watts (1719)",
@@ -2700,48 +2691,48 @@
 },
 "SFP|#786": {
 "w": "Thomas A. Dorsey (1938)",
-"c": "© 1938 by Hill & Range Songs, Inc.. Copyright renewed, assigned to Unic happel!l Music, inc. (Riehtsong Music, Publisher)."
+"c": "© 1938 Hill & Range Songs, Inc., renewed, assigned to Unichappell Music, Inc. (Rightsong Music, publisher)"
 },
 "SFP|#789": {
-"w": "Iradibonal",
-"m": "Traditional Irregular",
-"c": "© 1993 by Howard Publishing. Co., Inc."
+"w": "Traditional",
+"m": "Traditional",
+"c": "© 1993 Howard Publishing Co., Inc."
 },
 "SFP|#790": {
 "w": "Unknown",
-"m": "Unknown lreguizs"
+"m": "Unknown"
 },
 "SFP|#791": {
 "w": "Robert Gay (1988), st. 2 by Jimmy Orr (1992)",
-"m": "Robert Gay (1983), arr. Ken Young (1993)",
-"c": "© 1958 by Inegnry's Hosanna Music."
+"m": "Robert Gay (1988), arr. Ken Young (1993)",
+"c": "© 1988 Integrity's Hosanna! Music"
 },
 "SFP|#792": {
 "w": "Keith Green (1978)",
-"m": "Keath Green (1978)",
-"c": "© 1978 by Ears 10 Hear Mustc/Birdwing Music/Cherry Lane Music Pub. Co. (div. of The Sparrow Corp.) All Righes Reserved."
+"m": "Keith Green (1978)",
+"c": "© 1978 Ears to Hear Music / Birdwing Music / Cherry Lane Music Pub. Co. (div. of The Sparrow Corp.)"
 },
 "SFP|#793": {
 "w": "Eleanor Allen Schroll (1920)",
-"m": "Fillmore (1920)",
-"c": "© Copynght 1920, renewed 1945 by Nazarene Publishing House."
+"m": "James H. Fillmore (1920)",
+"c": "© 1920, renewed 1945 Nazarene Publishing House"
 },
 "SFP|#794": {
 "w": "Psalm 25:1, 2-3, 7",
-"m": "Charles F. Monroe (1971). arr. Pam Stephenson (1993)",
-"c": "© 1971, 1973 by Maranatha! Music and Charles Monroe (admin. by Maranatha! Music)"
+"m": "Charles F. Monroe (1971), arr. Pam Stephenson (1993)",
+"c": "© 1971, 1973 Maranatha! Music and Charles Monroe (admin. by Maranatha! Music)"
 },
 "SFP|#795": {
-"w": "Satine Banng-Gould fw 185%)"
+"w": "Sabine Baring-Gould (1865)"
 },
 "SFP|#797": {
-"w": "Willzam Hammond (1745)",
-"m": "Henri A. Malan (1823), arr. Lowell Mason (1841)"
+"w": "William Hammond (1745)",
+"m": "Henri A. César Malan (1823), arr. Lowell Mason (1841)"
 },
 "SFP|#798": {
 "w": "Matthew 6:9-13",
-"m": "Albert Hay Malotte (1935). arr. Pam Stephenson (1993)",
-"c": "© 1935, renewed by G. Schirmer, Inc."
+"m": "Albert Hay Malotte (1935), arr. Pam Stephenson (1993)",
+"c": "© 1935, renewed G. Schirmer, Inc."
 },
 "SFP|#801": {
 "w": "Mosie Lister (1955)",
@@ -2750,19 +2741,19 @@
 "SFP|#802": {
 "w": "Alton Howard (1993)",
 "m": "Alton Howard (1993)",
-"c": "© 1993 by Howard Publishing Co.. Inc/BMI"
+"c": "© 1993 Howard Publishing Co., Inc./BMI"
 },
 "SFP|#803": {
-"c": "© 1992 by Integrity’s Hosanna! Music. c/o Integrity Music. Inc., P.O. Box 16513. Mobile. AL 366/06"
+"c": "© 1992 Integrity's Hosanna! Music"
 },
 "SFP|#804": {
 "w": "Adapted from the Prayer of St. Francis of Assisi, additional words by Robin Lyle (1985)",
 "m": "Robin Lyle (1985)",
-"c": "© 1985 by Chris Christian Music, admin. by UCS Music Group. All Riehts Reserved. International ¢ opyright Secured."
+"c": "© 1985 Chris Christian Music, admin. by LCS Music Group"
 },
 "SFP|#806": {
 "w": "John Keble (1820)",
-"m": "Katholisches Gesangblich, Vienna (1774)"
+"m": "Katholisches Gesangbuch, Vienna (1774)"
 },
 "SFP|#807": {
 "w": "Charles Wesley (1738)",
@@ -2770,79 +2761,78 @@
 },
 "SFP|#809": {
 "w": "John Fawcett (1773)",
-"m": "arr. J. G. Bitthaver (1794)"
+"m": "arr. J. G. Bitthauer (1794)"
 },
 "SFP|#810": {
-"w": "Geoff Moore and Steven Curtis Chapman (1992)",
-"c": "© Secured. Used by"
+"w": "Geoff Moore and Steven Curtis Chapman (1992)"
 },
 "SFP|#812": {
 "w": "Ken Young (1991)",
 "m": "Ken Young (1991)"
 },
 "SFP|#813": {
-"w": "George R. Prynne iw. 1856)",
-"m": "Clarence Hudson (w. L891)"
+"w": "George R. Prynne (1856)",
+"m": "Clarence Hudson (1891)"
 },
 "SFP|#814": {
 "w": "Charles Wesley (1738)",
-"m": "Holbrook (1862)"
+"m": "Joseph P. Holbrook (1862)"
 },
 "SFP|#815": {
-"w": "Anne Stecle (1760)",
-"m": "Hans George Nagel: (1836). arr. Lowell Mason (1536)"
+"w": "Anne Steele (1760)",
+"m": "Hans Georg Nägeli (1836), arr. Lowell Mason (1836)"
 },
 "SFP|#817": {
-"w": "Rich Cook tw. 1985)",
-"m": "Rich Cook ¢w. 1985) irregular",
-"c": "© 1985 by Integrity’s Hosanna’ Music. c/o Integrity Music. P.O. Box 16813, Mobile. AL 36616."
+"w": "Rich Cook (1985)",
+"m": "Rich Cook (1985)",
+"c": "© 1985 Integrity's Hosanna! Music"
 },
 "SFP|#818": {
 "w": "Steve Camp and Carman Licciardello (1985)",
 "m": "Steve Camp and Carman Licciardello (1985)"
 },
 "SFP|#819": {
-"w": "Steven Urspnanger and Jay Robinson (1983)",
+"w": "Steven Urspringer and Jay Robinson (1983)",
 "m": "Steven Urspringer and Jay Robinson (1983), arr. Reid Lancaster (1993)",
-"c": "© 1983 by Presthood Publications, P.O. Box 7396, Ventura, CA 93002."
+"c": "© 1983 Priesthood Publications"
 },
 "SFP|#820": {
-"w": "Billy Smiley. Mark Gersmch! and Bob Farrell (w, 195-4)",
-"m": "Billy Smiley, Mark Gersmeh! and Bob Farrell (1984)",
-"c": "© 1984 by Paragon Music Corp/ASCAP. Yellow House Music/ASCAP and Efenbee Music/ASCAP, Arr. © Copyright 1988."
+"w": "Billy Smiley, Mark Gersmehl and Bob Farrell (1984)",
+"m": "Billy Smiley, Mark Gersmehl and Bob Farrell (1984)",
+"c": "© 1984 Paragon Music Corp./ASCAP, Yellow House Music/ASCAP and Edenbee Music/ASCAP, arr. © 1988"
 },
 "SFP|#821": {
 "w": "Vana R. Raye (1948)",
-"m": "L.O. Sanderson (1948)",
-"c": "© 1948 by Gospel Advocate Company."
+"m": "L. O. Sanderson (1948)",
+"c": "© 1948 Gospel Advocate Company"
 },
 "SFP|#822": {
-"w": "Mrs. C.H. Morris (1900)",
-"m": "Mrs. C.H. Mortis (1900)"
+"w": "Mrs. C. H. Morris (1900)",
+"m": "Mrs. C. H. Morris (1900)"
 },
 "SFP|#823": {
 "w": "Will L. Thompson (1879)",
 "m": "Will L. Thompson (1879), arr. Pam Stephenson (1993)",
-"c": "© 1993 by Howard Publishing Ca., Inc. :"
+"c": "© 1993 Howard Publishing Co., Inc."
 },
 "SFP|#824": {
-"w": "Harnet Beecher Stowe (1853)"
+"w": "Harriet Beecher Stowe (1853)"
 },
 "SFP|#825": {
-"w": "Charlotte Ellion (1834)",
+"w": "Charlotte Elliott (1834)",
 "m": "Arthur S. Sullivan (1874)"
 },
 "SFP|#826": {
 "w": "Rebecca Weston (1884)",
-"m": "Jorenson's Great Songs of the Church (1921)"
+"m": "Jorgenson's Great Songs of the Church (1921)"
 },
 "SFP|#827": {
-"w": "Walford (1845)",
+"w": "William W. Walford (1845)",
 "m": "William B. Bradbury (1861)"
 },
 "SFP|#828": {
 "m": "Kirk and Deby Dearman (1993), arr. Pam Stephenson (1993)",
-"c": "© 1993 by Expressions of Praise Music, co Music Services, 209 Chapelwood Drive, Franklin, TN 37064."
+"c": "© 1993 Expressions of Praise Music, c/o Music Services"
 },
 "SFP|#829": {
 "m": "Traditional Welsh melody (1784)"
@@ -2852,18 +2842,18 @@
 "m": "Clara H. Scott (1895)"
 },
 "SFP|#831": {
-"w": "Baxter, Jr. ¢w. 1927)",
-"c": "© 1927, Renewed 1955 by Stamps-Baxter Music/BMI."
+"w": "J. R. Baxter, Jr. (1927)",
+"c": "© 1927, renewed 1955 Stamps-Baxter Music/BMI"
 },
 "SFP|#832": {
-"w": "Glona Gaither and William J. Ganther (1974)",
-"m": "William J. Garther (1974)",
-"c": "© 1974 by William J. Gaither."
+"w": "Gloria Gaither and William J. Gaither (1974)",
+"m": "William J. Gaither (1974)",
+"c": "© 1974 William J. Gaither"
 },
 "SFP|#833": {
 "w": "Don Moen (1989)",
 "m": "Don Moen (1989)",
-"c": "© 1989 by Inte gritty s Hosanna! Music. c/o Integrity, Music, Inc., PO. Box 16813. Mobile. AL 366 16"
+"c": "© 1989 Integrity's Hosanna! Music"
 },
 "SFP|#834": {
 "w": "Mrs. R. N. Turner (1890)",
@@ -2871,7 +2861,7 @@
 },
 "SFP|#835": {
 "w": "Lucinda M. Beal Bateman (1877)",
-"m": "J. HL Fillmore (1877)"
+"m": "J. H. Fillmore (1877)"
 },
 "SFP|#836": {
 "w": "Dennis L. Jernigan (1991)",
@@ -2879,126 +2869,125 @@
 "c": "© 1992 Shepherd's Heart Music, Inc."
 },
 "SFP|#837": {
-"w": "Annic S. Hawks (1872)",
+"w": "Annie S. Hawks (1872)",
 "m": "Robert Lowry (1872)"
 },
 "SFP|#838": {
 "w": "Mark Altrogge (1986)",
 "m": "Mark Altrogge (1986), arr. Pam Stephenson (1993)",
-"c": "© 1986 by People of Destiny International/Pleasant Hills Music. Al! Rights Reserved."
+"c": "© 1986 People of Destiny International / Pleasant Hill Music"
 },
 "SFP|#839": {
 "w": "Diane Ball (1978)",
 "m": "Diane Ball (1978)",
-"c": "© 1978 by Maranazha! Music."
+"c": "© 1978 Maranatha! Music"
 },
 "SFP|#840": {
-"w": "A. Cummungs (1875)",
+"w": "A. Cummings (1875)",
 "m": "John H. Tenney (1875)"
 },
 "SFP|#841": {
-"w": "Robert Gay (1988), st. 2 by Jammy Orr (1992)",
+"w": "Robert Gay (1988), st. 2 by Jimmy Orr (1992)",
 "m": "Robert Gay (1988)",
-"c": "© 1988 by Integrity 's Hosanna Music."
+"c": "© 1988 Integrity's Hosanna! Music"
 },
 "SFP|#842": {
 "w": "Ken Young (1992)",
 "m": "Ken Young (1992)",
-"c": "© 1992 by Hallal Music, Preston Christian Music. Tod Irregular ox 815129, Dallas, TX 75381."
+"c": "© 1992 Hallal Music, Preston Christian Music, Toddler Tunes"
 },
 "SFP|#844": {
-"w": "William Willams (1745), &. Peter Willams and William Wilhams (w 1771-72)",
+"w": "William Williams (1745), tr. Peter Williams and William Williams (1771-72)",
 "m": "John Hughes (1907)"
 },
 "SFP|#845": {
-"w": "Glona Garther and William J Gaither (1974)",
+"w": "Gloria Gaither and William J. Gaither (1974)",
 "m": "William J. Gaither (1974)",
-"c": "© 1974 by William J. Gaither."
+"c": "© 1974 William J. Gaither"
 },
 "SFP|#846": {
-"w": "Harry Emerson Fosdick, alt (4 1930)"
+"w": "Harry Emerson Fosdick, alt. (1930)"
 },
 "SFP|#847": {
 "m": "John Hughes (1907)"
 },
 "SFP|#848": {
 "w": "Mary A. Kidder (1875)",
-"m": "Witham O. Perkins (1875)"
+"m": "William O. Perkins (1875)"
 },
 "SFP|#849": {
-"w": "Fanny J. Crosby (w. I880)",
-"m": "W.H. Doane tw. 1880) Irregular"
+"w": "Fanny J. Crosby (1880)",
+"m": "W. H. Doane (1880)"
 },
 "SFP|#851": {
-"w": "Albert E. Brumicy (1932)",
-"m": "Albert E. Brumiey (1932)",
-"c": "© 1932. in ~Wonderfal Messaze™. Hartford Music Co.. owner Copyright 19650 by Bromley and wns, renewal"
+"w": "Albert E. Brumley (1932)",
+"m": "Albert E. Brumley (1932)",
+"c": "© 1932 in \"Wonderful Message\", Hartford Music Co., owner; © 1960 Albert E. Brumley and Sons, renewal"
 },
 "SFP|#852": {
-"w": "James VM Black (1893)",
-"c": "© Secured. Used by"
+"w": "James M. Black (1893)"
 },
 "SFP|#853": {
 "w": "Eliza E. Hewitt (1898)",
-"m": "Emily D. Wilson (1898). arr. Alton Howard (1993)",
-"c": "© 1993 by Howard Publishing Co., Inc.."
+"m": "Emily D. Wilson (1898), arr. Alton Howard (1993)",
+"c": "© 1993 Howard Publishing Co., Inc."
 },
 "SFP|#854": {
-"c": "© 1993 by Howard Publishing Co."
+"c": "© 1993 Howard Publishing Co., Inc."
 },
 "SFP|#855": {
 "w": "Charlotte Greeson (1985)",
-"m": "Charlomste Greeson (1985)",
-"c": "© 1985 by Chariote Greeson. Studio in the Oaks, 1507 Shirley Way, Bedford, TX 76022."
+"m": "Charlotte Greeson (1985)",
+"c": "© 1985 Charlotte Greeson, Studio in the Oaks"
 },
 "SFP|#857": {
-"w": "Albert E Brumley (1957)",
+"w": "Albert E. Brumley (1957)",
 "m": "Albert E. Brumley (1957)",
-"c": "© 1957 by Stamps-Baxter Music and Printing Co."
+"c": "© 1957 Stamps-Baxter Music and Printing Co."
 },
 "SFP|#859": {
 "m": "Virgil O. Stamps (1937)",
-"c": "© 1937. renewal © 1965 by The Stamps-Baxter Music Co/BMI. Ail Rights Reserved."
+"c": "© 1937, renewal © 1965 The Stamps-Baxter Music Co./BMI"
 },
 "SFP|#860": {
 "m": "James H. Rosecrans (1882)"
 },
 "SFP|#861": {
-"w": "Civilla D. Mastin (1907)",
+"w": "Civilla D. Martin (1907)",
 "m": "W. Stillman Martin (1907)"
 },
 "SFP|#862": {
-"w": "Fanny J Crosby (1875)",
-"m": "Doane (1875)"
+"w": "Fanny J. Crosby (1875)",
+"m": "William H. Doane (1875)"
 },
 "SFP|#863": {
 "w": "Charles H. Gabriel (1900)",
 "m": "Charles H. Gabriel (1900)"
 },
 "SFP|#864": {
-"w": "Charlies H. Gabriel (1920)",
-"m": "Charles H. Gabne! (1920)"
+"w": "Charles H. Gabriel (1920)",
+"m": "Charles H. Gabriel (1920)"
 },
 "SFP|#865": {
 "w": "Joe E. Parks (1983)",
 "m": "Joe E. Parks (1983)",
-"c": "© 1983 by Lynwood Smith Publications in “New Songs. No. 21”."
+"c": "© 1983 Lynwood Smith Publications"
 },
 "SFP|#866": {
-"w": "Miss Ada Powell (1925)",
-"m": "Austin Hazelwood iw. 1925) irregular"
+"w": "Ada Powell (1925)",
+"m": "Austin Hazelwood (1925)"
 },
 "SFP|#867": {
-"m": "Wm. M. Golden (1914)"
+"m": "William M. Golden (1914)"
 },
 "SFP|#868": {
-"m": "Frednch Schnewer (w. 151)"
+"m": "Friedrich Schneider (1815)"
 },
 "SFP|#869": {
 "w": "Isaac Watts (1707)"
 },
 "SFP|#870": {
-"w": "Mary B.C. Slade (1876)"
+"w": "Mary B. C. Slade (1876)"
 },
 "SFP|#871": {
 "m": "Warren (1911)"
@@ -3008,23 +2997,23 @@
 "m": "Franz Joseph Haydn (1798)"
 },
 "SFP|#874": {
-"w": "Thos. R. Sweatmon (1917)",
+"w": "Thomas R. Sweatmon (1917)",
 "m": "Will W. Slater (1917)"
 },
 "SFP|#875": {
 "m": "Samuel W. Beazley (1912)"
 },
 "SFP|#876": {
-"w": "John S. Norns (1890)",
-"m": "John S$. Norris (1890)"
+"w": "John S. Norris (1890)",
+"m": "John S. Norris (1890)"
 },
 "SFP|#877": {
-"w": "James Rowe (w. 193)",
+"w": "James Rowe (1930)",
 "m": "Homer F. Morris (1930)",
-"c": "© 1930. renewal © 1958 by Stamps-Baxter Music/BMI."
+"c": "© 1930, renewal © 1958 Stamps-Baxter Music/BMI"
 },
 "SFP|#878": {
-"w": "Bennett (1868)",
+"w": "Sanford F. Bennett (1868)",
 "m": "Joseph P. Webster (1868)"
 },
 "SFP|#879": {
@@ -3033,29 +3022,29 @@
 },
 "SFP|#880": {
 "w": "Alexcenah Thomas (1885)",
-"m": "Ogden (1885)"
+"m": "William A. Ogden (1885)"
 },
 "SFP|#881": {
 "w": "Ira Stanphill (1949)",
-"m": "Ira Stanphill (w. 1949 Irregular",
-"c": "© 1999. Renewal © 1977 by Singspiration Music/ASCAP. All nents reserved. The Zondervan Music Group."
+"m": "Ira Stanphill (1949)",
+"c": "© 1949, renewal © 1977 Singspiration Music/ASCAP, The Zondervan Music Group"
 },
 "SFP|#882": {
 "w": "Robert S. Arnold (1935)",
 "m": "Robert S. Arnold (1935)",
-"c": "© 1935 by The Stamps-Baxter Music Co, Renewed 1953 by Robert S. Arnold. National Music Co. Ail nghrs reser ed."
+"c": "© 1935 The Stamps-Baxter Music Co., renewed 1963 Robert S. Arnold, National Music Co."
 },
 "SFP|#884": {
-"w": "Tillet S. Teddhe (1932)",
-"m": "Tillet S. Teddhe (1932)"
+"w": "Tillit S. Teddlie (1932)",
+"m": "Tillit S. Teddlie (1932)"
 },
 "SFP|#885": {
 "w": "Mrs. A. S. Bridgewater (1920)",
-"m": "Bland jw. 1920)"
+"m": "Bland (1920)"
 },
 "SFP|#886": {
 "w": "Samuel Stennett (1787)",
-"m": "T.C. O'Kane (1877)"
+"m": "T. C. O'Kane (1877)"
 },
 "SFP|#887": {
 "w": "Mrs. R. A. Evilsizer (1895)",
@@ -3067,27 +3056,27 @@
 },
 "SFP|#889": {
 "w": "Samuel Stennett (1787)",
-"c": "© 1993 by Howard Publishing Co.. Inc/BMI. Al! Rights Reserved. international Copyright Secured."
+"c": "© 1993 Howard Publishing Co., Inc./BMI"
 },
 "SFP|#890": {
 "w": "John R. Clements (1899)",
 "m": "Hart P. Danks (1899)"
 },
 "SFP|#891": {
-"w": "Thomas A Dooscy tm. 1999) PEACE IN v"
+"w": "Thomas A. Dorsey (1939)"
 },
 "SFP|#893": {
-"w": "Jessic B. Pounds (1897)",
-"m": "Fears (1897)"
+"w": "Jessie B. Pounds (1897)",
+"m": "Fearis (1897)"
 },
 "SFP|#894": {
-"w": "Edgar Page Suites (1875)",
-"m": "John R. Sweney (1875)"
+"w": "Edgar Page Stites (1876)",
+"m": "John R. Sweney (1876)"
 },
 "SFP|#895": {
-"w": "Joan M. Henson (1936)",
-"m": "Joha M. Henson (1936)",
-"c": "© 1936 in “Songs of Praise No. 5”. Assigned to R. E. Winsett, Ellis J. Cram. Ouner, Kendallville, IN 46755. AH Rights Reserved."
+"w": "John M. Henson (1936)",
+"m": "John M. Henson (1936)",
+"c": "© 1936 in \"Songs of Praise No. 5\", assigned to R. E. Winsett, Ellis J. Crum, owner"
 },
 "SFP|#897": {
 "m": "Alton Howard (1993)"
@@ -3095,118 +3084,118 @@
 "SFP|#898": {
 "w": "Noah White (1935)",
 "m": "Virgil O. Stamps (1935)",
-"c": "© 1935 by Sr -Baut 7 ; irregular Campa inc amps Bauer Music/BMI. All Riehts Resen ed. Used bx Permission of rs —— gu"
+"c": "© 1935 Stamps-Baxter Music/BMI"
 },
 "SFP|#899": {
 "w": "Palmer Hartsough (1916)",
 "m": "F. Clark Perry (1916)"
 },
 "SFP|#900": {
-"w": "Annie R. Cousin (1857)",
-"m": "Chretien D'Urnan (1834)"
+"w": "Anne R. Cousin (1857)",
+"m": "Chrétien Urhan (1834)"
 },
 "SFP|#902": {
 "w": "Robert Lowry (1876)",
 "m": "Robert Lowry (1876)",
-"c": "© Howard Publishing Co. Inc. 1994"
+"c": "© 1994 Howard Publishing Co., Inc."
 },
 "SFP|#903": {
 "w": "Lewis E. Jones (1899)",
-"m": "Lewis E. Jones (1899). arr. Altow Howard (1993)",
-"c": "© copyright 1994 by Howard Publishinz Co... Inc"
+"m": "Lewis E. Jones (1899), arr. Alton Howard (1993)",
+"c": "© 1994 Howard Publishing Co., Inc."
 },
 "SFP|#904": {
-"w": "Hoffman (1878)",
-"m": "E. A Hoffman (1878)"
+"w": "Elisha A. Hoffman (1878)",
+"m": "Elisha A. Hoffman (1878)"
 },
 "SFP|#905": {
-"w": "Horauo R. Palmer (1868)",
-"m": "Horano R. Palmer (1868)"
+"w": "Horatio R. Palmer (1868)",
+"m": "Horatio R. Palmer (1868)"
 },
 "SFP|#906": {
 "w": "Ira F. Stanphill (1946)",
 "m": "Ira F. Stanphill (1946)",
-"c": "© 1946 by Singspiration Music/ASCAP."
+"c": "© 1946 Singspiration Music/ASCAP"
 },
 "SFP|#907": {
 "w": "Mary B. C. Slade (1873)"
 },
 "SFP|#908": {
-"w": "Atchinson (1881)",
-"m": "Excell (1881)"
+"w": "Jonathan B. Atchinson (1881)",
+"m": "Edwin O. Excell (1881)"
 },
 "SFP|#909": {
 "w": "Mary B. C. Slade (1876)",
-"m": "Dr. A. B. Everett (1876)"
+"m": "Asa B. Everett (1876)"
 },
 "SFP|#911": {
-"w": "Chisholm (1935)",
-"m": "Sanderson (1935)",
-"c": "© 1963, Renewal. L. O. Sanderson, owner."
+"w": "Thomas O. Chisholm (1935)",
+"m": "L. O. Sanderson (1935)",
+"c": "© 1963, renewal, L. O. Sanderson, owner"
 },
 "SFP|#912": {
 "w": "John M. Moore (1952)",
 "m": "John M. Moore (1952)",
-"c": "© 1952. Renewal 1980 by Singspiration Music/ (ASCAP)."
+"c": "© 1952, renewal 1980 Singspiration Music/ASCAP"
 },
 "SFP|#913": {
-"m": "Ahton H. Howard (1972)",
-"c": "© Copynekt 1972 bv Howard Publishing. Co.. Inc. All Ruehis Reserved. international Copyright Secured END OF THE MASTER'S TOUCH MEDLEY"
+"m": "Alton H. Howard (1972)",
+"c": "© 1972 Howard Publishing Co., Inc."
 },
 "SFP|#915": {
-"w": "Sammis (w. 1877",
-"m": "Towner (1877)"
+"w": "John H. Sammis (1887)",
+"m": "Daniel B. Towner (1887)"
 },
 "SFP|#916": {
-"m": "Jum Hall tw. 1955) Irregular",
-"c": "© 1955 ov Ben L Speer. Ali Rights Reserved."
+"m": "Jim Hill (1955)",
+"c": "© 1955 Ben L. Speer"
 },
 "SFP|#917": {
 "w": "Frances R. Havergal (1870)",
 "m": "Philip P. Bliss (1870)"
 },
 "SFP|#919": {
-"w": "Joseph Gngg (1765)",
+"w": "Joseph Grigg (1765)",
 "m": "George Hews (1835)"
 },
 "SFP|#920": {
-"w": "Phillip P. Bhss (w. 1869"
+"w": "Philip P. Bliss (1869)"
 },
 "SFP|#922": {
-"w": "Elvina M. Hall (1845)",
-"m": "Joha T. Grape (1868)"
+"w": "Elvina M. Hall (1865)",
+"m": "John T. Grape (1868)"
 },
 "SFP|#923": {
 "w": "Louis Hartsough (1872)",
 "m": "Louis Hartsough (1872)"
 },
 "SFP|#926": {
-"w": "Albert Simpson (1897)",
+"w": "Albert B. Simpson (1897)",
 "m": "Alton Howard (1972), arr. Peggy West (1972)",
-"c": "© 1972 by Howard Publishing, Co., Inc/BMI Ail Rights Reserved. international Copyright Secured."
+"c": "© 1972 Howard Publishing Co., Inc./BMI"
 },
 "SFP|#927": {
-"m": "C.C. Chane (1882)"
+"m": "C. C. Case (1882)"
 },
 "SFP|#928": {
 "w": "Marsha J. Stevens (1969)",
-"c": "© 1969 by Lexicon Music, Inc/ASCAP."
+"c": "© 1969 Lexicon Music, Inc./ASCAP"
 },
 "SFP|#930": {
-"w": "Ogden (1885)",
-"m": "Ogden (1885)"
+"w": "William A. Ogden (1885)",
+"m": "William A. Ogden (1885)"
 },
 "SFP|#931": {
 "w": "Ken Young (1989)",
 "m": "Ken Young (1989)",
-"c": "© 1989 by Hallal Music. Preston Chrisnan Music, Toddler Tunes. Exclusive admin. by LCS Music Group. P. O. Box 8/5129, Dallas, TX 75381."
+"c": "© 1989 Hallal Music, Preston Christian Music, Toddler Tunes, admin. by LCS Music Group"
 },
 "SFP|#932": {
 "w": "Franklin E. Belden (1895)"
 },
 "SFP|#934": {
 "w": "Will L. Thompson (1880)",
-"m": "Will L. T 380). desc: - OMPSON"
+"m": "Will L. Thompson (1880)"
 },
 "SFP|#935": {
 "w": "Erdmann Neumeister (1718)"
@@ -3217,11 +3206,11 @@
 },
 "SFP|#937": {
 "w": "Alton H. Howard (1971)",
-"m": "Alton H. Howard, (1971)",
-"c": "© 1971 by Howard Publishing. Co., Inc. in “Songs Of the Church”."
+"m": "Alton H. Howard (1971)",
+"c": "© 1971 Howard Publishing Co., Inc."
 },
 "SFP|#939": {
-"w": "Ehzabeth Reed (1842)",
+"w": "Elizabeth Reed (1842)",
 "m": "J. Calvin Bushey (1842)"
 },
 "SFP|#940": {
@@ -3229,40 +3218,40 @@
 },
 "SFP|#942": {
 "w": "A. Catherine Hankey (1866)",
-"m": "Doane (1867)"
+"m": "William H. Doane (1867)"
 },
 "SFP|#943": {
-"c": "© 1957. Copyright renewal! 1985 by Lillenas Publishing Co."
+"c": "© 1957, renewal 1985 Lillenas Publishing Co."
 },
 "SFP|#944": {
 "w": "James Robinson (1926)",
-"m": "Ackley (1926)"
+"m": "Bentley D. Ackley (1926)"
 },
 "SFP|#945": {
 "w": "Charles E. Moody (1924)",
-"m": "Charles E. Moody ¢w, 1924)"
+"m": "Charles E. Moody (1924)"
 },
 "SFP|#946": {
-"w": "Mormis (1898)",
+"w": "Mrs. C. H. Morris (1898)",
 "m": "Mrs. C. H. Morris (1898)"
 },
 "SFP|#947": {
 "w": "Fanny J. Crosby (1883)",
-"m": "George C. Stebbins (1. 1883)"
+"m": "George C. Stebbins (1883)"
 },
 "SFP|#949": {
 "w": "Colbert and Joyce Croft (1980)",
 "m": "Colbert and Joyce Croft (1980)",
-"c": "© 1980 arr. © C opyrieht 1985 by Canaanland Music (A Div. of Word Inc)"
+"c": "© 1980, arr. © 1985 Canaanland Music (a div. of Word, Inc.)"
 },
 "SFP|#950": {
-"w": "Thomas Moore (1824)",
-"m": "Samuel Webbe. Sr. (1792)"
+"w": "Thomas Moore (1816)",
+"m": "Samuel Webbe, Sr. (1792)"
 },
 "SFP|#951": {
 "w": "Ralph Carmichael (1958)",
 "m": "Ralph Carmichael (1958)",
-"c": "© 1958, Arr. © 1986 by Sacred Songs (a div. of WORD, INC.)"
+"c": "© 1958, arr. © 1986 Sacred Songs (a div. of Word, Inc.)"
 },
 "SFP|#953": {
 "w": "Andrew Jenkins (1931)",
@@ -3270,146 +3259,143 @@
 },
 "SFP|#954": {
 "w": "Thacker (1921)",
-"m": "Thacker (w. 1921 JOSHUA",
-"c": "© Copyneght 1989. Renewal Ssamps-Bauer Music. owners ."
+"m": "Thacker (1921)",
+"c": "© 1949, renewal, Stamps-Baxter Music, owners"
 },
 "SFP|#956": {
-"m": "Edward F. Rimbault (1906)",
-"c": "© 1994 by Howard Publishing Co.. Inc/BML"
+"m": "Edward F. Rimbault",
+"c": "© 1994 Howard Publishing Co., Inc./BMI"
 },
 "SFP|#957": {
 "m": "Traditional, arr. A. H. Howard (1992)",
-"c": "© 1993 by Howard Publishing Co. Inc."
+"c": "© 1993 Howard Publishing Co., Inc."
 },
 "SFP|#958": {
-"m": "Traditional, acr. Pam Stephenson Irregular",
-"c": "© Copvricht 1993 by Howard Publishing. Co. inc All Reakts Reserved. Inserncienal Copyright Secaree"
+"m": "Traditional, arr. Pam Stephenson",
+"c": "© 1993 Howard Publishing Co., Inc."
 },
 "SFP|#959": {
-"w": "Cleavant Derncks (1937)",
+"w": "Cleavant Derricks (1937)",
 "m": "Cleavant Derricks (1937)",
-"c": "© 1937 renewal © 1965S by Stamps-Baxter Music/BML."
+"c": "© 1937, renewal © 1965 Stamps-Baxter Music/BMI"
 },
 "SFP|#960": {
-"w": "Traditional Spunitual",
-"m": "Traditional Spirtual, arr. Reid Lancaster (1993)",
-"c": "© 1993 by Howard Publishing Co., Inc."
+"w": "Traditional Spiritual",
+"m": "Traditional Spiritual, arr. Reid Lancaster (1993)",
+"c": "© 1993 Howard Publishing Co., Inc."
 },
 "SFP|#962": {
 "w": "African-American Spiritual",
-"m": "Afncan-Amencan Spitual Irregular",
-"c": "© 1993 by Howard Publishing, Co. Inc."
+"m": "African-American Spiritual",
+"c": "© 1993 Howard Publishing Co., Inc."
 },
 "SFP|#963": {
 "m": "Traditional Spiritual, arr. David Sexton (1993)",
-"c": "© 1993 by Howard Publishing, Co.. Inc."
+"c": "© 1993 Howard Publishing Co., Inc."
 },
 "SFP|#965": {
-"w": "Negro Spitiual",
+"w": "Negro Spiritual",
 "m": "Negro Spiritual"
 },
 "SFP|#966": {
-"w": "Traditional cures",
-"m": "Traditional, arr. David Sexton (w. T1993) Irregular",
-"c": "© 1993 by Howard Publishing, Co., Inc."
+"w": "Traditional",
+"m": "Traditional, arr. David Sexton (1993)",
+"c": "© 1993 Howard Publishing Co., Inc."
 },
 "SFP|#968": {
-"m": "Josiah K. Alwood (1890). arr. Alton Howard and Pam Stephenson (1993)",
-"c": "© 1993 by Howard Publishing Co., Inc/BML"
+"m": "Josiah K. Alwood (1890), arr. Alton Howard and Pam Stephenson (1993)",
+"c": "© 1993 Howard Publishing Co., Inc./BMI"
 },
 "SFP|#969": {
 "w": "Traditional",
-"m": "Tradinonal. arr. by David Sexton and Alton Howard (1993)",
-"c": "© 1993 by Howard Publishixg. Co.. Inc. All Riehts Reserved."
+"m": "Traditional, arr. David Sexton and Alton Howard (1993)",
+"c": "© 1993 Howard Publishing Co., Inc."
 },
 "SFP|#970": {
-"w": "Tradmonal",
-"m": "Tradstonal, arr. David Sexton Irregular",
-"c": "© 1993 by Howard Publishing. Co.. inc."
+"w": "Traditional",
+"m": "Traditional, arr. David Sexton",
+"c": "© 1993 Howard Publishing Co., Inc."
 },
 "SFP|#971": {
-"w": "Tindley (1923)",
-"m": "F A Clark (1923). arr Alton Howard (1993)",
-"c": "© 1993 by Howard Publishing Co., Inc /BML"
+"w": "Charles A. Tindley (1923)",
+"m": "F. A. Clark (1923), arr. Alton Howard (1993)",
+"c": "© 1993 Howard Publishing Co., Inc./BMI"
 },
 "SFP|#972": {
-"m": "Southern Melody. arr. Pam Stephenson and Alton Howard (w. 1992 irvegular",
-"c": "© 1993 by Howard Publishing, Co. inc."
+"m": "Southern Melody, arr. Pam Stephenson and Alton Howard (1992)",
+"c": "© 1993 Howard Publishing Co., Inc."
 },
 "SFP|#973": {
-"w": "Bartlet (1921)",
-"m": "Bartlett (1921)",
-"c": "© 1921, E. M. Bartlett Sr. Copyright renewed 1949 by Albert E. Brumley & Sons."
+"w": "E. M. Bartlett (1921)",
+"m": "E. M. Bartlett (1921)",
+"c": "© 1921 E. M. Bartlett, Sr., renewed 1949 Albert E. Brumley & Sons"
 },
 "SFP|#974": {
 "w": "Erastus Johnson (1873)",
 "m": "William G. Fischer (1873)"
 },
 "SFP|#975": {
-"w": "Traditional Spiritual",
-"m": "Traditional Spiritual, arr. Pam Stephenson (1993)",
-"c": "© 1993 by Howard Publishing Co.. Inc."
+"c": "© 1993 Howard Publishing Co., Inc."
 },
 "SFP|#976": {
-"w": "Edward H. Boatner 1 SMALL NUI Do",
+"w": "Edward H. Boatner",
 "m": "American Folk Melody, arr. Alton Howard (1993)",
-"c": "© 1993 by Howard Publishing Co., Inc/BML. All Riehts Reserved."
+"c": "© 1993 Howard Publishing Co., Inc./BMI"
 },
 "SFP|#977": {
-"m": "Traditional Spiritual, arr. Pam Stephenson (1993)",
-"c": "© Secured."
+"m": "Traditional Spiritual, arr. Pam Stephenson (1993)"
 },
 "SFP|#979": {
-"w": "Amencan Folk Hymn",
-"m": "Amencan Folk Hymn, arr Pam Stephenson (1993)",
-"c": "© 1993 by Howard Publishing, Co., Inc."
+"w": "American Folk Hymn",
+"m": "American Folk Hymn, arr. Pam Stephenson (1993)",
+"c": "© 1993 Howard Publishing Co., Inc."
 },
 "SFP|#980": {
 "w": "Traditional",
 "m": "Traditional, arr. Alton Howard (1993)",
-"c": "© 1994 by Howard Publishing, Co., Inc/BMI. AU Rights Reserved. International Copyright Secured. Used hy Permission."
+"c": "© 1994 Howard Publishing Co., Inc./BMI"
 },
 "SFP|#981": {
 "w": "Traditional Spiritual",
-"m": "Traditional Spiritwal, arr. Pam Stephenson (1993)",
-"c": "© 1994 by Howard Publishing Co. Inc."
+"m": "Traditional Spiritual, arr. Pam Stephenson (1993)",
+"c": "© 1994 Howard Publishing Co., Inc."
 },
 "SFP|#983": {
-"w": "Amencan Folk Hymn",
+"w": "American Folk Hymn",
 "m": "American Folk Hymn, arr. Alton Howard and Pam Stephenson (1993)",
-"c": "© 1993 by Howard Publishing, Co., inc. Ali Rights Reserved. Intemational Copyright Secured."
+"c": "© 1993 Howard Publishing Co., Inc."
 },
 "SFP|#984": {
-"w": "Amencan Foth Hyme",
-"m": "American Fotk Hymn, arr. Alton Howard and Pam Sicphceson 1% 1995) Inegelar",
-"c": "© 1993 by Howard Publishing. Co . Ime. All Rights Resend International Cognereht Secured"
+"w": "American Folk Hymn",
+"m": "American Folk Hymn, arr. Alton Howard and Pam Stephenson (1993)",
+"c": "© 1993 Howard Publishing Co., Inc."
 },
 "SFP|#985": {
-"w": "Charies Tindley (1905)",
-"c": "© 1993 by Howard Publishing Co.. Inc. -"
+"w": "Charles A. Tindley (1905)",
+"c": "© 1993 Howard Publishing Co., Inc."
 },
 "SFP|#986": {
 "w": "Afro-American Spiritual",
-"m": "Afro-American Spintual, arr. David Sexton (1993)",
-"c": "© 1993 by Howard Publishing Co. Inc."
+"m": "Afro-American Spiritual, arr. David Sexton (1993)",
+"c": "© 1993 Howard Publishing Co., Inc."
 },
 "SFP|#987": {
-"w": "Afro American spintual",
-"m": "Atro-Amencan spintual; arr. Alton Howard & Pam Stephenson (1993)",
-"c": "© 1993 by Howard Publishing Company Inc"
+"w": "Afro-American Spiritual",
+"m": "Afro-American Spiritual, arr. Alton Howard and Pam Stephenson (1993)",
+"c": "© 1993 Howard Publishing Co., Inc."
 },
 "SFP|#988": {
-"w": "American Spintual - Tradional",
-"m": "American Spintual - Traditional, arr. A-H. Howard (1993)",
-"c": "© 1993 by Howard Publishing Co., Inc /BMI"
+"w": "American Spiritual, Traditional",
+"m": "American Spiritual, Traditional, arr. A. H. Howard (1993)",
+"c": "© 1993 Howard Publishing Co., Inc./BMI"
 },
 "SFP|#989": {
-"w": "Andraé Croach (1976)",
+"w": "Andraé Crouch (1976)",
 "m": "Andraé Crouch (1976)",
-"c": "© 1976 by Lexicon Music. Inc/Crouch Music/ASCAP."
+"c": "© 1976 Lexicon Music, Inc. / Crouch Music/ASCAP"
 },
 "SFP|#991": {
-"w": "Maltbie D. Baboock (1901)",
+"w": "Maltbie D. Babcock (1901)",
 "m": "Franklin L. Sheppard (1915)"
 },
 "SFP|#992": {
@@ -3417,12 +3403,12 @@
 "m": "German Folk Tune (1550)"
 },
 "SFP|#993": {
-"m": "Tradinonal, arr. Pam Stephenson (1993)",
-"c": "© 1993 by Howard Publishing. Co., Inc."
+"m": "Traditional, arr. Pam Stephenson (1993)",
+"c": "© 1993 Howard Publishing Co., Inc."
 },
 "SFP|#995": {
-"w": "Edmund H. Scars (1849)",
-"m": "Rochard S. Willis (1850)"
+"w": "Edmund H. Sears (1849)",
+"m": "Richard S. Willis (1850)"
 },
 "SFP|#996": {
 "w": "Phillips Brooks (1868)",
@@ -3434,70 +3420,70 @@
 },
 "SFP|#998": {
 "w": "William C. Dix (1865)",
-"m": "W. Sandys’ CHRISTMAS CAROLS (1883). arr. John Stainer (1871)"
+"m": "W. Sandys' Christmas Carols (1833), arr. John Stainer (1871)"
 },
 "SFP|#999": {
 "w": "Traditional English carol",
-"m": "W. Sandys’ CHRISTMAS CAROLS (1883), arr. John Stainer (1871)"
+"m": "W. Sandys' Christmas Carols (1833), arr. John Stainer (1871)"
 },
 "SFP|#1001": {
 "w": "Charles Wesley (1739)",
-"m": "Mendelssohn (1840). arr. William H. Cummings (1856)"
+"m": "Felix Mendelssohn (1840), arr. William H. Cummings (1856)"
 },
 "SFP|#1002": {
-"w": "Traditional French Carol. tad. source unknown (ait. 180.) caneaoernned",
-"m": "Traditional French Carol. arr. Warren M. Angell"
+"w": "Traditional French Carol",
+"m": "Traditional French Carol, arr. Warren M. Angell"
 },
 "SFP|#1003": {
 "w": "Joseph Mohr, tr. John F. Young",
 "m": "Franz Gruber, descant arr. Pam Stephenson (1993)",
-"c": "© 1994 by Howard Publishing Co., Inc"
+"c": "© 1994 Howard Publishing Co., Inc."
 },
 "SFP|#1004": {
 "w": "Nahum Tate (1700)",
-"m": "Hagh Wilsoa £6.86"
+"m": "Hugh Wilson"
 },
 "SFP|#1005": {
 "w": "Adger M. Pace (1940)",
 "m": "R. Fisher Boyce (1940)",
-"c": "© 1940, renewed 1967 by James D. Vaughan. All! Rights Reserved."
+"c": "© 1940, renewed 1967 James D. Vaughan"
 },
 "SFP|#1006": {
-"w": "Johan Mormson (1781)",
-"m": "Lowell Masoo (1537)"
+"w": "John Morrison (1781)",
+"m": "Lowell Mason (1837)"
 },
 "SFP|#1007": {
-"w": "Katherine Lee Bates (w. 1893, 1904)",
-"m": "Samuel A. Ward (1892), arr and descant Pam Stephenson and Sarah Bandy (1993)",
-"c": "© 1993 by Howard Publishing Co., Inc."
+"w": "Katharine Lee Bates (1893, 1904)",
+"m": "Samuel A. Ward (1882), arr. and descant Pam Stephenson and Sarah Bandy (1993)",
+"c": "© 1993 Howard Publishing Co., Inc."
 },
 "SFP|#1008": {
-"w": "James Moatgomery (1816)",
+"w": "James Montgomery (1816)",
 "m": "Henry T. Smart (1867)"
 },
 "SFP|#1009": {
-"w": "Juha Ward Howe (1862)",
-"m": "Amencan Folk Song (19th century), Descant by Sarah Bandy and Pam Stephenson (1993)",
-"c": "© 1993 by Howard Publishing Co.. Inc."
+"w": "Julia Ward Howe (1862)",
+"m": "American Folk Song (19th century), descant by Sarah Bandy and Pam Stephenson (1993)",
+"c": "© 1993 Howard Publishing Co., Inc."
 },
 "SFP|#1011": {
-"w": "Dr. William S. Putts (1865)"
+"w": "William S. Pitts (1865)"
 },
 "SFP|#1012": {
-"m": "Spuntual. arr. Read Lancaster (1993)",
-"c": "© 1993 by Howard Publishing. Co. Inc. All Reghts Reserved. Internazomal Copyright Secured"
+"m": "Spiritual, arr. Reid Lancaster (1993)",
+"c": "© 1993 Howard Publishing Co., Inc."
 },
 "SFP|#1014": {
 "w": "Anna B. Warner (1860)",
 "m": "William B. Bradbury (1862)"
 },
 "SFP|#1015": {
-"m": "George F. Root Irregular"
+"m": "George F. Root"
 },
 "SFP|#1016": {
 "w": "Traditional",
-"m": "Traditional, arr. David Sexton Irregular",
-"c": "© 1993 by Howard Publishing, Co.. inc."
+"m": "Traditional, arr. David Sexton",
+"c": "© 1993 Howard Publishing Co., Inc."
 },
 "SFP|#1017": {
 "m": "arr. James R. Murray (1887)"
@@ -3508,16 +3494,16 @@
 },
 "SFP|#1020": {
 "w": "Jim Moran (1993)",
-"m": "Jim Moran. Alton Howard and Pam Stephenson (w. 1Y95) ———",
-"c": "© 1994 by Howard Publishing Co., Inc"
+"m": "Jim Moran, Alton Howard and Pam Stephenson (1993)",
+"c": "© 1994 Howard Publishing Co., Inc."
 },
 "SFP|#1021": {
 "w": "Alton Howard (1993)",
 "m": "Alton Howard (1993)",
-"c": "© 1994 by Howard Publishing Co., Inc"
+"c": "© 1994 Howard Publishing Co., Inc."
 },
 "SFP|#1022": {
-"w": "William Whiting, st. 1. 4 (1860); Robert Nelson Spencer, st. 2. 3 (1937)",
+"w": "William Whiting, st. 1, 4 (1860); Robert Nelson Spencer, st. 2, 3 (1937)",
 "m": "John Bacchus Dykes (1861)"
 },
 "SFP|#1023": {
@@ -3525,184 +3511,184 @@
 "m": "Thesaurus Musicus (1744)"
 },
 "SFP|#1024": {
-"w": "Samuct F. Scnith iw. 1832)",
-"m": "Thesaurus Muwcus pa. 44) HO46664"
+"w": "Samuel F. Smith (1832)",
+"m": "Thesaurus Musicus (1744)"
 },
 "SFP|#1025": {
 "w": "Daniel C. Roberts (1876)",
 "m": "George W. Warren (1892), arr. Alton Howard (1993)",
-"c": "© 1994 by Howard Publishing Co., Inc."
+"c": "© 1994 Howard Publishing Co., Inc."
 },
 "SFP|#1026": {
 "w": "Julia Ward Howe (1862)",
-"m": "Amencan Folk Song (19th century). Descant by Sarah Bandy and Pam Stephenson (1993)",
-"c": "© 1993 by Howard Publishing Co., Inc."
+"m": "American Folk Song (19th century), descant by Sarah Bandy and Pam Stephenson (1993)",
+"c": "© 1993 Howard Publishing Co., Inc."
 },
 "SFP|#1028": {
-"w": "John S. Dwight, 19th Century",
-"m": "Adolphe Adam, 19th Century 1B.10.11.10.11.10.11.10.10."
+"w": "John S. Dwight, 19th century",
+"m": "Adolphe Adam, 19th century"
 },
 "SFP|#1030": {
 "w": "Alton Howard (1987)"
 },
 "Zion's Praises|#45": {
-"c": "© 1942, Broadman press."
+"c": "© 1942 Broadman Press"
 },
 "Zion's Praises|#49": {
-"c": "© 1985 by Edith Witmer, Witmer Music Enterprises."
+"c": "© 1985 Edith Witmer, Witmer Music Enterprises"
 },
 "Zion's Praises|#77": {
-"c": "© 1977 by Paul M. Landis."
+"c": "© 1977 Paul M. Landis"
 },
 "Zion's Praises|#81": {
-"c": "© 1985 by Edith Witmer, Witmer Music Enterprises."
+"c": "© 1985 Edith Witmer, Witmer Music Enterprises"
 },
 "Zion's Praises|#118": {
-"c": "© 1951 Lorenz Publishing Company. Renewal secured."
+"c": "© 1951 Lorenz Publishing Company. Renewal secured"
 },
 "Zion's Praises|#165": {
 "c": "© 1966 Alice Parker"
 },
 "Zion's Praises|#166": {
-"c": "© 1933, renewal 1961 by Mennonite Publishing House in Life Song No. 2."
+"c": "© 1933, renewal 1961 Mennonite Publishing House in Life Song No. 2"
 },
 "Zion's Praises|#216": {
-"c": "© 1935, renewal 1963 by Hope Publishing Co., Carol Stream, Ill. 60187."
+"c": "© 1935, renewal 1963 Hope Publishing Co."
 },
 "Zion's Praises|#224": {
-"c": "© 1938, renewal 1966, by Mennonite Publishing House in Life Songs No. 2."
+"c": "© 1938, renewal 1966, Mennonite Publishing House in Life Songs No. 2"
 },
 "Zion's Praises|#234": {
-"c": "© 1983, Christian Light Publications, Harrisonburg, Va."
+"c": "© 1983, Christian Light Publications, Harrisonburg, Va"
 },
 "Zion's Praises|#246": {
-"c": "© 1985 by Edith Witmer, Witmer Music Enterprises."
+"c": "© 1985 Edith Witmer, Witmer Music Enterprises"
 },
 "Zion's Praises|#247": {
-"c": "Not copyrighted. Let no one do so. May this song ever be free to be used to the glory of God."
+"c": "Not copyrighted. Let no one do so. May this song ever be free to be used to the glory of God"
 },
 "Zion's Praises|#270": {
-"c": "© 1985 by Mary Louise Martin. Assigned to Weaver Music Company."
+"c": "© 1985 Mary Louise Martin. Assigned to Weaver Music Company"
 },
 "Zion's Praises|#273": {
-"c": "© 1985 by Weaver Music Co."
+"c": "© 1985 Weaver Music Co."
 },
 "Zion's Praises|#276": {
-"c": "© 1924. Renewal 1952 by Hope Publishing Co., Carol Stream, Ill. 60188."
+"c": "© 1924, renewal 1952 Hope Publishing Co."
 },
 "Zion's Praises|#303": {
-"c": "© 1938, renewed 1967. Word Music, LLC (ASCAP)."
+"c": "© 1938, renewed 1967. Word Music, LLC (ASCAP)"
 },
 "Zion's Praises|#317": {
-"c": "Not to be copyrighted."
+"c": "Not to be copyrighted"
 },
 "Zion's Praises|#320": {
-"c": "Not to be copyrighted."
+"c": "Not to be copyrighted"
 },
 "Zion's Praises|#324": {
-"c": "© 1974 by Vera Miller."
+"c": "© 1974 Vera Miller"
 },
 "Zion's Praises|#367": {
-"c": "copyright, 1985, by Judith Wadel. Assigned to Weaver Music Co."
+"c": "© 1985 Judith Wadel, assigned to Weaver Music Co."
 },
 "Zion's Praises|#394": {
-"c": "© 1985 by Stanley Wine. Assigned to Weaver Music Company, all rights reserved."
+"c": "© 1985 Stanley Wine, assigned to Weaver Music Company"
 },
 "Zion's Praises|#403": {
-"c": "© 1923, Hope Publishing Company."
+"c": "© 1923, Hope Publishing Company"
 },
 "Zion's Praises|#410": {
-"c": "© 1963 by John W. Peterson Music Co."
+"c": "© 1963 John W. Peterson Music Co."
 },
 "Zion's Praises|#425": {
-"c": "© 19836. © Renewed 1964 Broadman Press."
+"c": "© 1936, renewed 1964 Broadman Press"
 },
 "Zion's Praises|#441": {
-"c": "© 1934, by the School Times Co."
+"c": "© 1934, the School Times Co."
 },
 "Zion's Praises|#452": {
-"c": "© 1934. Renewal 1962, Broadman Press."
+"c": "© 1934. Renewal 1962, Broadman Press"
 },
 "Zion's Praises|#486": {
-"c": "© 1928, renewed 1956. Word Music, LLC (ASCAP)."
+"c": "© 1928, renewed 1956. Word Music, LLC (ASCAP)"
 },
 "Zion's Praises|#491": {
-"c": "Words copyright 1985 by Ruth Groff. Music copyright 1985 by Joseph Keener."
+"c": "Words copyright 1985 Ruth Groff. Music copyright 1985 Joseph Keener"
 },
 "Zion's Praises|#522": {
-"c": "© 1975 by Pauline Ressler. Assigned to Weaver Music Company."
+"c": "© 1975 Pauline Ressler. Assigned to Weaver Music Company"
 },
 "Zion's Praises|#523": {
-"c": "© 1931 Mrs. Thoro Harris. Renewed 1959 Nazarene Publishing House."
+"c": "© 1931 Mrs. Thoro Harris. Renewed 1959 Nazarene Publishing House"
 },
 "Zion's Praises|#526": {
-"c": "© 1953. Renewal, 1981, by Mennonite Publishing House, Scottdale, Pa. 15683."
+"c": "© 1953, renewal 1981 Mennonite Publishing House"
 },
 "Zion's Praises|#535": {
-"c": "© 1938. Renewal 1966 by Mennonite Publishing House in Life Songs No. 2."
+"c": "© 1938. Renewal 1966 Mennonite Publishing House in Life Songs No. 2"
 },
 "Zion's Praises|#541": {
-"c": "© 1961 Singspiration Music/ASCAP."
+"c": "© 1961 Singspiration Music/ASCAP"
 },
 "Zion's Praises|#545": {
-"c": "©1938 (Renewed) Warner-Tamerlane Publishing Corp."
+"c": "© 1938 (Renewed) Warner-Tamerlane Publishing Corp."
 },
 "Zion's Praises|#547": {
-"c": "© 1927. Renewal 1955 extended by Hope Publishing Company, Carol Stream, Hl. 60188."
+"c": "© 1927, renewal 1955 extended Hope Publishing Company"
 },
 "Zion's Praises|#553": {
-"c": "copyright 1973, by Vera Sommers Overholt."
+"c": "© 1973 Vera Sommers Overholt"
 },
 "Zion's Praises|#556": {
-"c": "© 1924, renewed 1952. Word Music, LLC (ASCAP)."
+"c": "© 1924, renewed 1952. Word Music, LLC (ASCAP)"
 },
 "Zion's Praises|#564": {
-"c": "© 1986 by Stanley K. Brubaker."
+"c": "© 1986 Stanley K. Brubaker"
 },
 "Zion's Praises|#579": {
-"c": "Not to be copyrighted."
+"c": "Not to be copyrighted"
 },
 "Zion's Praises|#589": {
-"c": "Words copyright 1986 by Edith Witmer. Assigned to Weaver Music Co."
+"c": "Words copyright 1986 Edith Witmer. Assigned to Weaver Music Co."
 },
 "Zion's Praises|#593": {
-"c": "Words copyright 1986 by Dayna Martin. Assigned to Weaver Music Co."
+"c": "Words copyright 1986 Dayna Martin. Assigned to Weaver Music Co."
 },
 "Zion's Praises|#611": {
-"c": "© 1953 by John W. Peterson Music Co."
+"c": "© 1953 John W. Peterson Music Co."
 },
 "Zion's Praises|#613": {
-"c": "© 1936, renewed 1965. Word Music, LLC (ASCAP)."
+"c": "© 1936, renewed 1965. Word Music, LLC (ASCAP)"
 },
 "Zion's Praises|#633": {
-"c": "© 1934, renewed 1963. Word Music, LLC (ASCAP)."
+"c": "© 1934, renewed 1963. Word Music, LLC (ASCAP)"
 },
 "Zion's Praises|#663": {
-"c": "© 1984 by Linda R. Mast. Assigned to Weaver Music Co."
+"c": "© 1984 Linda R. Mast. Assigned to Weaver Music Co."
 },
 "Zion's Praises|#711": {
-"c": "© 1986 by Louella H. Burkholder. Assigned to Weaver Music Co."
+"c": "© 1986 Louella H. Burkholder. Assigned to Weaver Music Co."
 },
 "Zion's Praises|#715": {
-"c": "Not to be copyrighted."
+"c": "Not to be copyrighted"
 },
 "Zion's Praises|#742": {
-"c": "Words copyright 1987 by Linda R. Mast. Assigned to Weaver Music Co."
+"c": "Words copyright 1987 Linda R. Mast. Assigned to Weaver Music Co."
 },
 "Zion's Praises|#749": {
-"c": "© 1973 by Mary Louise Martin, Assigned to Weaver Music Co"
+"c": "© 1973 Mary Louise Martin, assigned to Weaver Music Co."
 },
 "Zion's Praises|#783": {
-"c": "© 1985 by Sharon Rhoads."
+"c": "© 1985 Sharon Rhoads"
 },
 "Zion's Praises|#784": {
-"c": "Words copyright by John E. Kauffman, 1982. Music copyright by Clair H. Leaman. 1982."
+"c": "Words copyright John E. Kauffman, 1982. Music copyright Clair H. Leaman. 1982"
 },
 "Zion's Praises|#790": {
-"c": "© 1923, Word Music."
+"c": "© 1923, Word Music"
 },
 "Zion's Praises|#792": {
-"c": "© 1948 by Gospel Advocate Company."
+"c": "© 1948 Gospel Advocate Company"
 },
 "Zion's Praises|#812": {
 "c": "Not to be copyrighted"
@@ -3714,24 +3700,24 @@
 "c": "© 1987. Assigned to Weaver Music Co."
 },
 "Christian Hymnal|#67": {
-"c": "© 1931 by Gospel Advocate, Leon B. Sanderson, Owner."
+"c": "© 1931 Gospel Advocate, Leon B. Sanderson, owner"
 },
 "Christian Hymnal|#95": {
-"c": "© 1940 (renewal 1967) James D. Vaughan Music Publisher/ SESAC a div. of Entertainment c/o Music Services www.musicservices.com)."
+"c": "© 1940 (renewal 1967) James D. Vaughan Music Publisher/SESAC, c/o Music Services"
 },
 "Christian Hymnal|#282": {
-"c": "© 1929, assigned to R. E. Winsett Music Co., Renewal 1957. Ellis J. Crum, Publisher, Kendallville, IN 46755."
+"c": "© 1929, assigned to R. E. Winsett Music Co., renewal 1957 Ellis J. Crum, Publisher"
 },
 "Christian Hymnal|#318": {
-"c": "© 1935, Ren. 1963 Hope Publishing Company, www.hopepublishing.com."
+"c": "© 1935, renewed 1963 Hope Publishing Company"
 },
 "Christian Hymnal|#325": {
-"c": "© 1936 by Gospel Trumpet Co. Ross H. Minkler, owner."
+"c": "© 1936 Gospel Trumpet Co., Ross H. Minkler, owner"
 },
 "Christian Hymnal|#566": {
-"c": "© 1935, Ren. 1963 Hope Publishing Company, www.hopepublishing.com."
+"c": "© 1935, renewed 1963 Hope Publishing Company"
 },
 "Christian Hymnal|#600": {
-"c": "© 1962 (Renewed), Texas Legendary Music (BMI)."
+"c": "© 1962 (Renewed), Texas Legendary Music (BMI)"
 }
 }
