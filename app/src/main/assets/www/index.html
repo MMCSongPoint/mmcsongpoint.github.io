@@ -10775,6 +10775,17 @@ $('#vcSide').addEventListener('click', e => {
     const score = doc.documentElement; if (score.nodeName !== 'score-partwise') return doc;
     const parts = kids(score, 'part'), list = kid(score, 'part-list'), names = {};
     kids(list, 'score-part').forEach(sp => { names[sp.getAttribute('id')] = txt(sp, 'part-name'); });
+    // a pickup written as a measure of its own time ("1/4", then "4/4" in the next measure, as some files do it): the
+    // song's time is shown once, at the start, and the first measure is a short one (a pickup), as a hymnal prints it
+    for (const pt of parts) {
+      const ms = kids(pt, 'measure'); if (ms.length < 2) continue;
+      const tOf = m => { const a = kids(m, 'attributes').find(x => kid(x, 'time')); return a ? kid(a, 'time') : null; };
+      const t0 = tOf(ms[0]), t1 = tOf(ms[1]); if (!t0 || !t1) continue;
+      const len = t => (+txt(t, 'beats') || 0) / (+txt(t, 'beat-type') || 4);
+      if (len(t0) >= len(t1) || txt(t0, 'beats') + '/' + txt(t0, 'beat-type') === txt(t1, 'beats') + '/' + txt(t1, 'beat-type')) continue;
+      t0.parentNode.replaceChild(t1.cloneNode(true), t0); t1.parentNode.removeChild(t1);
+      ms[0].setAttribute('implicit', 'yes');
+    }
     // an ending sung only after a later verse (an "A-men" with words in the last verse only): not drawn with the other verses
     if (opt.verse) {
       const vOf = l => +(l.getAttribute('number') || 1), ms = parts.map(pt => kids(pt, 'measure')), n = Math.min(...ms.map(l => l.length));
