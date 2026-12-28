@@ -11022,7 +11022,15 @@ $('#vcSide').addEventListener('click', e => {
               if (!keepWords) kids(e, 'lyric').forEach(l => e.removeChild(l));
               else if (opt.verse) {
                 const ls = kids(e, 'lyric'), num = l => +(l.getAttribute('number') || 1), mine = ls.filter(l => num(l) === opt.verse);
-                const keep = mine.length ? mine : ls.length && Math.max(...ls.map(num)) < opt.verse ? ls.filter(l => num(l) === Math.min(...ls.map(num))) : [];
+                let keep = mine.length ? mine : ls.length && Math.max(...ls.map(num)) < opt.verse ? ls.filter(l => num(l) === Math.min(...ls.map(num))) : [];
+                // a harmony part's own words: the first verse's only where they're the refrain (a pickup to it: none of this
+                // verse's words after it in the measure or in the next). Else they're words only verse 1 has (the bass's extra
+                // "art strong," in Just a Closer Walk), not this verse's
+                if (!mine.length && keep.length && group[gi] !== by.S[0]) {
+                  const has = x => !!x && [...x.getElementsByTagName('lyric')].some(l => num(l) >= opt.verse), sib = [...m.children];
+                  const later = sib.slice(sib.indexOf(e0) + 1).filter(x => x.nodeName === 'note'), nx = (() => { let x = m.nextElementSibling; while (x && x.nodeName !== 'measure') x = x.nextElementSibling; return x; })();
+                  if (has(m) && (later.some(has) || has(nx))) keep = [];
+                }
                 ls.forEach(l => { if (!keep.includes(l)) e.removeChild(l); else { l.setAttribute('number', '1'); l.setAttribute('name', '1'); } });
               }
               if (keepWords && second) kids(e, 'lyric').forEach(l => { l.setAttribute('number', '2'); l.setAttribute('name', '2'); });   // under the other voice's words
@@ -11384,12 +11392,15 @@ function scoreEvenLines(tk, doc, opts) {
   const total = w.reduce((a, b) => a + b, 0);
   const autoW = []; { let k = 0; for (const c of sysM) { let t = 0; for (let j = 0; j < c && k < w.length; j++) t += w[k++]; autoW.push(t); } }
   const cap = Math.max(...autoW), capN = Math.max(...sysM);
+  // how many measures the engraver could fit on each measure's line (a crowded measure alone: it stays alone). The last
+  // line doesn't count (a lone measure left over there is what this evens out)
+  const room = []; sysM.forEach((c, k) => { for (let j = 0; j < c; j++) room.push(k === sysM.length - 1 ? capN : c); });
   const split = L => { const st = [0]; let acc = 0; for (let i = 0; i < w.length && st.length < L; i++) { if (i > st[st.length - 1] && acc + w[i] / 2 >= total * st.length / L) st.push(i); acc += w[i]; } return st; };
   // shared out evenly, a line mustn't get more than the engraver fitted on one (the words would run together): no more
   // measures than its fullest line, no more music than its fullest, and the first line (clef, key and time) no more than
   // its first. One more line if need be; else the engraver's own lines are kept
   const fits = st => st.every((x, k) => { const e = st[k + 1] ?? w.length, t = w.slice(x, e).reduce((a, b) => a + b, 0);
-    return e - x <= capN && t <= cap * 1.02 && (k > 0 || t <= autoW[0] * 1.02); });
+    return e - x <= Math.min(capN, ...room.slice(x, e)) && t <= cap * 1.02 && (k > 0 || t <= autoW[0] * 1.02); });
   let starts = null;
   for (let L = lines; L <= lines + 2 && L <= first.length; L++) { const st = split(L); if (st.length === L && fits(st)) { starts = st; break; } }
   if (!starts) return;
