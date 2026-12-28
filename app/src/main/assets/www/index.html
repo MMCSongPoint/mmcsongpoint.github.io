@@ -10895,12 +10895,28 @@ $('#vcSide').addEventListener('click', e => {
     // a song whose parts sing their own words in their own time (echoes all through, as ZP 346): every part's words shown,
     // none left off for being sung on the same beat by another part (that only broke up each part's line). Told by how
     // often another part has words on a beat where the soprano has none: in a third of the measures or more
+    // a part's words in a measure, with the beat each starts on ("0:trou 1:ble 2:some"): a part whose words are on the very
+    // same beats as words already shown (the soprano's, or another part's) isn't shown again; words sung to a different
+    // rhythm (each part written with the whole text, sung at its own time: SFP 712) keep a line of their own
+    const sigOf = (p, i) => { const m = kids(p, 'measure')[i]; if (!m) return ''; let q = 0; const out = [];
+      for (const e of kids(m)) {
+        if (e.nodeName === 'backup') q -= +txt(e, 'duration') || 0; else if (e.nodeName === 'forward') q += +txt(e, 'duration') || 0;
+        else if (e.nodeName === 'note' && !kid(e, 'chord') && !kid(e, 'grace')) {
+          const ls = kids(e, 'lyric'), num = l => +(l.getAttribute('number') || 1), v = opt.verse || 1;
+          const pick = ls.filter(l => num(l) === v), use = pick.length ? pick : ls.length && Math.max(...ls.map(num)) < v ? ls.filter(l => num(l) === Math.min(...ls.map(num))) : [];
+          const t = use.map(l => txt(l, 'text').toLowerCase().replace(/[^a-z]/g, '')).filter(Boolean)[0]; if (t) out.push(q + ':' + t);
+          q += +txt(e, 'duration') || 0;
+        }
+      }
+      return out.join(' '); };
+    const sameHere = (p, i) => { if (opt.partLines || !by.S[0] || p === by.S[0]) return false; const ps = sigOf(p, i); return !!ps && ps === sigOf(by.S[0], i); };
+    const shownSig = [];   // each measure's lines of words shown so far (either staff), by their beats and words
     const indep = (() => {
       const at = m => { const out = new Set(); let q = 0; for (const e of kids(m)) {
         if (e.nodeName === 'backup') q -= +txt(e, 'duration') || 0; else if (e.nodeName === 'forward') q += +txt(e, 'duration') || 0;
         else if (e.nodeName === 'note' && !kid(e, 'chord') && !kid(e, 'grace')) { if (kids(e, 'lyric').length) out.add(q); q += +txt(e, 'duration') || 0; } } return out; };
-      const sm = kids(by.S[0], 'measure'), others = [...by.A, ...by.T, ...by.B].filter(p => !occ.has(p)).map(p => kids(p, 'measure')); let n = 0;
-      sm.forEach((m, i) => { const s = at(m); if (others.some(l => l[i] && [...at(l[i])].some(q => !s.has(q)))) n++; });
+      const oth = [...by.A, ...by.T, ...by.B].filter(p => !occ.has(p)), sm = kids(by.S[0], 'measure'); let n = 0;
+      sm.forEach((m, i) => { const s = at(m); if (oth.some(p => { const l = kids(p, 'measure')[i]; return l && [...at(l)].some(q => !s.has(q)); })) n++; });
       return sm.length > 2 && n >= sm.length / 3;
     })();
     const mark = opt.mine;   // 'S' 'A' 'T' 'B': that part's notes in a colour
@@ -10935,7 +10951,12 @@ $('#vcSide').addEventListener('click', e => {
           const voice = String(gi + 1), len = dur(m);
           // the soprano's words; any other part's only where it sings words of its own (alto, tenor or bass), on a line of its own
           const own = g => !!lw[g] && lw[g] !== sw && !(g > 0 && lw[g] === lw[0]) && (isHi || lw[g] !== aw);   // a line shown once (the lower staff's not again if the alto's is the same)
-          const keepWords = isHi && gi === 0 || indep || occ.has(group[gi]) && lw[gi] ? true : own(gi)   /* (a lead-in part: its words, even the others' words sung on other beats) */   /* (parts singing their own words: every part's line, every measure) */, second = gi > 0 && (isHi || own(0) || indep);
+          const sg = sigOf(group[gi], i), seenSig = shownSig[i] || (shownSig[i] = new Set());
+          // (a song whose parts sing their own words, each part's line: one on the very same beats as a line already shown,
+          // the soprano's or another part's, isn't repeated; the songs listed keep every part's line)
+          const keepWords = (isHi && gi === 0 || indep || occ.has(group[gi]) && lw[gi] ? true : own(gi)) && !(indep && !opt.partLines && gi + (isHi ? 0 : 1) && sg && (sameHere(group[gi], i) || seenSig.has(sg)));
+          const second = gi > 0 && (isHi || own(0) || indep);   // (a lead-in part: its words, even the others' words sung on other beats; parts singing their own words: their own line)
+          if (keepWords && sg) seenSig.add(sg);
           // this part's words that the soprano sings on the same beat, at the start or end of its line in this measure: left
           // off (the soprano's show them); the ones between stay, so its own phrase reads whole ("have gone")
           const drop = new Set(), seen = shown[i] || (shown[i] = new Map());
@@ -11642,10 +11663,15 @@ async function pianoChordsApply() {
   resume(u);
 }
 audio.midi.addEventListener('loadedmetadata', () => { if (pcInst.length) pianoChordsApply(); });
+// songs whose parts sing their words to more rhythms at once than a line or two can show (O Happy Day: four parts, each
+// its own time): every part's words on its own line, all through. Other songs: words sung to a different rhythm get a line
+// of their own, and words on the very same beats as a line already shown aren't repeated
+const PART_LINES = new Set(["Zion's Praises|#346"]);
+let engPartLines = false;   // (the slides being drawn now: one of those)
 function scoreRender(tk, xml, verse, nV, out, o) {
   o = o || { part: sco.part, shift: sco.shift, wall: sco.wall, zo: sco.zo || 1 };   // the Music tab's settings, or the Vocal Coach's own
   const label = nV > 1 ? `<small style="display:block;color:var(--muted);margin:10px 2px 6px;font-weight:600">Verse ${verse}</small>` : '';
-  const doc = ShapeMusic.hymnal(new DOMParser().parseFromString(xml, 'text/xml'), { mine: o.part, color: '#000001', tieColor: '#000002', verse, wordsOf: o.words || '' });   // (every part's words; one part's only if asked)   // marked, coloured below
+  const doc = ShapeMusic.hymnal(new DOMParser().parseFromString(xml, 'text/xml'), { mine: o.part, color: '#000001', tieColor: '#000002', verse, wordsOf: o.words || '', partLines: PART_LINES.has((o.song || viewing || {}).key) });   // (every part's words; one part's only if asked)   // marked, coloured below
   // a section mark ("Refrain") in the middle of a measure: drawn where it is (a rehearsal mark is drawn at the measure's
   // start), as bold words in a box over the note it's before
   for (const r of [...doc.getElementsByTagName('rehearsal')]) {
@@ -11750,7 +11776,7 @@ function prEngDeck(s, shift = prEngShift(s), chords = false) {   // chords: the 
   const ck = s.key + '|' + shift + (store.get('engDark', false) ? '|dark' : '') + (chords ? '|ch' : ''); if (engDecks.has(ck)) return engDecks.get(ck);
   const p = (async () => {
     const xml = await scoreXmlFor(s), tk = await verovioLib(), font = await prEngFont(), chart = chords ? await scChartFor(s) : null;
-    const d = await engSlides(tk, xml, shift, font, engHead(s), '', chart); if (!d.imgs.length) throw new Error('The engraver couldn\'t read this score');
+    engPartLines = PART_LINES.has(s.key); const d = await engSlides(tk, xml, shift, font, engHead(s), '', chart); if (!d.imgs.length) throw new Error('The engraver couldn\'t read this score');
     return d;
   })();
   engDecks.set(ck, p); p.catch(() => engDecks.delete(ck)); return p;
@@ -11842,7 +11868,7 @@ function engSvgs(tk, xml, verse, shift, from, to, mine = '', vnum = 0, cut = nul
     if (first > 0 && first < Infinity) for (const pt of pts) { const m = msOf(pt)[from]; if (m) walk(m, (n, q) => { if (q >= first) return false;
       n.setAttribute('print-object', 'no'); [...n.getElementsByTagName('notations')].forEach(x => x.parentNode.removeChild(x)); [...n.getElementsByTagName('tie')].forEach(x => x.parentNode.removeChild(x)); }); }
   }
-  const doc = ShapeMusic.hymnal(raw, { verse, mine, color: '#d32f2f' });
+  const doc = ShapeMusic.hymnal(raw, { verse, mine, color: '#d32f2f', partLines: engPartLines });
   if (chart) try { scAddChords(doc, chart, verse); } catch {}   // chords over the music (a follower's own view)
   if (vnum) {   // the verse's number, in front of its first word ("1. Shall")
     const p1 = doc.getElementsByTagName('part')[0], ms = p1 ? [...p1.children].filter(e => e.nodeName === 'measure').slice(from, to + 1) : [];
@@ -11854,14 +11880,14 @@ function engSvgs(tk, xml, verse, shift, from, to, mine = '', vnum = 0, cut = nul
   const all0 = measuresOf(parts[0]), m0 = all0[from], pick = !!(m0 && (m0.getAttribute('implicit') === 'yes' || m0.getAttribute('number') === '0')) && to > from;
   // how busy each measure is: a plain measure 1; one with many words or notes more (a pickup less)
   const weight = Array.from({ length: to - from + 1 }, (_, j) => {
-    let syl = 0, notes = 0;
-    for (const pt of parts) { const m = measuresOf(pt)[from + j]; if (!m) continue; const byNum = {};
-      for (const nt of m.getElementsByTagName('note')) { if (nt.getElementsByTagName('chord').length || nt.getElementsByTagName('rest').length) continue; notes++; for (const l of nt.getElementsByTagName('lyric')) { const k = pt.getAttribute('id') + (l.getAttribute('number') || 1); byNum[k] = (byNum[k] || 0) + 1; } }
-      syl = Math.max(syl, ...Object.values(byNum), 0); }
-    return j === 0 && pick ? 0.5 : Math.max(1, syl / 4.5, notes / 2 / 7);
+    let syl = 0, notes = 0, chars = 0;   // (and its letters: every line of words under it, the longest; the engraver makes room for one line only)
+    for (const pt of parts) { const m = measuresOf(pt)[from + j]; if (!m) continue; const byNum = {}, chNum = {};
+      for (const nt of m.getElementsByTagName('note')) { if (nt.getElementsByTagName('chord').length || nt.getElementsByTagName('rest').length) continue; notes++; for (const l of nt.getElementsByTagName('lyric')) { const k = pt.getAttribute('id') + (l.getAttribute('number') || 1); byNum[k] = (byNum[k] || 0) + 1; chNum[k] = (chNum[k] || 0) + ((l.getElementsByTagName('text')[0] || {}).textContent || '').trim().length + 1.5; } }
+      syl = Math.max(syl, ...Object.values(byNum), 0); chars = Math.max(chars, ...Object.values(chNum), 0); }
+    return j === 0 && pick ? 0.5 : Math.max(1, syl / 4.5, notes / 2 / 7, chars / 17);
   });
   const n = to - from + 1, br = engBreaksW(weight), starts = new Set(br.map(i => from + i));
-  const widest = Math.max(...br.map((b, j) => weight.slice(b, br[j + 1] ?? n).reduce((a, c) => a + c, 0)));   // the page as wide as its widest line needs
+  let widest = Math.max(...br.map((b, j) => weight.slice(b, br[j + 1] ?? n).reduce((a, c) => a + c, 0)));   // the page as wide as its widest line needs
   for (const pt of parts) measuresOf(pt).forEach((m, i) => {
     for (const old of [...m.children].filter(e => e.nodeName === 'print')) old.removeAttribute('new-system'), old.removeAttribute('new-page');
     if (starts.has(i) && i > from) { const pr = doc.createElement('print'); pr.setAttribute('new-system', 'yes'); m.insertBefore(pr, m.firstChild); }
@@ -11883,7 +11909,27 @@ function engSvgs(tk, xml, verse, shift, from, to, mine = '', vnum = 0, cut = nul
     ms.forEach((m, i) => { if (i < from || i > to) pt.removeChild(m); });
   }
   scRestsFor(doc, scTranspose(doc, shift));   // (rests stay on the staff in a new key)
-  const data = new XMLSerializer().serializeToString(doc), all = true;
+  let data = new XMLSerializer().serializeToString(doc); const all = true;
+  // the lines' own width, unsqueezed, measured: wider than the guess (busy words, "men'shearts with fear"), the music is
+  // split into more lines (fewer measures each, and so more slides), so the words have room and the print stays its size
+  try {
+    const est = Math.max(1700, Math.round(1700 * widest / 4));
+    tk.setOptions({ footer: 'none', header: 'none', breaks: 'encoded', lyricWordSpace: 2, lyricSize: 5.6, spacingStaff: 5, lyricTopMinMargin: 5, spacingSystem: 3, pageMarginLeft: 30, pageMarginRight: 30, pageMarginTop: 30, pageMarginBottom: 30, pageWidth: 60000, pageHeight: 60000, scale: 40, adjustPageHeight: true, adjustPageWidth: true, noJustification: true, transpose: scTranspose(doc, shift) });
+    let natural = 0; if (tk.loadData(data)) { const m = /width="([\d.]+)px"/.exec(tk.renderToSVG(1)); if (m) natural = Math.round(+m[1] * 100 / 40); }
+    tk.setOptions({ adjustPageWidth: false, noJustification: false });
+    if (natural > est * 1.1 && n > 1) {
+      const br2 = engBreaksW(weight.map(x => x * natural / est));
+      if (br2.length > br.length) {
+        br.length = 0; br.push(...br2); const st2 = new Set(br2);
+        for (const pt of parts) measuresOf(pt).forEach((m, i) => {
+          [...m.children].filter(e => e.nodeName === 'print' && e.getAttribute('new-system') === 'yes').forEach(e => m.removeChild(e));
+          if (st2.has(i) && i > 0) { const pr = doc.createElement('print'); pr.setAttribute('new-system', 'yes'); m.insertBefore(pr, m.firstChild); }
+        });
+        widest = Math.max(...br.map((b, j) => weight.slice(b, br[j + 1] ?? n).reduce((a, c) => a + c, 0)));
+        data = new XMLSerializer().serializeToString(doc);
+      }
+    }
+  } catch {}
   // a busy line that doesn't fit gets split by the engraver (leaving a short line): then it's drawn again wider
   for (let pw = Math.max(1700, Math.round(1700 * widest / 4)), tries = 0; ; pw = Math.round(pw * 1.2), tries++) {
     // close-set lines and heavier strokes (staff lines, stems, bar lines), like a printed hymnal's slides
