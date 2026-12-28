@@ -11666,7 +11666,7 @@ audio.midi.addEventListener('loadedmetadata', () => { if (pcInst.length) pianoCh
 // songs whose parts sing their words to more rhythms at once than a line or two can show (O Happy Day: four parts, each
 // its own time): every part's words on its own line, all through. Other songs: words sung to a different rhythm get a line
 // of their own, and words on the very same beats as a line already shown aren't repeated
-const PART_LINES = new Set(["Zion's Praises|#346", "SFP|#448", "SFP|#413", "Zion's Praises|#291", "Zion's Praises|#566", "Zion's Praises|#534", "Zion's Praises|#548", "SFP|#888", "SFP|#954", "SFP|#209"]);
+const PART_LINES = new Set(["Zion's Praises|#346", "SFP|#448", "SFP|#413", "Zion's Praises|#566", "SFP|#888", "SFP|#209"]);
 let engPartLines = false;   // (the slides being drawn now: one of those)
 function scoreRender(tk, xml, verse, nV, out, o) {
   o = o || { part: sco.part, shift: sco.shift, wall: sco.wall, zo: sco.zo || 1 };   // the Music tab's settings, or the Vocal Coach's own
