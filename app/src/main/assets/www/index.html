@@ -11423,13 +11423,21 @@ function scOnsets(tk) { const m = new Map(); for (const e of tk.renderToTimemap(
 function scSylAlign(raw, onAt) {
   const d = new DOMParser().parseFromString(raw, 'image/svg+xml'); let n = 0;
   const headX = g => { const u = g.querySelector('g.notehead use'), m = u && /translate\(([\d.-]+)/.exec(u.getAttribute('transform') || ''); return m ? +m[1] : null; };
+  const fsOf = tx => +((tx.querySelector('[font-size]') || tx).getAttribute('font-size') || '0').replace('px', '') || 0;
   for (const st of d.querySelectorAll('g.staff')) {
     const first = new Map();
+    // each line of words' syllables (by height), left to right: a word moved left stops short of the one before it (the
+    // alto's "came" put under the soprano's ran into its own "-bove" in Faithful Love)
+    const rows = new Map();
+    for (const tx of st.querySelectorAll('g.syl > text')) { const y = tx.getAttribute('y'), w = tx.textContent.trim(); if (!w) continue; if (!rows.has(y)) rows.set(y, []); rows.get(y).push({ tx, x: +tx.getAttribute('x'), end: +tx.getAttribute('x') + w.length * fsOf(tx) * 0.5 }); }
+    rows.forEach(r => r.sort((a, b) => a.x - b.x));
+    const roomLeft = tx => { const r = rows.get(tx.getAttribute('y')); if (!r) return Infinity; const i = r.findIndex(o => o.tx === tx); if (i <= 0) return Infinity; return +tx.getAttribute('x') - r[i - 1].end - fsOf(tx) * 0.35; };
     for (const g of st.querySelectorAll('g.note')) {
       const t = onAt.get(g.getAttribute('id')), hx = headX(g), tx = g.querySelector('g.syl > text'); if (t == null || hx == null || !tx) continue;
       const w = tx.textContent.trim(), x = +tx.getAttribute('x');
       if (!first.has(t)) { first.set(t, { hx, w, x }); continue; }
-      const f = first.get(t), dx = f.w === w ? f.x - x : f.hx - hx;   // the same word: exactly under it; another: by the heads' difference
+      const f = first.get(t); let dx = f.w === w ? f.x - x : f.hx - hx;   // the same word: exactly under it; another: by the heads' difference
+      if (dx < 0) dx = -Math.min(-dx, Math.max(0, roomLeft(tx)));
       if (!dx) continue;
       g.querySelectorAll('g.syl > text, g.syl > rect').forEach(e => e.setAttribute('x', String(+e.getAttribute('x') + dx))); n++;   // its dash with it
     }
@@ -11876,7 +11884,7 @@ function engBreaks(n) {
   return [...Array(L)].map((_, i) => Math.round(i * n / L));
 }
 let engFifths = 0, engLabelsOff = false;
-function engSvgs(tk, xml, verse, shift, from, to, mine = '', vnum = 0, cut = null, chart = null) {
+function engSvgs(tk, xml, verse, shift, from, to, mine = '', vnum = 0, cut = null, chart = null, minW = 0) {
   const raw = new DOMParser().parseFromString(xml, 'text/xml'); if (cut) engPickCut(raw, cut.k, cut.at, cut.keep);
   // a slide that starts partway through the song (the chorus): its first measure's notes before the first sung word
   // (the end of the verse: its last chord, held over from the measure before) aren't shown; it starts with its pickup
@@ -11965,7 +11973,7 @@ function engSvgs(tk, xml, verse, shift, from, to, mine = '', vnum = 0, cut = nul
   // the sides; drawn wider, its notes and words spread out across it, the height the same
   try {
     let hh = 0, ls = 0; for (let i = 1; i <= tk.getPageCount(); i++) { const sv = tk.renderToSVG(i); hh += +((/height="([\d.]+)px"/.exec(sv) || [])[1] || 0); ls += (sv.match(/class="system"/g) || []).length; }
-    const ideal = Math.round(hh / Math.max(1, ls) * Math.min(2, ls) * 2.6 * 100 / 40);
+    const ideal = Math.max(Math.round(hh / Math.max(1, ls) * Math.min(2, ls) * 2.6 * 100 / 40), Math.round(minW));
     if (ls && ideal > usedPw * 1.03) {
       tk.setOptions({ pageWidth: ideal }); tk.redoLayout();
       let l2 = 0; for (let i = 1; i <= tk.getPageCount(); i++) l2 += (tk.renderToSVG(i).match(/class="system"/g) || []).length;
@@ -12114,6 +12122,22 @@ async function engSlides(tk, xml, shift, font, head = null, mine = '', chart = n
     if (!made.has(k)) made.set(k, engCut(engSvgs(tk, xml, it.v, shift, it.from, it.to, mine, it.vnum, it.cut, chart)));
     made.get(k).forEach((p, i) => list.push({ p: i || !it.tag ? p : Object.assign({}, p, { tag: it.tag }), label: it.label }));
   }
+  // every slide of a song is drawn at one size (the tallest line's, the widest section's): a section laid out narrower than
+  // that fills its slides less (wide margins at the sides, I Dreamed That the Great Judgment Morning). Drawn again as wide
+  // as a slide wants at that size (its notes spread out; kept only if its lines stay the same)
+  try {
+    const pcs = list.map(x => x.p), W = 1920, H = 1080, BOT = 76, topOf = i => 18 + (i === 0 && head ? 90 : 0) + (pcs[i].tag ? 64 : 0);
+    const rowH = Math.max(...pcs.flatMap(p => p.lines.map(l => l.y1 - l.y0))), blockU = rowH * 2.06;
+    const kH = Math.min(...pcs.map((p, i) => (H - topOf(i) - BOT) / blockU)), TW = Math.max((W - 60) / kH, ...pcs.map(p => p.w));
+    let redo = false;
+    for (const it of plan) {
+      const k = [it.v, it.from, it.to, it.vnum, JSON.stringify(it.cut)].join('|'), ps = made.get(k);
+      if (!ps || !ps.length || ps[0].w >= TW * 0.92 || ps.redone) continue;
+      const np = engCut(engSvgs(tk, xml, it.v, shift, it.from, it.to, mine, it.vnum, it.cut, chart, TW * 100 / 40));
+      if (np.length === ps.length && np[0].w > ps[0].w) { np.redone = true; made.set(k, np); redo = true; } else ps.redone = true;
+    }
+    if (redo) { list.length = 0; for (const it of plan) { const k = [it.v, it.from, it.to, it.vnum, JSON.stringify(it.cut)].join('|'); made.get(k).forEach((p, i) => list.push({ p: i || !it.tag ? p : Object.assign({}, p, { tag: it.tag }), label: it.label })); } }
+  } catch {}
   const imgs = engPages(list.map(x => x.p), font, head);
   return { imgs, texts: imgs.map(() => ''), sections: list.map(x => x.label), eng: true };
 }
