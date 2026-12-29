@@ -10898,6 +10898,7 @@ $('#vcSide').addEventListener('click', e => {
     // a part's words in a measure, with the beat each starts on ("0:trou 1:ble 2:some"): a part whose words are on the very
     // same beats as words already shown (the soprano's, or another part's) isn't shown again; words sung to a different
     // rhythm (each part written with the whole text, sung at its own time: SFP 712) keep a line of their own
+    const pnCache = new Map(), partNotes = p => { if (!pnCache.has(p)) pnCache.set(p, kids(p, 'measure').flatMap(m => kids(m, 'note').filter(n => !kid(n, 'chord') && !kid(n, 'rest')))); return pnCache.get(p); };
     const sigOf = (p, i) => { const m = kids(p, 'measure')[i]; if (!m) return ''; let q = 0; const out = [];
       for (const e of kids(m)) {
         if (e.nodeName === 'backup') q -= +txt(e, 'duration') || 0; else if (e.nodeName === 'forward') q += +txt(e, 'duration') || 0;
@@ -11026,6 +11027,12 @@ $('#vcSide').addEventListener('click', e => {
                 // a harmony part's own words: the first verse's only where they're the refrain (a pickup to it: none of this
                 // verse's words after it in the measure or in the next). Else they're words only verse 1 has (the bass's extra
                 // "art strong," in Just a Closer Walk), not this verse's
+                // the rest of a verse-1 word whose start this verse has its own words on ("lit-tle" against verse 2's
+                // "Ev'ry-where"): not this verse's. A word every verse shares (printed once) has none of this verse's words in it
+                if (!mine.length && keep.length && /^(middle|end)$/.test(txt(keep[0], 'syllabic'))) {
+                  const ns = partNotes(group[gi]); let k = ns.indexOf(e0), lo = num(keep[0]);
+                  while (--k >= 0) { const l2 = kids(ns[k], 'lyric').find(l => num(l) === lo); if (!l2) break; if (kids(ns[k], 'lyric').some(l => num(l) >= opt.verse)) { keep = []; break; } if (txt(l2, 'syllabic') === 'begin' || txt(l2, 'syllabic') === 'single') break; }
+                }
                 if (!mine.length && keep.length && group[gi] !== by.S[0]) {
                   const has = x => !!x && [...x.getElementsByTagName('lyric')].some(l => num(l) >= opt.verse), sib = [...m.children];
                   const later = sib.slice(sib.indexOf(e0) + 1).filter(x => x.nodeName === 'note'), nx = (() => { let x = m.nextElementSibling; while (x && x.nodeName !== 'measure') x = x.nextElementSibling; return x; })();
