@@ -11123,6 +11123,19 @@ $('#vcSide').addEventListener('click', e => {
         }
       });
     }
+    // a word's dash with nothing to go to: its next syllable left off (a part's words where they're the soprano's), the
+    // word ends there (Hark! The Herald Angels Sing: "ev-er – – – – – – Late", its "last-ing Lord!" the soprano's)
+    for (const P of [P1, P2]) {
+      const seq = new Map();
+      for (const m of kids(P, 'measure')) for (const n of kids(m, 'note')) for (const l of kids(n, 'lyric')) {
+        const k = (txt(n, 'voice') || '1') + '|' + (l.getAttribute('number') || '1'); if (!seq.has(k)) seq.set(k, []); seq.get(k).push(l);
+      }
+      for (const ls of seq.values()) ls.forEach((l, j) => {
+        const sy = kid(l, 'syllabic'); if (!sy || !/^(begin|middle)$/.test(sy.textContent.trim())) return;
+        const nx = ls[j + 1], ns = nx ? txt(nx, 'syllabic') : '';
+        if (!nx || ns === 'begin' || ns === 'single' || !ns) sy.textContent = sy.textContent.trim() === 'begin' ? 'single' : 'end';
+      });
+    }
     return doc;
   }
   function keyFifths(doc) { const f = doc.getElementsByTagName('fifths')[0]; return f ? +f.textContent || 0 : 0; }
