@@ -11123,6 +11123,19 @@ $('#vcSide').addEventListener('click', e => {
         }
       });
     }
+    // a word's dash with nothing to go to: its next syllable left off (a part's words where they're the soprano's), the
+    // word ends there (Hark! The Herald Angels Sing: "ev-er – – – – – – Late", its "last-ing Lord!" the soprano's)
+    for (const P of [P1, P2]) {
+      const seq = new Map();
+      for (const m of kids(P, 'measure')) for (const n of kids(m, 'note')) for (const l of kids(n, 'lyric')) {
+        const k = (txt(n, 'voice') || '1') + '|' + (l.getAttribute('number') || '1'); if (!seq.has(k)) seq.set(k, []); seq.get(k).push(l);
+      }
+      for (const ls of seq.values()) ls.forEach((l, j) => {
+        const sy = kid(l, 'syllabic'); if (!sy || !/^(begin|middle)$/.test(sy.textContent.trim())) return;
+        const nx = ls[j + 1], ns = nx ? txt(nx, 'syllabic') : '';
+        if (!nx || ns === 'begin' || ns === 'single' || !ns) sy.textContent = sy.textContent.trim() === 'begin' ? 'single' : 'end';
+      });
+    }
     return doc;
   }
   function keyFifths(doc) { const f = doc.getElementsByTagName('fifths')[0]; return f ? +f.textContent || 0 : 0; }
@@ -11441,6 +11454,14 @@ function scSylAlign(raw, onAt) {
       if (!dx) continue;
       g.querySelectorAll('g.syl > text, g.syl > rect').forEach(e => e.setAttribute('x', String(+e.getAttribute('x') + dx))); n++;   // its dash with it
     }
+  }
+  // the same word twice on one line, overlapping (two parts singing it together, their notes a little apart: Songs of
+  // Praises' second soprano and alto, "Un-tiltil I I"): drawn once
+  for (const st of d.querySelectorAll('g.staff')) {
+    const rows = new Map();
+    for (const tx of st.querySelectorAll('g.syl > text')) { const w = tx.textContent.trim(); if (!w) continue; const y = tx.getAttribute('y'); if (!rows.has(y)) rows.set(y, []); rows.get(y).push({ tx, w, x: +tx.getAttribute('x'), fs: fsOf(tx) }); }
+    for (const r of rows.values()) { r.sort((a, b) => a.x - b.x); let prev = null;
+      for (const o of r) { if (prev && o.w === prev.w && o.x - prev.x < Math.max(3, o.w.length) * o.fs * 0.5) { const g = o.tx.parentNode; [...g.children].forEach(e => g.removeChild(e)); n++; continue; } prev = o; } }
   }
   return n ? new XMLSerializer().serializeToString(d.documentElement) : raw;
 }
