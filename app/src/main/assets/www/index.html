@@ -11442,6 +11442,14 @@ function scSylAlign(raw, onAt) {
       g.querySelectorAll('g.syl > text, g.syl > rect').forEach(e => e.setAttribute('x', String(+e.getAttribute('x') + dx))); n++;   // its dash with it
     }
   }
+  // the same word twice on one line, overlapping (two parts singing it together, their notes a little apart: Songs of
+  // Praises' second soprano and alto, "Un-tiltil I I"): drawn once
+  for (const st of d.querySelectorAll('g.staff')) {
+    const rows = new Map();
+    for (const tx of st.querySelectorAll('g.syl > text')) { const w = tx.textContent.trim(); if (!w) continue; const y = tx.getAttribute('y'); if (!rows.has(y)) rows.set(y, []); rows.get(y).push({ tx, w, x: +tx.getAttribute('x'), fs: fsOf(tx) }); }
+    for (const r of rows.values()) { r.sort((a, b) => a.x - b.x); let prev = null;
+      for (const o of r) { if (prev && o.w === prev.w && o.x - prev.x < o.w.length * o.fs * 0.5) { const g = o.tx.parentNode; [...g.children].forEach(e => g.removeChild(e)); n++; continue; } prev = o; } }
+  }
   return n ? new XMLSerializer().serializeToString(d.documentElement) : raw;
 }
 // ---- Chords over the music (the Music tab's Chords button): the song's chord sheet, each chord put over the note whose
